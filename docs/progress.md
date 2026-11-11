@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Implementation resumed for W00. Foundation code and tooling are implemented and independently reviewed; final verification/checkpoint bookkeeping is in progress.
+- Implementation resumed for W00. W00 is complete, independently reviewed and verified at `6fc39f543e6094a01e941045fd52a20c39c251ad`. W13 research and W14 review are also complete.
 - Shared validated schemas cover notes, revisions, candidates, approvals, immutable releases, evaluation evidence, storage, errors, retrieval and session tracing.
 - Node 22.13.1 / npm 11.13.0, exact dependencies, lockfile, ESM build and TypeScript/Vitest checks are configured. React dashboard, HTTP/CLI/MCP transports, authoritative storage adapters and model runner do not exist yet.
 - Storage research W13 and independent review W14 are recorded in the board. No persistent workers or daemon were installed.
@@ -22,4 +22,4 @@
 
 See [foundation decisions](decisions/0001-foundation.md) and [storage research](research/storage.md). The root owns contract changes. Approval schemas are records, not authorization; W04 must authenticate reviewer capabilities and recheck bindings. W03 must compute statistical gates rather than trust reported eligibility.
 
-Next implementation wave: W01 authoritative SQLite storage, W02 authoritative Git storage and W03 paired evaluation engine. They may be dispatched in parallel once W00's tested checkpoint is recorded. No product memory was published, model run invoked, deployment performed or GitHub push made.
+Next implementation wave: W01 authoritative SQLite storage, W02 authoritative Git storage and W03 paired evaluation engine. They are dependency-ready for parallel dispatch. This session completed W00; no storage/evaluation implementation workers remain active. No product memory was published, model run invoked, deployment performed or GitHub push made.

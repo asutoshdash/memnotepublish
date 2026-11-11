@@ -64,13 +64,19 @@
         "Specify validated note, revision, storage, release, evaluation and transport contracts with synthetic fixtures.",
         "Define credential separation and failure contracts; record architecture decisions before parallel writers start."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root",
       "attempt": 1,
-      "evidence": [],
+      "evidence": [
+        "npm ci: clean locked install passed; npm audit reported zero vulnerabilities.",
+        "npm run typecheck, npm test (15 orchestration + 21 contract checks), npm run test:integration (2 tests), npm run build: passed on the committed implementation tree.",
+        "W14 independent review fixes verified. Native better-sqlite3 12.11.1 smoke passed; 13.1.1 rejected after SIGSEGV.",
+        "npm run test:e2e intentionally exits 1; dashboard and model evaluations unavailable, not claimed."
+      ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-11T18:35:54.748427+00:00",
-      "base_revision": "4c8693ef3e054d9e5c2d04a42ff0171996f70f72"
+      "base_revision": "4c8693ef3e054d9e5c2d04a42ff0171996f70f72",
+      "verified_revision": "6fc39f543e6094a01e941045fd52a20c39c251ad"
     },
     {
       "id": "W01",
@@ -357,13 +363,17 @@
       "acceptance": [
         "Document official driver compatibility and required storage boundary semantics; no adapter implementation."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/storage_research",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-11T18:35:54.748427+00:00",
       "base_revision": "4c8693ef3e054d9e5c2d04a42ff0171996f70f72",
       "attempt": 1,
-      "evidence": []
+      "evidence": [
+        "Official driver and storage research reviewed by root and W14; recommendations integrated into foundation decisions.",
+        "Runtime investigation superseded initial 13.1.1 recommendation with tested 12.11.1."
+      ],
+      "verified_revision": "6fc39f543e6094a01e941045fd52a20c39c251ad"
     },
     {
       "id": "W14",
@@ -394,13 +404,17 @@
       "acceptance": [
         "Review contracts against W00 acceptance and PLAN; identify correctness or validation gaps."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/foundation_review",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-11T18:41:11.497480+00:00",
       "base_revision": "4c8693ef3e054d9e5c2d04a42ff0171996f70f72",
       "attempt": 1,
-      "evidence": []
+      "evidence": [
+        "Independent reviewer verified candidate identity cycle fix, backend/commit receipt validation and frozen orchestration fixture.",
+        "Reviewer ran typecheck, 21 contract tests, orchestration test command and diff check successfully; root separately completed native integration."
+      ],
+      "verified_revision": "6fc39f543e6094a01e941045fd52a20c39c251ad"
     }
   ]
 }
