@@ -60,9 +60,9 @@ This is a personal repository, not a Zeta/Hercules application. Do not invoke He
 6. Update implementation progress and document decisions, commands, evidence, and remaining limitations. Do not claim unrun tests, mock evaluations, or inaccessible CI checks passed.
 7. When a commit/push is requested or already authorized for the current task, inspect the staged diff, verify the personal account and remote, and commit only intended files. Do not force-push or use a corporate identity.
 
-When implementation starts, create `docs/implementation-plan.md` with work packages, dependencies, acceptance criteria, and progress. Maintain a short `docs/progress.md` with the last verified state, commands run, blockers, and the next concrete task so another session can continue without reconstructing the conversation. These files are not present until created; do not report them as existing.
+Use the existing `docs/implementation-plan.md`, `orchestration/tasks.json`, and `docs/progress.md` for work packages, dependencies, acceptance criteria and progress. The root maintains these records with the last verified state, commands run, blockers and next task. Reconcile existing workers and worktrees before resuming; saved running state is not proof a process is alive.
 
-Do not spawn sub-agents unless the user or another applicable instruction explicitly authorizes delegation. Avoid adding approval questions for routine local development; this does not bypass sandbox permissions, credential requirements, or product-level human publication controls.
+The user explicitly requests multi-agent implementation. During authorized implementation sessions, act as the root orchestrator and delegate independent work according to [WORKFLOW.md](WORKFLOW.md) and [docs/orchestration.md](docs/orchestration.md). Use at most three specialist workers alongside the root; do not spawn grandchildren. This standing delegation instruction does not resume an explicit pause or authorize deployments, indefinite background runs, or product-memory publication. Avoid repeated permission questions for routine development; respect platform permissions and product-level human approval gates.
 
 ## Delivery order
 
@@ -140,3 +140,12 @@ Use synthetic fixtures in tests. Separate service correctness tests from costly 
 Keep the product local and human-governed. Hosted multi-user identity, general agent hosting, native ChatGPT/Gemini integrations, automatic promotion, and model-weight training are deferred. Do not deploy the dashboard or enable paid background runs merely because a skill offers that workflow.
 
 For personal GitHub operations, verify the account and repository each time. If the wrong account is active, use the existing authenticated personal account through the supported `gh` workflow; never print or copy tokens. Use a personal Git author identity and descriptive commit messages. No Jira key or corporate commit format is required here.
+
+## Multi-agent entry points
+
+- Start an interactive implementation session: `bash scripts/start-orchestrator.sh`.
+- Validate setup: `node scripts/orchestration.mjs validate`.
+- Inspect ready work: `node scripts/orchestration.mjs ready`.
+- Role definitions: `.codex/agents/{storage,service,dashboard,evaluation,automation,reviewer}.toml`.
+- The root orchestrator owns contracts, manifests/lockfiles, board state, integration and GitHub operations. Specialists own only assigned paths. See WORKFLOW.md for dispatch and review gates.
+- This is session-based orchestration, not an installed Symphony daemon. Product implementation remains paused until explicitly resumed.

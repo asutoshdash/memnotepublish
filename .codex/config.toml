@@ -1,0 +1,4 @@
+# Project-local agent configuration. No model or permission overrides.
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3

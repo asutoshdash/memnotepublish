@@ -12,6 +12,39 @@ The first product must demonstrate this story:
 
 Success means fewer repeated mistakes and less repeated discovery, at acceptable total cost—including model usage and human review time. Note counts, retrieval frequency, and shorter prompts are supporting metrics, not proof of learning.
 
+## Why memory notes matter
+
+### Problem and unmet need
+
+An agent's useful discoveries can remain trapped in the session where they occurred. When later work does not receive that context, the agent may repeat an unsuccessful approach, rediscover a project constraint, or require the human to explain the same decision again. This is the recurring-work problem our first engineering-team pilot will measure; its size is a hypothesis until we collect baseline results.
+
+Persisting session history alone does not establish which lesson is correct, when it applies, or whether it helps a future task. Teams need a manageable way to turn selected experiences into reviewed knowledge, deliver it to the right task, and correct or withdraw it when evidence changes.
+
+### Research and product foundations
+
+- Anthropic describes memory as experience retained between sessions and documents a hierarchy of transcripts, notes, organized representations, and injected context. Its evaluations illustrate learning loops that capture corrections and validated rules; it also describes background consolidation. These findings motivate our design but do not establish results for Codex or this product. [The components of agent memory, November 6, 2026](https://www.anthropic.com/research/components-of-agent-memory)
+- Anthropic's context-engineering guidance treats context as a constrained resource requiring deliberate selection. This supports evaluating selective retrieval instead of assuming that supplying more history is always beneficial. [Effective context engineering for AI agents, September 29, 2025](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
+- Google documents Gemini Enterprise memory derived from conversations, connected sources, and explicitly saved information, with controls to review, update, and remove saved memories. This is a related product capability, not evidence of a universal memory format, interoperability, or improvement from our implementation. [Configure personalization and memory](https://docs.cloud.google.com/gemini/enterprise/docs/configure-personalization)
+
+### Benefits we intend to demonstrate
+
+| Need | Memory capability | Evidence of benefit |
+| --- | --- | --- |
+| Avoid repeating known mistakes | Evidence-backed lessons and known pitfalls with applicability boundaries | Lower recurring-mistake rate on later held-out tasks |
+| Preserve continuity between sessions | Persistent, versioned project decisions and validated procedures | Fewer repeated explanations and less rediscovery at comparable quality |
+| Spend context efficiently | Task-relevant retrieval within a token budget | Equal or better correctness with measured total token, tool-call and latency costs |
+| Reuse knowledge across participating agents | Shared API/MCP consumption and portable approved releases | Successful reuse by each validated adapter; no assumed cross-agent transfer |
+| Keep accumulated knowledge trustworthy | Provenance, human review, evaluation, correction, expiry and rollback | Fewer harmful releases, traceable decisions and demonstrated recovery |
+| Improve memory between interactive sessions | Sleep-time consolidation of new experience and outcomes | Candidate releases improve or preserve quality at acceptable consolidation/review cost |
+
+These are intended benefits, not guaranteed savings or accuracy claims. An agent must retrieve and correctly apply relevant memory to benefit. Incorrect, stale, overgeneralized or malicious notes can make performance worse. Memory also has production, evaluation and human-review costs.
+
+### Our product contribution
+
+Provide a provider-independent publishing and consumption workflow in which a human can answer: what was learned, what evidence supports it, where it applies, which release an agent consumed, and whether outcomes improved. Git or SQLite stores approved knowledge; release evaluation and rollback govern its use. Agent capability changes through improved working context, without model-weight training.
+
+The pilot succeeds when held-out recurring work shows improved quality, or comparable quality with lower total effort, within the project's critical-regression and cost limits. Report failed and inconclusive experiments alongside successes. Collect the no-memory and current-memory baselines before claiming improvement.
+
 ## The learning contract
 
 The primary review object is a **proposed memory improvement**, comprising:
