@@ -21,7 +21,14 @@
     "docs/orchestration.md",
     "scripts/orchestration.mjs",
     "scripts/start-orchestrator.sh",
-    "tests/orchestration.test.mjs"
+    "tests/orchestration.test.mjs",
+    ".nvmrc",
+    ".npmrc",
+    "tsconfig.build.json",
+    "vitest.integration.config.ts",
+    "scripts/e2e-not-ready.mjs",
+    "docs/decisions/0001-foundation.md",
+    "tests/fixtures/"
   ],
   "tasks": [
     {
@@ -42,17 +49,28 @@
         "tests/contracts/",
         "src/index.ts",
         "README.md",
-        ".gitignore"
+        ".gitignore",
+        ".nvmrc",
+        ".npmrc",
+        "tsconfig.build.json",
+        "vitest.integration.config.ts",
+        "scripts/e2e-not-ready.mjs",
+        "docs/decisions/0001-foundation.md",
+        "tests/fixtures/initial-board.json",
+        "tests/orchestration.test.mjs"
       ],
       "acceptance": [
         "Pin a supported runtime and dependency lockfile; provide actual typecheck/test/build scripts.",
         "Specify validated note, revision, storage, release, evaluation and transport contracts with synthetic fixtures.",
         "Define credential separation and failure contracts; record architecture decisions before parallel writers start."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root",
+      "attempt": 1,
+      "evidence": [],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-11T18:35:54.748427+00:00",
+      "base_revision": "4c8693ef3e054d9e5c2d04a42ff0171996f70f72"
     },
     {
       "id": "W01",
@@ -325,6 +343,63 @@
       "status": "todo",
       "owner": null,
       "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W13",
+      "milestone": 1,
+      "role": "storage",
+      "title": "Research storage contracts and driver compatibility for W00",
+      "depends_on": [],
+      "allowed_paths": [
+        "docs/research/storage.md"
+      ],
+      "acceptance": [
+        "Document official driver compatibility and required storage boundary semantics; no adapter implementation."
+      ],
+      "status": "review",
+      "owner": "/root/storage_research",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-11T18:35:54.748427+00:00",
+      "base_revision": "4c8693ef3e054d9e5c2d04a42ff0171996f70f72",
+      "attempt": 1,
+      "evidence": []
+    },
+    {
+      "id": "W14",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Independently review W00 foundation and W13 storage research",
+      "depends_on": [],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/",
+        "tests/contracts/",
+        "package.json",
+        "package-lock.json",
+        "docs/decisions/",
+        "docs/research/",
+        "README.md",
+        "tsconfig.json",
+        "tsconfig.build.json",
+        "vitest.config.ts",
+        "vitest.integration.config.ts",
+        "tests/fixtures/",
+        "tests/orchestration.test.mjs"
+      ],
+      "review_targets": [
+        "W00",
+        "W13"
+      ],
+      "acceptance": [
+        "Review contracts against W00 acceptance and PLAN; identify correctness or validation gaps."
+      ],
+      "status": "review",
+      "owner": "/root/foundation_review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-11T18:41:11.497480+00:00",
+      "base_revision": "4c8693ef3e054d9e5c2d04a42ff0171996f70f72",
+      "attempt": 1,
       "evidence": []
     }
   ]

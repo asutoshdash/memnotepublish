@@ -1,0 +1,331 @@
+{
+  "schema_version": 1,
+  "max_workers": 3,
+  "shared_paths": [
+    "AGENTS.md",
+    "PLAN.md",
+    "WORKFLOW.md",
+    ".codex/",
+    ".github/",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "src/contracts/",
+    "tests/contracts/",
+    "orchestration/",
+    "docs/implementation-plan.md",
+    "docs/progress.md",
+    "docs/orchestration.md",
+    "scripts/orchestration.mjs",
+    "scripts/start-orchestrator.sh",
+    "tests/orchestration.test.mjs"
+  ],
+  "tasks": [
+    {
+      "id": "W00",
+      "milestone": 1,
+      "role": "orchestrator",
+      "title": "Scaffold pinned tooling and freeze shared contracts",
+      "depends_on": [],
+      "allowed_paths": [
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        "vite.config.ts",
+        "vitest.config.ts",
+        "playwright.config.ts",
+        ".github/",
+        "src/contracts/",
+        "tests/contracts/",
+        "src/index.ts",
+        "README.md",
+        ".gitignore"
+      ],
+      "acceptance": [
+        "Pin a supported runtime and dependency lockfile; provide actual typecheck/test/build scripts.",
+        "Specify validated note, revision, storage, release, evaluation and transport contracts with synthetic fixtures.",
+        "Define credential separation and failure contracts; record architecture decisions before parallel writers start."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W01",
+      "milestone": 1,
+      "role": "storage",
+      "title": "Implement authoritative SQLite memory storage",
+      "depends_on": [
+        "W00"
+      ],
+      "allowed_paths": [
+        "src/storage/sqlite/",
+        "tests/storage/sqlite/"
+      ],
+      "acceptance": [
+        "Meet the shared storage contract with immutable revisions and transactional publication.",
+        "Verify project isolation, concurrent edits, restart recovery, backup and restore."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W02",
+      "milestone": 1,
+      "role": "storage",
+      "title": "Implement authoritative Git memory storage",
+      "depends_on": [
+        "W00"
+      ],
+      "allowed_paths": [
+        "src/storage/git/",
+        "tests/storage/git/"
+      ],
+      "acceptance": [
+        "Publish approved revision files and release manifests using exact commit IDs.",
+        "Verify changed remote heads, failed push, dirty tree and idempotent recovery with disposable remotes.",
+        "Rebuild the search index from approved manifests; exclude ordinary commits."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W03",
+      "milestone": 1,
+      "role": "evaluation",
+      "title": "Build paired evaluation engine and runner contract",
+      "depends_on": [
+        "W00"
+      ],
+      "allowed_paths": [
+        "src/evaluation/",
+        "tests/evaluation/"
+      ],
+      "acceptance": [
+        "Compare frozen no-memory/current/candidate conditions; retain exact configurations.",
+        "Report critical regressions, paired task-level uncertainty and unknown costs honestly.",
+        "Separate fake-runner protocol tests from real behavioral evidence."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W04",
+      "milestone": 1,
+      "role": "service",
+      "title": "Implement review, publication, retrieval and rollback domain",
+      "depends_on": [
+        "W01",
+        "W02",
+        "W03"
+      ],
+      "allowed_paths": [
+        "src/domain/",
+        "tests/domain/"
+      ],
+      "acceptance": [
+        "Enforce role/project permissions and invalidate approvals on candidate edits.",
+        "Integrate both storage backends and evaluation gates.",
+        "Pin releases; implement budgeted retrieval and trace delivered notes; verify rollback."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W05",
+      "milestone": 1,
+      "role": "service",
+      "title": "Expose HTTP, CLI and MCP interfaces",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/http/",
+        "src/cli/",
+        "src/mcp/",
+        "tests/transports/"
+      ],
+      "acceptance": [
+        "Share validated domain logic across transports.",
+        "Protect reviewer actions, origins and browser mutations; bind local HTTP to loopback.",
+        "Verify malformed requests, unavailable storage and consistent error semantics."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W06",
+      "milestone": 1,
+      "role": "dashboard",
+      "title": "Build complete human review dashboard",
+      "depends_on": [
+        "W05"
+      ],
+      "allowed_paths": [
+        "src/dashboard/",
+        "tests/dashboard/"
+      ],
+      "acceptance": [
+        "Provide Overview, Review, Memory and Agents views scoped to milestone one.",
+        "Support editing, evidence inspection, evaluate/approve/reject/rollback using actual APIs.",
+        "Validate keyboard, responsive, stale-review, error and insufficient-evidence states."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W07",
+      "milestone": 1,
+      "role": "automation",
+      "title": "Integrate Codex capture, retrieval and evaluation runner",
+      "depends_on": [
+        "W05",
+        "W03"
+      ],
+      "allowed_paths": [
+        "src/adapters/codex/",
+        "tests/adapters/codex/"
+      ],
+      "acceptance": [
+        "Verify installed hook protocols and use supported trust flow.",
+        "Guard Stop continuation and disable capture in evaluation/consolidation runs.",
+        "Record actual runner/model identity and distinguish simulated from real runs."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W08",
+      "milestone": 1,
+      "role": "orchestrator",
+      "title": "Verify the first complete memory-learning loop",
+      "depends_on": [
+        "W06",
+        "W07"
+      ],
+      "allowed_paths": [
+        "tests/acceptance/",
+        "docs/acceptance/",
+        "README.md"
+      ],
+      "acceptance": [
+        "Demonstrate experience to draft to evaluated approval to next-session retrieval and rollback on both backends.",
+        "Run independent review and integrated production checks against the exact revision.",
+        "Record evaluation limitations; do not claim model improvement from mocks."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W09",
+      "milestone": 2,
+      "role": "automation",
+      "title": "Implement sleep-time consolidation and recovery",
+      "depends_on": [
+        "W08"
+      ],
+      "allowed_paths": [
+        "src/scheduler/",
+        "tests/scheduler/"
+      ],
+      "acceptance": [
+        "Use persisted snapshots, locks, 30-minute idle/once-daily/15-minute limits and bounded failures.",
+        "Propose duplicate, contradiction and staleness changes without publication authority.",
+        "Test restart, overlapping sessions, timeout and recursive-hook prevention."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W10",
+      "milestone": 2,
+      "role": "service",
+      "title": "Add explainable weighting and outcome feedback",
+      "depends_on": [
+        "W08"
+      ],
+      "allowed_paths": [
+        "src/retrieval/",
+        "tests/retrieval/"
+      ],
+      "acceptance": [
+        "Apply eligibility before 50/25/15/10 ranking and preserve token-budget qualifications.",
+        "Do not reward frequency or infer note causality from bundle outcomes.",
+        "Version policy and provide explanations and stale/conflict evidence for review."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W11",
+      "milestone": 3,
+      "role": "automation",
+      "title": "Implement agent configuration governance and external adapter",
+      "depends_on": [
+        "W09",
+        "W10"
+      ],
+      "allowed_paths": [
+        "src/agents/",
+        "src/adapters/external/",
+        "tests/agents/"
+      ],
+      "acceptance": [
+        "Version agent configurations and bind operating releases to memory and suite versions.",
+        "Evaluate agent-only, memory-only and combined changes; record consumed versions.",
+        "Coordinate required dashboard/service contract extensions through root-owned follow-up tasks."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W12",
+      "milestone": 3,
+      "role": "orchestrator",
+      "title": "Integrate and verify all planned milestones",
+      "depends_on": [
+        "W11"
+      ],
+      "allowed_paths": [
+        "tests/acceptance/",
+        "docs/acceptance/",
+        "README.md"
+      ],
+      "acceptance": [
+        "Close root-owned integration follow-ups, independent review findings and cross-layer gaps.",
+        "Demonstrate sleep proposals and agent-governance dashboard actions end to end.",
+        "Verify both stores, security boundaries, backups and custom-adapter behavior; record remaining limits."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    }
+  ]
+}

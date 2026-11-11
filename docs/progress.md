@@ -2,21 +2,24 @@
 
 ## Current state
 
-- PLAN.md and AGENTS.md are saved in the personal repository.
-- Native Codex specialist definitions, an orchestration playbook, initial task board and local helper are configured.
-- Product implementation remains paused. No application scaffold, server, dashboard or model evaluation exists yet.
-- No Symphony daemon or issue-tracker integration is installed.
-
-## Next implementation task
-
-When the user resumes implementation, root begins W00. After shared contracts are verified and integrated, dispatch W01, W02 and W03 in parallel. Follow WORKFLOW.md and docs/orchestration.md.
+- Implementation resumed for W00. Foundation code and tooling are implemented and independently reviewed; final verification/checkpoint bookkeeping is in progress.
+- Shared validated schemas cover notes, revisions, candidates, approvals, immutable releases, evaluation evidence, storage, errors, retrieval and session tracing.
+- Node 22.13.1 / npm 11.13.0, exact dependencies, lockfile, ESM build and TypeScript/Vitest checks are configured. React dashboard, HTTP/CLI/MCP transports, authoritative storage adapters and model runner do not exist yet.
+- Storage research W13 and independent review W14 are recorded in the board. No persistent workers or daemon were installed.
 
 ## Verification
 
-- `node --test tests/orchestration.test.mjs`: 15 passing setup tests after independent review fixes (dependency gating, path ownership, capacity, handoffs and read-only review tasks).
-- `node scripts/orchestration.mjs validate`: 13 initial application tasks, maximum three workers; only W00 is ready.
-- Project configuration and six role definitions parsed with Python tomli; required fields and absence of model/permission overrides verified.
-- `bash -n scripts/start-orchestrator.sh`: syntax check passed. Launcher intentionally not executed, to preserve the implementation pause.
-- Installed Codex reports multi_agent enabled. `codex --strict-config features list` does not support strict-config; `codex app-server --strict-config --print-startup-config` reports startup configuration unavailable even outside the sandbox. Native role discovery is not yet runtime-verified; use a fresh trusted session and the explicit-role-instructions fallback in WORKFLOW.md if needed.
-- Independent read-only review found and prompted fixes to root packet delegation restrictions and reviewer task ownership/capacity accounting.
-- No model evaluation or product acceptance test has run. Do not mark application tasks complete from configuration-only checks.
+- `npm ci`: clean installation succeeded; audit reported zero vulnerabilities. Transitive prebuild-install emits a deprecation warning.
+- `npm run typecheck`: passed.
+- `npm test`: 15 orchestration checks and 21 contract tests passed (Node's test reporter groups orchestration into one passing test file; direct execution confirmed 15 checks).
+- `npm run test:integration`: 2 tests passed: synthetic portable serialization/integrity and native SQLite transaction rollback, FTS5, backup/reopen/integrity.
+- `npm run build`: emitted Node ESM contracts and declarations successfully. This is not a dashboard production build.
+- `npm run test:e2e`: intentionally exits 1 with an explicit unavailable message until W06. No browser tests or real model evaluations have run.
+- Independent reviewer identified and verified fixes for a circular candidate-evaluation/release identity and incomplete Git receipts. The root also isolated orchestration tests from the mutable task board.
+- better-sqlite3 13.1.1 crashed with SIGSEGV on native DB open under the pinned runtime. Final pin 12.11.1 passed native integration and reports SQLite 3.53.2. Full storage semantics remain unimplemented.
+
+## Decisions and next task
+
+See [foundation decisions](decisions/0001-foundation.md) and [storage research](research/storage.md). The root owns contract changes. Approval schemas are records, not authorization; W04 must authenticate reviewer capabilities and recheck bindings. W03 must compute statistical gates rather than trust reported eligibility.
+
+Next implementation wave: W01 authoritative SQLite storage, W02 authoritative Git storage and W03 paired evaluation engine. They may be dispatched in parallel once W00's tested checkpoint is recorded. No product memory was published, model run invoked, deployment performed or GitHub push made.

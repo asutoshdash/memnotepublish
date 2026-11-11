@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validateBoard, readyTasks, taskPacket, pathsOverlap } from '../scripts/orchestration.mjs';
-const original = JSON.parse(readFileSync(new URL('../orchestration/tasks.json', import.meta.url), 'utf8'));
+const original = JSON.parse(readFileSync(new URL('./fixtures/initial-board.json', import.meta.url), 'utf8'));
 const fresh = () => {
   const board = structuredClone(original);
   for (const task of board.tasks) Object.assign(task, { status: 'todo', owner: null, attempt: 0, evidence: [] });
