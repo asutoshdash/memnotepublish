@@ -1049,7 +1049,7 @@
         "Use response model identity, frozen config and no-tools isolated text tasks; reject missing/mismatched identity.",
         "Require explicit credential and confirmed request/token budget before network; durable bounded attempts, private artifacts, no retries or real calls during tests."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w08_runtime",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
@@ -1060,7 +1060,8 @@
         "W31:21 mocked runner tests; W32:12 acceptance tests; no real API calls.",
         "W33 independent re-review resolved mutable invocation and synthetic credential findings; no remaining blockers.",
         "Both demo:cuj backends passed43stages. Built Responses CLI prepare/inspect and missing-consent refusal preserved zero attempts."
-      ]
+      ],
+      "verified_revision": "572c8a7f9f0a81f6c26232942062fab775dddf28"
     },
     {
       "id": "W32",
@@ -1080,7 +1081,7 @@
         "Select Codex or Responses explicitly in frozen preparation; Responses credentials and budget confirmations are runtime-only gates.",
         "Preserve invalidation, no retries and human publication boundaries; synthetic tests only, no live API calls."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w08_acceptance",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
@@ -1091,7 +1092,8 @@
         "W31:21 mocked runner tests; W32:12 acceptance tests; no real API calls.",
         "W33 independent re-review resolved mutable invocation and synthetic credential findings; no remaining blockers.",
         "Both demo:cuj backends passed43stages. Built Responses CLI prepare/inspect and missing-consent refusal preserved zero attempts."
-      ]
+      ],
+      "verified_revision": "572c8a7f9f0a81f6c26232942062fab775dddf28"
     },
     {
       "id": "W33",
@@ -1119,7 +1121,7 @@
       "acceptance": [
         "Independently verify no-network default, explicit runtime credentials/budget consent, response identity checks, durable bounded attempts, secret handling, and synthetic versus real evidence separation."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/review_next",
       "attempt": 1,
       "evidence": [
@@ -1130,7 +1132,8 @@
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T15:37:22.280996+00:00",
-      "base_revision": "42576b7bf250df110c8c121638292699e09abf4e"
+      "base_revision": "42576b7bf250df110c8c121638292699e09abf4e",
+      "verified_revision": "572c8a7f9f0a81f6c26232942062fab775dddf28"
     }
   ]
 }
