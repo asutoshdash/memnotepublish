@@ -186,13 +186,18 @@
         "Integrate both storage backends and evaluation gates.",
         "Pin releases; implement budgeted retrieval and trace delivered notes; verify rollback."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/cli_domain",
       "attempt": 1,
-      "evidence": [],
+      "evidence": [
+        "12 domain tests passed on both stores: credential/project isolation, simulated/missing evidence rejection, stale edits, pending finalization recovery, cached receipt integrity, private initialization and pinned budgeted retrieval.",
+        "W18 independent review found no blocking findings; npm run verify passed including 93 unit, 15 integration and 15 orchestration checks."
+      ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T06:10:47.855Z",
-      "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042"
+      "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042",
+      "verified_revision": "4442eb71a2636aaecce2578600fc185de3aec179",
+      "completed_at": "2026-11-12T06:31:11.177Z"
     },
     {
       "id": "W05",
@@ -537,13 +542,18 @@
         "Provide usable help, local workspace initialization, draft/review/evaluation/release/session commands through the authenticated domain interface.",
         "Document and automate a CLI walkthrough on both backends; synthetic evidence must not publish real memory."
       ],
-      "status": "review",
+      "status": "done",
       "attempt": 1,
-      "evidence": [],
+      "evidence": [
+        "6 separate-process CLI integration tests passed on SQLite and Git, including synthetic test-only successful publication/retry/pin/refresh/rollback.",
+        "Fresh demo:cli runs passed on both backends; user walkthrough preserves simulated evidence rejection, edit invalidation and no unapproved retrieval. W18 review passed."
+      ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T06:10:47.855Z",
       "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042",
-      "owner": "/root/cli_transport"
+      "owner": "/root/cli_transport",
+      "verified_revision": "4442eb71a2636aaecce2578600fc185de3aec179",
+      "completed_at": "2026-11-12T06:31:11.178Z"
     },
     {
       "id": "W18",
@@ -574,7 +584,7 @@
       "acceptance": [
         "Verify credential and evidence gates, edit invalidation, pending publication recovery, exact session retrieval and safe CLI errors; review actual CLI acceptance."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/review_cli",
       "attempt": 1,
       "evidence": [
@@ -583,7 +593,9 @@
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T06:23:53.522Z",
-      "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042"
+      "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042",
+      "verified_revision": "4442eb71a2636aaecce2578600fc185de3aec179",
+      "completed_at": "2026-11-12T06:31:11.178Z"
     }
   ]
 }
