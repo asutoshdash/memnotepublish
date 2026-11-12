@@ -1337,7 +1337,7 @@
         "Grade fixture answers using isolated real filesystem checks with bounded validated paths, retaining critical controls and existing policy.",
         "Version and fingerprint new layout/grader; test correct module-relative access across runner directories and reject parent/cwd/wrongfile paths."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w08_acceptance",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
@@ -1347,8 +1347,11 @@
         "npm run test:acceptance passed22tests and servicebuild; typecheck passed.",
         "npm run verify passed222checks/tests (15orchestration,95unit,108integration,4browser),typecheck andbuild. BothCUJ demos43stagespassed. W40review no blockers.",
         "Fresh suitev3 realcaptureREADY;73requestmax/512outputtokencap; matrixactive, no publication.",
-        "Reviewed uncommitted working-tree executable digest6c1a7e9a4ccb08eb0726dd6105cb0f6b1ad58252efd987964ba04f92b3038d79. Realrun73calls completed; baseline6/36,candidate32/36,critical0,interval[-.061878,1],ineligible. Exact implementation commit pending."
-      ]
+        "Reviewed uncommitted working-tree executable digest6c1a7e9a4ccb08eb0726dd6105cb0f6b1ad58252efd987964ba04f92b3038d79. Realrun73calls completed; baseline6/36,candidate32/36,critical0,interval[-.061878,1],ineligible. Exact implementation commit pending.",
+        "Implementation committed at 9b99798f02e87f693d9d5d072dee45634cf42a20; executable fingerprint unchanged from 222-check verification and W40-audited real experiment. W08 remains incomplete."
+      ],
+      "verified_revision": "9b99798f02e87f693d9d5d072dee45634cf42a20",
+      "completed_at": "2026-11-12T19:27:30.443961+00:00"
     },
     {
       "id": "W40",
@@ -1370,7 +1373,7 @@
       "acceptance": [
         "Review isolated executable fixture grader, leakage and frozen bindings before live execution; independently audit final evidence."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/review_next",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
@@ -1380,8 +1383,11 @@
         "Pre-execution review found no blockers: real isolated reads under two cwd roots, strict containment/target/content checks, infrastructure error propagation and cleanup; no answer leakage, unchanged policy.",
         "Final independent audit verified73accepted responses/attempts,72schema-inclusive request digests and measurement bindings; reran filesystemgrader and exactly reproduced report. No evidence-integrity findings.",
         "Baseline6/36,candidate32/36,criticalregressions0,interval[-0.061878053477463224,1],approvalineligible. Four misses omit_samples directory. Total28521input/1101outputtokens,$0.01317estimated;reportcostnull. No publication.",
-        "Reviewed uncommitted code digest6c1a7e9a4ccb08eb0726dd6105cb0f6b1ad58252efd987964ba04f92b3038d79; exact implementation commit pending. No reviewer edits, credential reads or API calls."
-      ]
+        "Reviewed uncommitted code digest6c1a7e9a4ccb08eb0726dd6105cb0f6b1ad58252efd987964ba04f92b3038d79; exact implementation commit pending. No reviewer edits, credential reads or API calls.",
+        "Implementation committed at 9b99798f02e87f693d9d5d072dee45634cf42a20; executable fingerprint unchanged from 222-check verification and W40-audited real experiment. W08 remains incomplete."
+      ],
+      "verified_revision": "9b99798f02e87f693d9d5d072dee45634cf42a20",
+      "completed_at": "2026-11-12T19:27:30.444000+00:00"
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Latest filesystem experiment: all 73 real GPT-4.1 mini calls completed; observed scores 6/36 without memory and 32/36 with memory, zero critical regressions. The unchanged interval [-0.061878, 1] leaves approval ineligible; no publication. Estimated spend $0.01317. W39 explicit training layout and isolated filesystem grader passed 222 checks/tests and both CUJ demos; source remains uncommitted. See [latest evidence](acceptance-status.md#explicit-filesystem-run--2026-11-13).
+- Latest filesystem experiment: all 73 real GPT-4.1 mini calls completed; observed scores 6/36 without memory and 32/36 with memory, zero critical regressions. The unchanged interval [-0.061878, 1] leaves approval ineligible; no publication. Estimated spend $0.01317. W39 explicit training layout and isolated filesystem grader passed 222 checks/tests and both CUJ demos; implementation committed at `9b99798f02e87f693d9d5d072dee45634cf42a20`. See [latest evidence](acceptance-status.md#explicit-filesystem-run--2026-11-13).
 
 - Latest structured-output run completed 73 real GPT-4.1 mini requests with zero execution failures. Both conditions scored 6/36; all 30 candidate fixture paths used `../_samples` versus the frozen `./_samples` expectation. Evidence remains insufficient; no publication. Estimated API spend: $0.0126164. W37 strict JSON/schema binding passed 217 checks/tests and both 43-stage CUJ demos; W38 independent audit found no evidence-integrity mismatch. Implementation committed at `824a962ed64246dc5eb047c750955725e821b58f`. See [latest evidence](acceptance-status.md#structured-output-real-run--2026-11-13).
 
@@ -84,3 +84,5 @@ W31/W32 verification: integrated `npm run verify` passed typecheck, service/dash
 W31/W32/W33 verified implementation revision: `572c8a7f9f0a81f6c26232942062fab775dddf28`. Subsequent completion bookkeeping changes records only. No paid API execution or product-memory publication was authorized or performed in this increment.
 
 W35–W38 completion records reference implementation revision `824a962ed64246dc5eb047c750955725e821b58f`. The executable fingerprint matches the final verified run. The following bookkeeping commit updates records only; W08 remains blocked on insufficient evidence and incomplete real lifecycle acceptance.
+
+W39/W40 verified implementation revision: `9b99798f02e87f693d9d5d072dee45634cf42a20`. Executable fingerprint unchanged from the verified filesystem experiment; subsequent completion bookkeeping changes records only. W08 remains incomplete and no memory was published.
