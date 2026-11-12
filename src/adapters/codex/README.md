@@ -53,3 +53,23 @@ Each invocation has a timeout (default 60 seconds, maximum 15 minutes) and combi
 `npm run build:service` and the actual subprocess tests under `tests/adapters/codex/` cover SQLite/Git guards, capture/readback, role denial, malformed/oversized inputs, missing/mismatched model metadata, digests, usage, timeout and process failures. These tests prove protocol behavior only.
 
 Contracts were checked against [official hook documentation](https://learn.chatgpt.com/docs/hooks), [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), installed `codex exec --help`, and `codex features list`. The documented hook trust flow remains a human step; this adapter does not activate it during tests or demos.
+
+## W24 runtime identity readiness
+
+W24 investigation on 2026-11-12, installed `codex-cli 0.167.1`:
+
+- Consulted the [official app-server protocol](https://learn.chatgpt.com/docs/app-server), then `codex app-server --help`, `codex exec --help`, and generated the installed schema with `codex app-server generate-ts --out /tmp/memnote-w24-schema --experimental`.
+- `v2/ThreadStartResponse.ts` exposes `model` and `modelProvider`. These describe the resolved thread configuration. `model/rerouted` notifications carry thread/turn IDs and the routing change; agent-authored output is not runtime identity evidence.
+- `v2/Thread.ts` explicitly documents `model` as the current configured or latest persisted model, **not per-turn execution telemetry**. Consequently, a post-execution `thread/read` does not attest which model executed the turn. `v2/Turn.ts` has no model field. Internal-only `v2/RawResponseCompletedNotification.ts` contains response ID and usage, but no model field.
+- App-server help does not expose exec's `--ignore-user-config` or `--ignore-rules`. Switching protocols while retaining the existing runner's isolation claims would be inaccurate. No such switch was implemented.
+- A bounded, read-only app-server `initialize` followed by `model/list` (`includeHidden:false`, `limit:100`) returned `gpt-6.1-sol` with `isDefault:true` and no next page. No thread or turn was started. This catalog observation establishes neither successful inference nor account entitlement.
+
+The existing runner retains observations and refuses real measurements if the execution stream has no observed model or its model differs from the frozen identity. Cost remains unavailable. A successful text response alone does not close this evidence gap.
+
+### Completed root-owned readiness check
+
+The root orchestrator used the W08 training capture as the single real readiness call. Codex CLI `0.167.1` completed with requested model `gpt-6.1-sol`, `observedModel:null`, 12,312 tokens, 8,370 ms elapsed, and zero observed tool calls. The runner retained the observation and refused a real measurement because runtime model identity was unavailable. W24 remains blocked; this response is not evidence of memory benefit. Cost remains unavailable.
+
+See the [acceptance status](../../../docs/acceptance-status.md) for the recorded outcome. This training capture consumed the readiness call; no additional READY probe is recommended.
+
+Validation before this documentation-only addition: `npm run test:codex` passed 14 tests, including service compilation and missing/mismatched identity refusal. No real model call was made by the W24 worker.

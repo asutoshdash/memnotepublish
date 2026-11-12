@@ -53,6 +53,10 @@ W07 supplies agent-only Codex capture, direct pinned startup retrieval, durable 
 
 See [dashboard instructions](dashboard-walkthrough.md) and [Codex adapter guide](../src/adapters/codex/README.md). Tests and demos are part of the [executable plan](implementation-plan.md).
 
-## Next task
+## Active W08 acceptance
 
-W08 memory-loop acceptance is next. Before milestone-one completion, assign complete operational workspace backup and retirement work, resolve verified runtime model metadata, and separately authorize real-model acceptance. Storage-only backups are not a complete application backup. No implementation workers, demo servers or background jobs remain active. Changes are committed locally; no remote push or deployment was performed in this increment.
+The user authorized the bounded real scenario. Exactly one live SQLite training/capture call completed with Codex CLI 0.167.1 and requested model `gpt-6.1-sol`. Its scoped note response was preserved, but executed-model identity was unavailable, so the adapter refused a measurement and stopped before draft submission/evaluation. W08/W24 remain blocked; W25 supplies a partial frozen harness, not complete acceptance. See [acceptance-status.md](acceptance-status.md). No approval/publication, global hook activation or further model calls occurred. Review fixes invalidate this historical experiment's continuation; artifacts remain ignored under `.local/w08-real-20261112/`.
+
+W26 full operational workspace backup/restore and W27 retirement/credential rotation are recorded as remaining milestone-one work, not silently treated as implemented. W08 outcomes must distinguish plumbing acceptance, model evidence, publication authorization and full milestone completion.
+
+W08 increment verification: `npm run verify` passed typecheck, production builds, 15 orchestration checks, 95 unit tests, 60 integration tests and 4 browser tests (174 total). All nine new synthetic acceptance tests passed. `demo:codex` passed on SQLite and Git. W28 independently reproduced candidate/plan binding gaps and reviewed their fixes plus expanded executable/dependency fingerprint coverage; no blocking source findings remain. The corrected CLI rejects inspection/continuation of the old live experiment with an implementation mismatch, as expected. No further live calls were made. W08, W24 and W25 remain incomplete; W28 full acceptance signoff is blocked while its partial code review is complete.

@@ -17,6 +17,8 @@ The walkthrough creates a new local workspace, exercises actual CLI commands, an
 
 Run `npm run demo:transports` (or add `-- --backend git`) to pass an actual note through CLI, HTTP and MCP and print its saved contents. See the [transport guide](docs/transports.md) for server commands, credentials and tool names.
 
+The [W08 acceptance harness](docs/acceptance/W08.md) adds frozen real-run preparation, capture and paired evaluation commands. Its [recorded live attempt](docs/acceptance-status.md) stopped safely because executed-model identity was unavailable; full end-to-end acceptance remains incomplete. Run `npm run test:acceptance` for its synthetic checks.
+
 ## Try the dashboard and Codex adapter
 
 ```sh

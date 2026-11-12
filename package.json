@@ -38,7 +38,9 @@
     "demo:dashboard": "npm run build && node scripts/dashboard-walkthrough.mjs",
     "demo:dashboard:check": "npm run build && node scripts/dashboard-walkthrough.mjs --check",
     "test:codex": "npm run build:service && vitest run --config vitest.integration.config.ts tests/adapters/codex",
-    "demo:codex": "npm run build:service && node scripts/codex-walkthrough.mjs"
+    "demo:codex": "npm run build:service && node scripts/codex-walkthrough.mjs",
+    "acceptance": "node dist/acceptance/main.js",
+    "test:acceptance": "npm run build:service && vitest run --config vitest.integration.config.ts tests/acceptance"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

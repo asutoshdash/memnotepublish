@@ -310,19 +310,26 @@
         "W07"
       ],
       "allowed_paths": [
-        "tests/acceptance/",
-        "docs/acceptance/",
-        "README.md"
+        "README.md",
+        "docs/acceptance-status.md"
       ],
       "acceptance": [
         "Demonstrate experience to draft to evaluated approval to next-session retrieval and rollback on both backends.",
         "Run independent review and integrated production checks against the exact revision.",
         "Record evaluation limitations; do not claim model improvement from mocks."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "blocked",
+      "owner": "/root",
+      "attempt": 1,
+      "evidence": [
+        "See docs/acceptance-status.md and docs/acceptance/W08.md.",
+        "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
+        "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:34:02.499692+00:00",
+      "base_revision": "6f9552aecf883fe91bb5a40254f60b0a5f5a209f",
+      "blocker": "Actual execution-model identity unavailable in the single live capture; no usable real measurements or publication/consumption/rollback acceptance."
     },
     {
       "id": "W09",
@@ -815,6 +822,148 @@
       "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb",
       "verified_revision": "36e0394a3827fa1504ebcb1be53e1c5cf5eee568",
       "completed_at": "2026-11-12T09:27:09.230452+00:00"
+    },
+    {
+      "id": "W24",
+      "milestone": 1,
+      "role": "automation",
+      "title": "Verify runtime identity and enable bounded real Codex acceptance",
+      "depends_on": [
+        "W06",
+        "W07"
+      ],
+      "allowed_paths": [
+        "src/adapters/codex/",
+        "tests/adapters/codex/"
+      ],
+      "acceptance": [
+        "Use official documented runtime metadata to bind actual execution model/config; fail closed for unavailable or mismatched identity.",
+        "Test runtime protocol changes and provide root bounded real probe instructions; no model calls by worker."
+      ],
+      "status": "blocked",
+      "owner": "/root/w08_runtime",
+      "attempt": 1,
+      "evidence": [
+        "See docs/acceptance-status.md and docs/acceptance/W08.md.",
+        "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
+        "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings.",
+        "Exactly one live capture: requested gpt-6.1-sol, observedModel null; no evaluation calls or retries."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:34:02.499692+00:00",
+      "base_revision": "6f9552aecf883fe91bb5a40254f60b0a5f5a209f",
+      "blocker": "Installed Codex exec stream omits executed-model identity; configured thread model cannot substitute for per-turn evidence."
+    },
+    {
+      "id": "W25",
+      "milestone": 1,
+      "role": "evaluation",
+      "title": "Build frozen end-to-end acceptance harness and review packet",
+      "depends_on": [
+        "W06",
+        "W07"
+      ],
+      "allowed_paths": [
+        "src/acceptance/",
+        "tests/acceptance/",
+        "docs/acceptance/"
+      ],
+      "acceptance": [
+        "Freeze scenario, tasks, graders, policy and run budget before real outputs; preserve separate simulated and real artifacts.",
+        "Trace experience/capture/evaluation/review/consumption/rollback with human publication gates on both backends and honest inconclusive results."
+      ],
+      "status": "blocked",
+      "owner": "/root/w08_acceptance",
+      "attempt": 1,
+      "evidence": [
+        "See docs/acceptance-status.md and docs/acceptance/W08.md.",
+        "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
+        "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings.",
+        "Nine synthetic acceptance tests passed, including both 72-cell backend matrices; not evidence of model benefit."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:34:02.499692+00:00",
+      "base_revision": "6f9552aecf883fe91bb5a40254f60b0a5f5a209f",
+      "blocker": "Partial harness implemented and reviewed; full real review/publication/consumption/rollback stages remain incomplete behind W24 and human approval."
+    },
+    {
+      "id": "W26",
+      "milestone": 1,
+      "role": "service",
+      "title": "Complete operational workspace backup and restore",
+      "depends_on": [
+        "W07"
+      ],
+      "allowed_paths": [
+        "src/administration/",
+        "tests/administration/"
+      ],
+      "acceptance": [
+        "Include operational records,credentials,authoritative store and hook guards; quiesced authenticated backup/restore verified on both backends."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W27",
+      "milestone": 1,
+      "role": "service",
+      "title": "Expose reviewed note retirement and credential rotation",
+      "depends_on": [
+        "W07"
+      ],
+      "allowed_paths": [
+        "src/domain/retirement.ts",
+        "src/domain/rotation.ts",
+        "tests/domain/administration/"
+      ],
+      "acceptance": [
+        "Retirement produces an evaluated reviewable candidate preserving history; rotate credentials without granting agent reviewer rights."
+      ],
+      "status": "todo",
+      "owner": null,
+      "attempt": 0,
+      "evidence": []
+    },
+    {
+      "id": "W28",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review bounded W08 acceptance harness and runtime readiness evidence",
+      "depends_on": [
+        "W06",
+        "W07"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/acceptance/",
+        "tests/acceptance/",
+        "docs/acceptance/",
+        "src/adapters/codex/README.md",
+        "docs/acceptance-status.md",
+        "package.json"
+      ],
+      "review_targets": [
+        "W24",
+        "W25"
+      ],
+      "acceptance": [
+        "Independently verify frozen candidate/plan/runtime binding, bounded attempts and honest readiness limitations; no model calls."
+      ],
+      "status": "blocked",
+      "owner": "/root/review_next",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:53:05.028110+00:00",
+      "base_revision": "6f9552aecf883fe91bb5a40254f60b0a5f5a209f",
+      "evidence": [
+        "See docs/acceptance-status.md and docs/acceptance/W08.md.",
+        "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
+        "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings."
+      ],
+      "blocker": "Partial code review passed; complete W24/W25 acceptance signoff remains blocked by missing runtime identity and unimplemented later acceptance stages."
     }
   ]
 }
