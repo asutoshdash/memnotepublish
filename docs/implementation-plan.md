@@ -1,6 +1,6 @@
 # Implementation work packages
 
-The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00 foundation is complete; W01–W03 are ready. See docs/progress.md for the tested checkpoint and limitations. Orchestration setup alone is not application completion.
+The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W03 are implemented, independently reviewed and verified. W04 is the next domain increment. See docs/progress.md for the tested checkpoint and limitations. These libraries alone are not application completion.
 
 Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchable work. The root alone updates the board. Task packets provide paths and acceptance criteria.
 

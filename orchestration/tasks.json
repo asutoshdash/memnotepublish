@@ -94,10 +94,13 @@
         "Meet the shared storage contract with immutable revisions and transactional publication.",
         "Verify project isolation, concurrent edits, restart recovery, backup and restore."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root/w01",
+      "attempt": 1,
+      "evidence": [],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T05:39:11.220Z",
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
     },
     {
       "id": "W02",
@@ -116,10 +119,13 @@
         "Verify changed remote heads, failed push, dirty tree and idempotent recovery with disposable remotes.",
         "Rebuild the search index from approved manifests; exclude ordinary commits."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root/w02",
+      "attempt": 1,
+      "evidence": [],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T05:39:11.223Z",
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
     },
     {
       "id": "W03",
@@ -138,10 +144,13 @@
         "Report critical regressions, paired task-level uncertainty and unknown costs honestly.",
         "Separate fake-runner protocol tests from real behavioral evidence."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root/w03",
+      "attempt": 1,
+      "evidence": [],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T05:39:11.225Z",
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
     },
     {
       "id": "W04",
@@ -415,6 +424,76 @@
         "Reviewer ran typecheck, 21 contract tests, orchestration test command and diff check successfully; root separately completed native integration."
       ],
       "verified_revision": "6fc39f543e6094a01e941045fd52a20c39c251ad"
+    },
+    {
+      "id": "W15",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Independently review SQLite storage and paired evaluation",
+      "depends_on": [
+        "W00"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/storage/sqlite/",
+        "src/evaluation/",
+        "tests/storage/sqlite/",
+        "tests/evaluation/",
+        "tests/storage/parity.integration.test.ts",
+        "src/contracts/",
+        "docs/decisions/"
+      ],
+      "review_targets": [
+        "W01",
+        "W03"
+      ],
+      "acceptance": [
+        "Review publication integrity, recovery, evaluation gates and meaningful regression tests; report concrete issues."
+      ],
+      "status": "review",
+      "owner": "/root/review_w01_w03",
+      "attempt": 1,
+      "evidence": [
+        "Independent read-only review found no blocking findings in SQLite and evaluation.",
+        "npm exec vitest run tests/storage/sqlite tests/evaluation: 36 tests passed; typecheck and diff check passed."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T05:44:36.005Z",
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
+    },
+    {
+      "id": "W16",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Independently review authoritative Git memory storage",
+      "depends_on": [
+        "W00"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/storage/git/",
+        "tests/storage/git/",
+        "tests/storage/parity.integration.test.ts",
+        "src/contracts/",
+        "docs/decisions/"
+      ],
+      "review_targets": [
+        "W02"
+      ],
+      "acceptance": [
+        "Review Git publication confirmation, concurrency, recovery, backup/restore and exclusion of unapproved content."
+      ],
+      "status": "review",
+      "owner": "/root/review_w02",
+      "attempt": 2,
+      "evidence": [
+        "Independent review reproduced malformed backup journal leaving a poisoned restore intent; W02 reopened for fix and regression tests.",
+        "Checked-out memory branches and journal ancestry/ref symmetry require pre-intent validation.",
+        "Attempt 2: independent reviewer verified all restore fixes, 24 Git tests, typecheck and diff check; no remaining blocking findings."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T05:48:00.658Z",
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
     }
   ]
 }
