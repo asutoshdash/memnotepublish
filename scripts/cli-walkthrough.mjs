@@ -1,0 +1,79 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve, join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 2 || args[0] !== '--backend' || !['sqlite', 'git'].includes(args[1]))) {
+  console.error('Usage: npm run demo:cli -- [--backend sqlite|git]');
+  process.exit(1);
+}
+const backend = args[1] ?? 'sqlite';
+mkdirSync(join(root, '.local'), { recursive: true });
+const demo = mkdtempSync(join(root, '.local', `cli-walkthrough-${backend}-`));
+const workspace = join(demo, 'workspace');
+const examples = join(demo, 'examples');
+const entry = join(root, 'dist/cli/main.js');
+
+function call(command, credential, expectedError) {
+  const argv = [entry, ...command, '--workspace', workspace, '--json', ...(credential ? ['--credential-file', credential] : [])];
+  const child = spawnSync(process.execPath, argv, { cwd: root, encoding: 'utf8', timeout: 30000 });
+  if (child.error) throw child.error;
+  const output = child.status === 0 ? child.stdout : child.stderr;
+  let result;
+  try { result = JSON.parse(output); } catch { throw new Error(`CLI returned an invalid response for ${command.join(' ')}: ${output}`); }
+  if (expectedError) {
+    if (child.status === 0 || result.ok !== false || result.error?.code !== expectedError) throw new Error(`Expected ${expectedError}, received ${output}`);
+    return result.error;
+  }
+  if (child.status !== 0 || !result.ok) throw new Error(`CLI command failed: ${output}`);
+  return result.value;
+}
+function check(condition, message) { if (!condition) throw new Error(message); }
+
+console.log(`CLI walkthrough (${backend}); synthetic examples, no model calls or publication.`);
+try {
+  const init = call(['init', '--project', 'cli_demo', '--backend', backend]);
+  const agent = init.credentials.agent;
+  const reviewer = init.credentials.reviewer;
+  console.log(`1. Initialized private workspace: ${workspace}`);
+  call(['example', '--out', examples, '--project', 'cli_demo']);
+  const submitted = call(['draft', 'add', '--file', join(examples, 'note.json')], agent);
+  const id = submitted.candidate.candidateId;
+  const version = String(submitted.candidate.version);
+  console.log(`2. Agent created draft ${id}, version ${version}.`);
+  call(['approve', '--candidate', id, '--version', version, '--reason', 'Check role isolation'], agent, 'forbidden');
+  console.log('3. Agent approval was correctly denied.');
+  call(['evaluation', 'plan', '--candidate', id, '--version', version, '--suite', join(examples, 'suite.json'), '--runner', join(examples, 'runner.json'), '--simulated'], reviewer);
+  const report = call(['evaluation', 'simulate', '--candidate', id, '--version', version], reviewer);
+  check(report.eligibleForApproval === false, 'Simulated evidence unexpectedly eligible');
+  console.log(`4. Simulated evaluation: ${report.quality}; eligible for approval: false.`);
+  call(['approve', '--candidate', id, '--version', version, '--reason', 'Check evidence gate'], reviewer, 'evidence-insufficient');
+  console.log('5. Reviewer approval blocked by the evidence gate; no release published.');
+  const note = JSON.parse(readFileSync(join(examples, 'note.json'), 'utf8'));
+  note.lesson += ' Keep the applicability conditions with this lesson.';
+  const editedFile = join(examples, 'edited-note.json');
+  writeFileSync(editedFile, JSON.stringify(note, null, 2) + '\n');
+  const edited = call(['draft', 'edit', '--candidate', id, '--version', version, '--file', editedFile], agent);
+  check(edited.candidate.version === Number(version) + 1 && edited.plan === null && edited.report === null && edited.approval === null, 'Editing did not invalidate evaluation and approval');
+  console.log(`6. Edited draft to version ${edited.candidate.version}; previous evaluation invalidated.`);
+  call(['draft', 'reject', '--candidate', id, '--version', String(edited.candidate.version), '--reason', 'End of synthetic walkthrough'], reviewer);
+  const session = call(['session', 'start', '--session', 'demo_session'], agent);
+  check(session.releaseId === null, 'Unexpected published memory in walkthrough');
+  const status = call(['status'], agent);
+  check(status.head.releaseId === null, 'Unexpected active release');
+  const retrieved = call(['retrieve', '--session', 'demo_session', '--query', 'fixture', '--context', 'repository-tests', '--budget', '2000'], agent);
+  check(retrieved.releaseId === null && retrieved.notes.length === 0, 'Unpublished content was retrieved');
+  const traces = call(['traces', '--session', 'demo_session'], agent);
+  check(Array.isArray(traces) && traces.length > 0, 'Session trace missing');
+  console.log('7. Reviewer rejected the draft. New session retrieves no unapproved notes; its pin is traced.');
+  console.log(`\nWalkthrough passed. Files remain at ${demo}`);
+  console.log('Inspect the workspace using:');
+  console.log(`node dist/cli/main.js status --workspace ${JSON.stringify(workspace)} --credential-file ${JSON.stringify(agent)}`);
+  console.log('This verifies the CLI and safety gates, not model improvement. Real evaluation, approval, publication and rollback steps are documented in docs/cli-walkthrough.md.');
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'Walkthrough failed');
+  console.error(`Workspace retained for inspection: ${demo}`);
+  process.exitCode = 1;
+}

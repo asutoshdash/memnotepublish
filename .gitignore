@@ -10,6 +10,7 @@ test-results/
 *.db-*
 *.sqlite
 *.sqlite-*
+*.token
 .local/
 evaluation-output/
 transcripts/

@@ -1,6 +1,6 @@
 # Implementation work packages
 
-The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W03 are implemented, independently reviewed and verified. W04 is the next domain increment. See docs/progress.md for the tested checkpoint and limitations. These libraries alone are not application completion.
+The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W03 are complete. The user has authorized a usable CLI: W04 implements the authenticated domain and W17 delivers the CLI against its shared command contract. W05 retains the remaining HTTP/MCP work. See docs/progress.md for the tested checkpoint and limitations.
 
 Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchable work. The root alone updates the board. Task packets provide paths and acceptance criteria.
 
@@ -8,8 +8,8 @@ Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchab
 | --- | --- | --- |
 | Foundation | W00 scaffold and contracts | Root implementation; read-only specialist research may run alongside it |
 | Storage/evidence | W01 SQLite, W02 Git, W03 evaluation | Three independent writers after W00 is integrated |
-| Domain | W04 memory lifecycle | Shared semantics integrated serially |
-| Transports | W05 HTTP/CLI/MCP | Follow completed domain contracts |
+| Domain and CLI | W04 memory lifecycle, W17 CLI | Separate domain/CLI ownership against a frozen command contract; integrate and review together |
+| Remaining transports | W05 HTTP/MCP | Reuse the completed domain and preserve W17 CLI acceptance |
 | User/agent workflows | W06 dashboard, W07 Codex | Two independent writers; reserve a reviewer slot |
 | First acceptance | W08 | Root integrates and verifies milestone one |
 | Maintenance | W09 sleep processing, W10 weighting | Separate writers after W08 |
@@ -20,14 +20,15 @@ The root must split task-owned integration follow-ups before delegation, includi
 
 ## Executable verification gate
 
-After installing the locked dependencies with `npm ci`, run `npm run verify` before completing each implementation package. This executable package script runs board validation, typecheck, unit/storage/evaluation tests, integration tests and build in order, stopping on failure. Record the tested revision, commands, results and limitations in the board and progress record. Targeted checks support development but do not replace this integration gate.
+After installing the locked dependencies with `npm ci`, run `npm run verify` before completing each implementation package. This executable package script runs board validation, typecheck, build, unit tests and integration tests in order, stopping on failure. Build precedes integration so CLI acceptance executes the current compiled entry point. Record the tested revision, commands, results and limitations in the board and progress record. Targeted checks support development but do not replace this integration gate.
 
 | Packages | Required evidence beyond the shared verification command |
 | --- | --- |
 | W01–W03 | Native storage/recovery tests, both-backend parity/import/export tests, synthetic evaluation gate tests; already runnable |
-| W04–W05 | Add domain authorization/lifecycle and transport tests to the existing test suites |
+| W04/W17 | Persistent authenticated lifecycle tests and actual CLI command processes on both backends; `npm run test:cli`; hands-on `npm run demo:cli` and `npm run demo:cli -- --backend git` |
+| W05 | Add HTTP/MCP transport tests while preserving the CLI tests |
 | W06 | Replace the explicit unavailable E2E script with real browser workflow tests and add `npm run test:e2e` to `verify` |
 | W07–W08 | Keep runner protocol tests synthetic; separately document and run an explicitly authorized real-model acceptance procedure with exact configuration and evidence artifacts |
 | W09–W12 | Add scheduler, weighting and governance regression tests; extend browser acceptance and demonstrate the applicable milestone story |
 
-`verify` currently verifies libraries, not a complete application or demonstrated model benefit. Do not silently skip a required future gate to obtain a green result. Real model evaluations must remain separate from the default verification command. See [testing instructions](testing.md).
+`verify` verifies the implemented libraries, domain and CLI, not the future dashboard or demonstrated model benefit. Do not silently skip a required future gate to obtain a green result. Real model evaluations must remain separate from the default verification command. The [end-user CLI walkthrough](cli-walkthrough.md) is part of acceptance: it must remain runnable and must never turn synthetic examples into publication-eligible evidence. See [testing instructions](testing.md).

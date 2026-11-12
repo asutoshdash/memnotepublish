@@ -186,18 +186,22 @@
         "Integrate both storage backends and evaluation gates.",
         "Pin releases; implement budgeted retrieval and trace delivered notes; verify rollback."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root/cli_domain",
+      "attempt": 1,
+      "evidence": [],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T06:10:47.855Z",
+      "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042"
     },
     {
       "id": "W05",
       "milestone": 1,
       "role": "service",
-      "title": "Expose HTTP, CLI and MCP interfaces",
+      "title": "Expose HTTP and MCP interfaces alongside the W17 CLI",
       "depends_on": [
-        "W04"
+        "W04",
+        "W17"
       ],
       "allowed_paths": [
         "src/http/",
@@ -206,7 +210,7 @@
         "tests/transports/"
       ],
       "acceptance": [
-        "Share validated domain logic across transports.",
+        "Share validated domain logic across HTTP, MCP and the existing W17 CLI; preserve CLI acceptance.",
         "Protect reviewer actions, origins and browser mutations; bind local HTTP to loopback.",
         "Verify malformed requests, unavailable storage and consistent error semantics."
       ],
@@ -513,6 +517,73 @@
       "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe",
       "verified_revision": "8c2e5fbead93a0c2168be41189db04e3b47ebac2",
       "completed_at": "2026-11-12T05:55:58.316Z"
+    },
+    {
+      "id": "W17",
+      "milestone": 1,
+      "role": "service",
+      "title": "Build user-facing CLI against frozen domain command contract",
+      "depends_on": [
+        "W00",
+        "W01",
+        "W02",
+        "W03"
+      ],
+      "allowed_paths": [
+        "src/cli/",
+        "tests/cli/"
+      ],
+      "acceptance": [
+        "Provide usable help, local workspace initialization, draft/review/evaluation/release/session commands through the authenticated domain interface.",
+        "Document and automate a CLI walkthrough on both backends; synthetic evidence must not publish real memory."
+      ],
+      "status": "review",
+      "attempt": 1,
+      "evidence": [],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T06:10:47.855Z",
+      "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042",
+      "owner": "/root/cli_transport"
+    },
+    {
+      "id": "W18",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Independently review authenticated domain and usable CLI",
+      "depends_on": [
+        "W00",
+        "W01",
+        "W02",
+        "W03"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/contracts/application.ts",
+        "src/domain/",
+        "src/cli/",
+        "tests/domain/",
+        "tests/cli/",
+        "scripts/cli-walkthrough.mjs",
+        "docs/cli-walkthrough.md",
+        "package.json"
+      ],
+      "review_targets": [
+        "W04",
+        "W17"
+      ],
+      "acceptance": [
+        "Verify credential and evidence gates, edit invalidation, pending publication recovery, exact session retrieval and safe CLI errors; review actual CLI acceptance."
+      ],
+      "status": "review",
+      "owner": "/root/review_cli",
+      "attempt": 1,
+      "evidence": [
+        "Independent review found no blocking issues in W04/W17 auth, evidence gates, recovery, pinned retrieval, safe CLI errors and walkthrough accuracy.",
+        "12 domain tests and 6 CLI process tests passed; build/typecheck/diff checks passed."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T06:23:53.522Z",
+      "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042"
     }
   ]
 }

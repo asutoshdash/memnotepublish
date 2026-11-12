@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": { "memnote": "dist/cli/main.js" },
   "engines": {
     "node": "22.13.1",
     "npm": "11.13.0"
@@ -14,9 +15,12 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:storage": "vitest run tests/storage",
     "test:evaluation": "vitest run tests/evaluation",
+    "test:cli": "npm run build && vitest run --config vitest.integration.config.ts tests/cli",
     "test:e2e": "node scripts/e2e-not-ready.mjs",
     "build": "tsc -p tsconfig.build.json",
-    "verify": "npm run board:validate && npm run typecheck && npm test && npm run test:integration && npm run build",
+    "cli": "node dist/cli/main.js",
+    "demo:cli": "npm run build && node scripts/cli-walkthrough.mjs",
+    "verify": "npm run board:validate && npm run typecheck && npm run build && npm test && npm run test:integration",
     "board:validate": "node scripts/orchestration.mjs validate"
   },
   "dependencies": {

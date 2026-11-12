@@ -1,0 +1,167 @@
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import Database from 'better-sqlite3';
+import { afterEach, describe, expect, it } from 'vitest';
+import { initializeWorkspace, openWorkspace } from '../../src/domain/index.js';
+import type { DraftRecord } from '../../src/domain/index.js';
+import type { WorkspaceApplication } from '../../src/contracts/application.js';
+import { canonicalJson, digest } from '../../src/contracts/index.js';
+import { payload } from '../contracts/fixtures.js';
+import type { EvaluationPlan, Report } from '../../src/evaluation/index.js';
+
+const directories: string[] = []; const apps: WorkspaceApplication[] = [];
+afterEach(async () => { for (const app of apps.splice(0)) await app.close(); for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+async function setup(backend: 'sqlite' | 'git' = 'sqlite') {
+  const parent = mkdtempSync(join(tmpdir(), 'domain-memory-')); directories.push(parent); const home = join(parent, 'workspace');
+  const initialization = await initializeWorkspace(home, { projectId: 'project_1', backend });
+  const app = await openWorkspace(home); apps.push(app);
+  const credentials = { agent: readFileSync(initialization.credentials.agent, 'utf8').trim(), reviewer: readFileSync(initialization.credentials.reviewer, 'utf8').trim(), administrator: readFileSync(initialization.credentials.administrator, 'utf8').trim() };
+  return { home, app, credentials, initialization };
+}
+const suite = { suiteId: 'held_out', frozenAt: '2026-01-01T00:00:00.000Z', tasks: Array.from({ length: 12 }, (_, i) => ({ taskId: `task_${i}`, inputDigest: digest(`input_${i}`), graderDigest: digest(`grader_${i}`) })) };
+const runner = { adapter: 'test-fixture-only', runnerVersion: '1', model: 'synthetic-numerical-data', instructionsDigest: digest('instructions'), toolsDigest: digest('tools'), agentConfigDigest: digest('config') };
+async function submit(app: WorkspaceApplication, token: string, lesson = payload.content.lesson): Promise<DraftRecord> { return await app.execute(token, { command: 'draft.submit', content: { ...payload.content, lesson } }) as DraftRecord; }
+async function evidence(app: WorkspaceApplication, token: string, draft: DraftRecord, simulated = false) {
+  const plan = await app.execute(token, { command: 'evaluation.plan', candidateId: draft.candidate.candidateId, expectedVersion: draft.candidate.version, suite, runner, simulated }) as EvaluationPlan;
+  // Artificial numerical fixtures test authorization/gates only. They are NOT model evidence.
+  const measurements = plan.suite.tasks.flatMap(task => Array.from({ length: 3 }, (_, repeat) => {
+    const conditions = plan.candidate.baseReleaseId ? ['no-memory', 'current', 'candidate'] as const : ['no-memory', 'candidate'] as const;
+    return conditions.map(condition => ({ taskId: task.taskId, repeat, condition, releaseId: condition === 'current' ? plan.candidate.baseReleaseId : null, candidateDigest: condition === 'candidate' ? digest(plan.candidate) : null, inputDigest: task.inputDigest, runner: plan.runner, simulated, quality: condition === 'candidate' ? 1 : 0, criticalFailures: 0, costUsd: null, tokens: null, toolCalls: null, elapsedMs: null }));
+  }).flat());
+  const report = await app.execute(token, { command: 'evaluation.record', candidateId: draft.candidate.candidateId, expectedVersion: draft.candidate.version, planDigest: plan.planDigest, measurements, attestation: 'Synthetic numeric test fixture; not real model evidence' }) as Report;
+  return { plan, report, measurements };
+}
+async function approve(app: WorkspaceApplication, token: string, draft: DraftRecord) { return app.execute(token, { command: 'review.approve', candidateId: draft.candidate.candidateId, expectedVersion: draft.candidate.version, reason: 'Synthetic fixture approval' }); }
+async function publish(app: WorkspaceApplication, token: string, draft: DraftRecord, requestId = 'publish_one') { return await app.execute(token, { command: 'publish', candidateId: draft.candidate.candidateId, expectedVersion: draft.candidate.version, requestId }) as { releaseId: string; generation: number; requestId: string }; }
+
+describe('workspace provisioning and authenticated domain', () => {
+  it('creates separate private credentials, stores only digests, and refuses overwrite', async () => {
+    const { home, initialization, credentials } = await setup();
+    expect(statSync(home).mode & 0o777).toBe(0o700);
+    for (const path of Object.values(initialization.credentials)) expect(statSync(path).mode & 0o777).toBe(0o600);
+    const db = new Database(join(home, 'application.sqlite'));
+    const rows = db.prepare('SELECT * FROM credentials').all(); db.close();
+    expect(rows).toHaveLength(3); expect(JSON.stringify(rows).includes(credentials.agent)).toBe(false);
+    await expect(initializeWorkspace(home, { projectId: 'project_1', backend: 'sqlite' })).rejects.toMatchObject({ code: 'conflict' });
+  });
+  it('rejects unknown credentials, cross-workspace credentials, project injection and caller roles', async () => {
+    const { app, credentials } = await setup(); const other = await setup();
+    await expect(app.execute('bad-token', { command: 'status' })).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(app.execute(other.credentials.agent, { command: 'status' })).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(app.execute(credentials.agent, { command: 'draft.submit', content: { ...payload.content, projectId: 'other' } })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(app.execute(credentials.agent, { command: 'status', role: 'reviewer' } as never)).rejects.toMatchObject({ code: 'invalid-input' });
+    const draft = await submit(app, credentials.agent);
+    for (const token of [credentials.agent, credentials.administrator]) await expect(approve(app, token, draft)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+  it('blocks simulated or absent evidence and requires attestation for real-result imports', async () => {
+    const { app, credentials } = await setup(); const draft = await submit(app, credentials.agent);
+    await expect(approve(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'evidence-insufficient' });
+    const { report } = await evidence(app, credentials.reviewer, draft, true);
+    expect(report.eligibleForApproval).toBe(false);
+    await expect(approve(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'evidence-insufficient' });
+    const { plan, measurements } = await evidence(app, credentials.reviewer, draft);
+    await expect(app.execute(credentials.reviewer, { command: 'evaluation.record', candidateId: draft.candidate.candidateId, expectedVersion: 1, planDigest: plan.planDigest, measurements })).rejects.toMatchObject({ code: 'evidence-insufficient' });
+    await expect(app.execute(credentials.agent, { command: 'evaluation.record', candidateId: draft.candidate.candidateId, expectedVersion: 1, planDigest: plan.planDigest, measurements, attestation: 'forged' })).rejects.toMatchObject({ code: 'forbidden' });
+  });
+  it('invalidates approval and evaluation on edits, rejects stale versions and records rejection', async () => {
+    const { app, credentials } = await setup(); const draft = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, draft); await approve(app, credentials.reviewer, draft);
+    const edited = await app.execute(credentials.agent, { command: 'draft.edit', candidateId: draft.candidate.candidateId, expectedVersion: 1, content: { ...payload.content, lesson: 'Changed lesson' } }) as DraftRecord;
+    expect(edited).toMatchObject({ candidate: { version: 2 }, plan: null, report: null, approval: null, status: 'draft' });
+    await expect(approve(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(publish(app, credentials.reviewer, edited)).rejects.toMatchObject({ code: 'evidence-insufficient' });
+    const rejected = await app.execute(credentials.reviewer, { command: 'draft.reject', candidateId: edited.candidate.candidateId, expectedVersion: 2, reason: 'Needs further evidence' }) as DraftRecord;
+    expect(rejected.status).toBe('rejected'); expect(rejected.rejection?.reason).toBe('Needs further evidence');
+    await expect(app.execute(credentials.agent, { command: 'draft.edit', candidateId: draft.candidate.candidateId, expectedVersion: 2, content: payload.content })).rejects.toMatchObject({ code: 'conflict' });
+  });
+  it('serializes active instances without open SQL transactions across operations and reclaims dead owners', async () => {
+    const { app, home, credentials } = await setup(); const db = new Database(join(home, 'application.sqlite'));
+    db.prepare('INSERT INTO operation_lock VALUES (1,?,?)').run(process.pid, 'active-owner');
+    await expect(app.execute(credentials.agent, { command: 'status' })).rejects.toMatchObject({ code: 'conflict' });
+    db.prepare('UPDATE operation_lock SET pid=?').run(2147483647);
+    expect(await app.execute(credentials.agent, { command: 'status' })).toMatchObject({ projectId: 'project_1' });
+    expect(db.prepare('SELECT * FROM operation_lock').all()).toEqual([]); db.close();
+  });
+  it('fails closed on incomplete initialization or missing authoritative storage', async () => {
+    for (const backend of ['sqlite', 'git'] as const) {
+      const { app, home } = await setup(backend); await app.close();
+      const db = new Database(join(home, 'application.sqlite'));
+      db.prepare('DELETE FROM metadata WHERE key=?').run('ready');
+      await expect(openWorkspace(home)).rejects.toMatchObject({ code: 'integrity-error' });
+      db.prepare('INSERT INTO metadata VALUES (?,?)').run('ready', '1'); db.close();
+      rmSync(backend === 'sqlite' ? join(home, 'memory.sqlite') : join(home, 'memory.git', 'HEAD'));
+      await expect(openWorkspace(home)).rejects.toMatchObject({ code: 'integrity-error' });
+    }
+  });
+});
+
+for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real domain flow with synthetic numerical evidence`, () => {
+  it('publishes only approved content, survives restart, preserves old pins and supports audited rollback', async () => {
+    const { app, home, credentials } = await setup(backend);
+    expect(await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'empty', refresh: false })).toMatchObject({ releaseId: null });
+    const first = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, first);
+    await expect(publish(app, credentials.reviewer, first)).rejects.toMatchObject({ code: 'approval-invalid' });
+    await approve(app, credentials.reviewer, first); const receipt = await publish(app, credentials.reviewer, first);
+    await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'session', refresh: false });
+    const stale = await submit(app, credentials.agent, 'Stale candidate');
+    const second = await submit(app, credentials.agent, 'Always resolve fixture paths from this test file.'); await evidence(app, credentials.reviewer, second); await approve(app, credentials.reviewer, second);
+    const newer = await publish(app, credentials.reviewer, second, 'publish_two');
+    await expect(evidence(app, credentials.reviewer, stale)).rejects.toMatchObject({ code: 'conflict' });
+    expect(await publish(app, credentials.reviewer, first)).toEqual(receipt);
+    const retrieval = await app.execute(credentials.agent, { command: 'retrieve', sessionId: 'session', query: 'fixture', applicabilityContext: [payload.content.applicability.scope], tokenBudget: 2000 }) as { releaseId: string; totalTokens: number; notes: { revision: { content: typeof payload.content } }[] };
+    expect(retrieval.releaseId).toBe(receipt.releaseId); expect(retrieval.notes[0]?.revision.content.lesson).toBe(payload.content.lesson); expect(retrieval.totalTokens).toBe(Buffer.byteLength(canonicalJson(retrieval)));
+    expect(await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'session', refresh: true })).toMatchObject({ releaseId: newer.releaseId, previousReleaseId: receipt.releaseId });
+    const rollback = { command: 'rollback' as const, requestId: 'rollback', targetReleaseId: receipt.releaseId, expectedHead: { releaseId: newer.releaseId, generation: 2 }, reason: 'Synthetic rollback' };
+    await expect(app.execute(credentials.agent, rollback)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await app.execute(credentials.reviewer, rollback)).toMatchObject({ generation: 3, releaseId: receipt.releaseId });
+    expect(await app.execute(credentials.reviewer, rollback)).toMatchObject({ generation: 3 });
+    await app.close(); const reopened = await openWorkspace(home); apps.push(reopened);
+    expect(await publish(reopened, credentials.reviewer, first)).toEqual(receipt);
+    expect(await reopened.execute(credentials.agent, { command: 'status' })).toMatchObject({ head: { generation: 3, releaseId: receipt.releaseId } });
+    expect((await reopened.execute(credentials.agent, { command: 'trace.list', sessionId: 'session' }) as unknown[])).toHaveLength(3);
+    expect(await reopened.execute(credentials.reviewer, { command: 'trace.list', sessionId: 'session' })).toEqual([]);
+  });
+  it('recovers backend success when the operational receipt transaction fails', async () => {
+    const { app, home, credentials } = await setup(backend); const draft = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, draft); await approve(app, credentials.reviewer, draft);
+    const db = new Database(join(home, 'application.sqlite'));
+    db.exec("CREATE TRIGGER fail_finalization BEFORE INSERT ON releases BEGIN SELECT RAISE(ABORT,'synthetic crash'); END;");
+    await expect(publish(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'storage-unavailable' });
+    expect(await app.execute(credentials.agent, { command: 'draft.show', candidateId: draft.candidate.candidateId })).toMatchObject({ status: 'publishing' });
+    await expect(app.execute(credentials.agent, { command: 'draft.edit', candidateId: draft.candidate.candidateId, expectedVersion: 1, content: payload.content })).rejects.toMatchObject({ code: 'conflict' });
+    db.exec('DROP TRIGGER fail_finalization'); db.close(); await app.close(); const reopened = await openWorkspace(home); apps.push(reopened);
+    expect(await publish(reopened, credentials.reviewer, draft)).toMatchObject({ generation: 1 });
+    expect((await reopened.execute(credentials.agent, { command: 'release.list' }) as unknown[])).toHaveLength(1);
+  });
+});
+
+it('filters before ranking, preserves qualifications, and counts metadata/omission pointers in the budget', async () => {
+  const { app, credentials } = await setup(); const first = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, first); await approve(app, credentials.reviewer, first); await publish(app, credentials.reviewer, first);
+  await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'session', refresh: false });
+  const request = { command: 'retrieve' as const, sessionId: 'session', query: 'fixture', applicabilityContext: [payload.content.applicability.scope], tokenBudget: 2000 };
+  expect(await app.execute(credentials.agent, { ...request, applicabilityContext: [] })).toMatchObject({ notes: [] });
+  expect(await app.execute(credentials.agent, { ...request, applicabilityContext: [payload.content.applicability.scope, 'Generated fixtures'] })).toMatchObject({ notes: [] });
+  const bounded = await app.execute(credentials.agent, { ...request, tokenBudget: 600 }) as { totalTokens: number; notes: unknown[]; omitted: unknown[] };
+  expect(bounded.notes).toEqual([]); expect(bounded.omitted).toHaveLength(1); expect(bounded.totalTokens).toBeLessThanOrEqual(600); expect(bounded.totalTokens).toBe(Buffer.byteLength(canonicalJson(bounded)));
+  await expect(app.execute(credentials.agent, { ...request, tokenBudget: 1 })).rejects.toMatchObject({ code: 'invalid-input' });
+  const expired = await app.execute(credentials.agent, { command: 'draft.submit', content: { ...payload.content, expiresAt: '2020-01-01T00:00:00.000Z' } }) as DraftRecord;
+  await evidence(app, credentials.reviewer, expired); await approve(app, credentials.reviewer, expired); await publish(app, credentials.reviewer, expired, 'expire');
+  await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'session', refresh: true });
+  expect(await app.execute(credentials.agent, request)).toMatchObject({ notes: [] });
+});
+
+it('rejects operational receipt corruption instead of returning a false cached publication or rollback', async () => {
+  const { app, home, credentials } = await setup(); const draft = await submit(app, credentials.agent);
+  await evidence(app, credentials.reviewer, draft); await approve(app, credentials.reviewer, draft); const receipt = await publish(app, credentials.reviewer, draft);
+  const db = new Database(join(home, 'application.sqlite'));
+  const original = (db.prepare('SELECT receipt FROM operations WHERE id=?').get('publish_one') as { receipt: string }).receipt;
+  const corrupt = JSON.parse(original); corrupt.projectId = 'wrong_project';
+  db.prepare('UPDATE operations SET receipt=? WHERE id=?').run(JSON.stringify(corrupt), 'publish_one');
+  await expect(publish(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'integrity-error' });
+  db.prepare('UPDATE operations SET receipt=? WHERE id=?').run(original, 'publish_one');
+  expect(await publish(app, credentials.reviewer, draft)).toEqual(receipt);
+  const rollback = { command: 'rollback' as const, requestId: 'rollback_corrupt', targetReleaseId: receipt.releaseId, expectedHead: { releaseId: receipt.releaseId, generation: 1 }, reason: 'Synthetic rollback' };
+  await app.execute(credentials.reviewer, rollback);
+  const altered = JSON.parse((db.prepare('SELECT receipt FROM operations WHERE id=?').get(rollback.requestId) as { receipt: string }).receipt); altered.generation = 99;
+  db.prepare('UPDATE operations SET receipt=? WHERE id=?').run(JSON.stringify(altered), rollback.requestId); db.close();
+  await expect(app.execute(credentials.reviewer, rollback)).rejects.toMatchObject({ code: 'integrity-error' });
+});
