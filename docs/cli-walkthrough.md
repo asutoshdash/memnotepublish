@@ -12,7 +12,9 @@ npm run demo:cli
 npm run demo:cli -- --backend git
 ```
 
-Each run creates a new private workspace under ignored `.local/`, then calls the real CLI in separate processes. It creates a draft, checks agent/reviewer separation, plans and records a simulated evaluation, checks the evidence gate, edits the draft and checks invalidation, rejects it and starts a session. It leaves the workspace for inspection and prints its location. A failing assertion returns a nonzero exit code.
+Each run creates a new private workspace under ignored `.local/`, then calls the real CLI in separate processes. It displays the complete built-in example note, submits it and reads the saved draft back through `draft show`. You see the title, experience, lesson, evidence, provenance, applicability and exceptions. The example is a sample, not an AI-generated lesson.
+
+The script also shows permission errors, evaluation quality/uncertainty/cost/reasons, the edited lesson before and after, the saved edited note and invalidated review state, final rejection, session pin, empty retrieval and traces. It checks each result and prints ready-to-run commands to inspect the saved draft afterward, plus both note-file paths. The workspace is retained; a failing assertion returns a nonzero exit code.
 
 **The expected outcome is no published release.** Simulated measurements cannot authorize publication. The walkthrough tests the product commands and rejection behavior; it does not claim real model improvement or disguise sample data as measured evidence.
 

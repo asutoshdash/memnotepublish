@@ -12,6 +12,7 @@
 
 ## Verification
 
+- Demo visibility follow-up: the walkthrough now prints the full sample, reads back and compares saved/edited notes through the CLI, displays evaluation/error/review/session/retrieval/trace details, and supplies draft inspection commands. Both `npm run demo:cli` and `npm run demo:cli -- --backend git` passed after this script-only change, including their builds. Samples remain explicitly synthetic and in ignored workspaces.
 - W04/W17 verified implementation revision: `4442eb71a2636aaecce2578600fc185de3aec179`. The following bookkeeping commit changes completion records only.
 - W04/W17 verification: `npm run verify` passed with 15 orchestration checks, 93 unit tests (including 12 domain tests) and 15 integration tests (including 6 actual CLI process tests), plus board validation, typecheck and build. Fresh `npm run demo:cli` and `npm run demo:cli -- --backend git` both passed with retained ignored synthetic workspaces. W18 independently verified the domain/CLI tests and found no blocking issues; these results are not real-model evidence.
 - Testing workflow follow-up after `c511a67`: added `npm run verify`, `test:storage` and `test:evaluation`, plus [testing instructions](testing.md) and explicit package completion gates in the execution plan. `npm run verify` passed on this working tree: 15 orchestration checks, 81 Vitest tests, 9 integration tests, board validation, typecheck and build. This follow-up changes scripts/documentation only; W04 remains unstarted.

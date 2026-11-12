@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -31,6 +32,13 @@ function call(command, credential, expectedError) {
   return result.value;
 }
 function check(condition, message) { if (!condition) throw new Error(message); }
+function show(label, value) { console.log(`\n${label}\n${JSON.stringify(value, null, 2)}`); }
+function shellQuote(value) { return "'" + String(value).replaceAll("'", "'\\''") + "'"; }
+function showDraft(record, noteId, expectedNote) {
+  const revision = record.candidate.revisions.find(item => item.content.noteId === noteId);
+  check(revision && isDeepStrictEqual(revision.content, expectedNote), 'Saved note differs from the submitted content');
+  show(`Saved draft ${record.candidate.candidateId} — version ${record.candidate.version}, status: ${record.status}`, revision.content);
+}
 
 console.log(`CLI walkthrough (${backend}); synthetic examples, no model calls or publication.`);
 try {
@@ -39,26 +47,43 @@ try {
   const reviewer = init.credentials.reviewer;
   console.log(`1. Initialized private workspace: ${workspace}`);
   call(['example', '--out', examples, '--project', 'cli_demo']);
+  const sourceFile = join(examples, 'note.json');
+  const originalNote = JSON.parse(readFileSync(sourceFile, 'utf8'));
+  show('Example note (built-in sample, not AI-generated)', originalNote);
+  console.log(`Source file: ${sourceFile}`);
   const submitted = call(['draft', 'add', '--file', join(examples, 'note.json')], agent);
   const id = submitted.candidate.candidateId;
   const version = String(submitted.candidate.version);
   console.log(`2. Agent created draft ${id}, version ${version}.`);
-  call(['approve', '--candidate', id, '--version', version, '--reason', 'Check role isolation'], agent, 'forbidden');
+  const saved = call(['draft', 'show', '--candidate', id], reviewer);
+  showDraft(saved, originalNote.noteId, originalNote);
+  const roleError = call(['approve', '--candidate', id, '--version', version, '--reason', 'Check role isolation'], agent, 'forbidden');
   console.log('3. Agent approval was correctly denied.');
+  show('Permission check', roleError);
   call(['evaluation', 'plan', '--candidate', id, '--version', version, '--suite', join(examples, 'suite.json'), '--runner', join(examples, 'runner.json'), '--simulated'], reviewer);
   const report = call(['evaluation', 'simulate', '--candidate', id, '--version', version], reviewer);
   check(report.eligibleForApproval === false, 'Simulated evidence unexpectedly eligible');
   console.log(`4. Simulated evaluation: ${report.quality}; eligible for approval: false.`);
-  call(['approve', '--candidate', id, '--version', version, '--reason', 'Check evidence gate'], reviewer, 'evidence-insufficient');
+  show('Evaluation summary', { quality: report.quality, pairedTaskInterval: report.pairedTaskInterval, newCriticalRegressions: report.newCriticalRegressions, costDeltaUsd: report.costDeltaUsd, eligibleForApproval: report.eligibleForApproval, reasons: report.reasons });
+  const evidenceError = call(['approve', '--candidate', id, '--version', version, '--reason', 'Check evidence gate'], reviewer, 'evidence-insufficient');
   console.log('5. Reviewer approval blocked by the evidence gate; no release published.');
-  const note = JSON.parse(readFileSync(join(examples, 'note.json'), 'utf8'));
+  show('Approval result', evidenceError);
+  const note = structuredClone(originalNote);
   note.lesson += ' Keep the applicability conditions with this lesson.';
   const editedFile = join(examples, 'edited-note.json');
   writeFileSync(editedFile, JSON.stringify(note, null, 2) + '\n');
   const edited = call(['draft', 'edit', '--candidate', id, '--version', version, '--file', editedFile], agent);
   check(edited.candidate.version === Number(version) + 1 && edited.plan === null && edited.report === null && edited.approval === null, 'Editing did not invalidate evaluation and approval');
   console.log(`6. Edited draft to version ${edited.candidate.version}; previous evaluation invalidated.`);
+  show('Lesson change', { before: originalNote.lesson, after: note.lesson });
+  const savedEdit = call(['draft', 'show', '--candidate', id], reviewer);
+  showDraft(savedEdit, note.noteId, note);
+  check(savedEdit.plan === null && savedEdit.report === null && savedEdit.approval === null, 'Invalidated review state was not persisted');
+  show('Review state after edit', { plan: savedEdit.plan, report: savedEdit.report, approval: savedEdit.approval });
   call(['draft', 'reject', '--candidate', id, '--version', String(edited.candidate.version), '--reason', 'End of synthetic walkthrough'], reviewer);
+  const finalDraft = call(['draft', 'show', '--candidate', id], reviewer);
+  check(finalDraft.status === 'rejected', 'Rejection was not persisted');
+  show('Final draft review', { candidateId: id, version: finalDraft.candidate.version, status: finalDraft.status, rejection: finalDraft.rejection });
   const session = call(['session', 'start', '--session', 'demo_session'], agent);
   check(session.releaseId === null, 'Unexpected published memory in walkthrough');
   const status = call(['status'], agent);
@@ -68,9 +93,15 @@ try {
   const traces = call(['traces', '--session', 'demo_session'], agent);
   check(Array.isArray(traces) && traces.length > 0, 'Session trace missing');
   console.log('7. Reviewer rejected the draft. New session retrieves no unapproved notes; its pin is traced.');
+  show('Session pin', session);
+  show('Retrieval result (empty because the note was never published)', retrieved);
+  show('Session traces', traces);
   console.log(`\nWalkthrough passed. Files remain at ${demo}`);
   console.log('Inspect the workspace using:');
-  console.log(`node dist/cli/main.js status --workspace ${JSON.stringify(workspace)} --credential-file ${JSON.stringify(agent)}`);
+  console.log(`node ${shellQuote(entry)} draft show --candidate ${shellQuote(id)} --workspace ${shellQuote(workspace)} --credential-file ${shellQuote(reviewer)}`);
+  console.log(`node ${shellQuote(entry)} status --workspace ${shellQuote(workspace)} --credential-file ${shellQuote(agent)}`);
+  console.log(`Original note: ${sourceFile}`);
+  console.log(`Edited note: ${editedFile}`);
   console.log('This verifies the CLI and safety gates, not model improvement. Real evaluation, approval, publication and rollback steps are documented in docs/cli-walkthrough.md.');
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Walkthrough failed');
