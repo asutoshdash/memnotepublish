@@ -12,6 +12,8 @@
 
 ## Verification
 
+- W05/W19/W20 verified implementation revision: `0e4f0ae28de8e77e60b6e4b39e370b149cb8a796`. The subsequent bookkeeping commit changes completion records only.
+
 - W05/W19/W20: clean `npm ci --offline --no-audit` succeeded. `npm run verify` passed with 15 orchestration checks, 95 unit tests and 35 integration tests, plus board validation, typecheck and build. `npm run demo:transports` and `npm run demo:transports -- --backend git` both passed and printed actual saved synthetic notes. W21 independently passed all 20 transport tests and reported no blocking findings.
 - The sandboxed integration run stalled on process/socket restrictions; final verification used approved execution. Earlier loaded-host runs hit the old five-second deadline in existing Git lifecycle tests. Both test configs now allow a bounded 30 seconds; assertions and application deadlines are unchanged. Independent review accepted this adjustment.
 

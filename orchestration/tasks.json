@@ -222,10 +222,19 @@
         "Protect reviewer actions, origins and browser mutations; bind local HTTP to loopback.",
         "Verify malformed requests, unavailable storage and consistent error semantics."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "done",
+      "owner": "/root",
+      "attempt": 1,
+      "evidence": [
+        "Integrated W19/W20 with shared safe errors and CLI/HTTP/MCP persistence acceptance; W21 independent review has no blocking findings.",
+        "npm run verify passed15 orchestration,95 unit,35 integration tests plus board/typecheck/build; clean npm ci passed.",
+        "npm run demo:transports and npm run demo:transports -- --backend git passed, showing full persisted synthetic note with no model calls or publication."
+      ],
+      "verified_revision": "0e4f0ae28de8e77e60b6e4b39e370b149cb8a796",
+      "completed_at": "2026-11-12T09:03:44.741547+00:00",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:03:44.741547+00:00",
+      "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90"
     },
     {
       "id": "W06",
@@ -617,15 +626,18 @@
         "W04",
         "W17"
       ],
-      "status": "review",
+      "status": "done",
       "attempt": 1,
       "evidence": [
-        "Worker handoff frozen: 11 actual HTTP integration tests passed; build passed."
+        "Worker handoff frozen: 11 actual HTTP integration tests passed; build passed.",
+        "W21 independently reviewed with no blocking findings; integrated npm run verify passed15 orchestration,95 unit,35 integration tests plus build/typecheck."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T08:46:34.538Z",
       "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90",
-      "owner": "/root/http_transport"
+      "owner": "/root/http_transport",
+      "verified_revision": "0e4f0ae28de8e77e60b6e4b39e370b149cb8a796",
+      "completed_at": "2026-11-12T09:03:44.741547+00:00"
     },
     {
       "id": "W20",
@@ -644,15 +656,18 @@
         "W04",
         "W17"
       ],
-      "status": "review",
+      "status": "done",
       "attempt": 1,
       "evidence": [
-        "Worker handoff frozen: 7 actual stdio MCP integration tests, build and typecheck passed."
+        "Worker handoff frozen: 7 actual stdio MCP integration tests, build and typecheck passed.",
+        "W21 independently reviewed with no blocking findings; integrated npm run verify passed15 orchestration,95 unit,35 integration tests plus build/typecheck."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T08:46:34.538Z",
       "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90",
-      "owner": "/root/mcp_transport"
+      "owner": "/root/mcp_transport",
+      "verified_revision": "0e4f0ae28de8e77e60b6e4b39e370b149cb8a796",
+      "completed_at": "2026-11-12T09:03:44.741547+00:00"
     },
     {
       "id": "W21",
@@ -684,7 +699,7 @@
       "acceptance": [
         "Independently verify transport security, credential isolation, input bounds, shutdown, schema parity and cross-interface acceptance; report material findings with evidence."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/review_transports",
       "attempt": 1,
       "evidence": [
@@ -694,7 +709,9 @@
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T08:56:10.987167+00:00",
-      "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90"
+      "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90",
+      "verified_revision": "0e4f0ae28de8e77e60b6e4b39e370b149cb8a796",
+      "completed_at": "2026-11-12T09:03:44.741547+00:00"
     }
   ]
 }
