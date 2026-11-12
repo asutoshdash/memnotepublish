@@ -13,6 +13,12 @@ npm run demo:cli
 
 The walkthrough creates a new local workspace, exercises actual CLI commands, and verifies that agent credentials and simulated evidence cannot publish memory. Try Git storage with `npm run demo:cli -- --backend git`. For manual use, run `npm run build` and `npm run cli -- --help`. The [CLI walkthrough](docs/cli-walkthrough.md) covers drafts, evaluation intake, review, publication, pinned retrieval and rollback.
 
+## Simulate the complete user journey
+
+Run `npm run demo:cuj` (or `npm run demo:cuj -- --backend git`) for one continuous, isolated protocol fixture: capture a note, inspect it, exercise evaluation/review/publication, deliver it to a later session, publish a revision, refresh and roll back. It prints the saved note and retains a machine-readable report. See the [CUJ walkthrough](docs/cuj-walkthrough.md).
+
+This command automates reviewer actions only inside a newly created synthetic test workspace. Positive publication uses artificial reviewer-intake fixtures, as the integration tests do; ordinary simulated evidence is still rejected. It makes no model calls and does not establish real memory benefit or complete W08.
+
 ## Try HTTP and MCP
 
 Run `npm run demo:transports` (or add `-- --backend git`) to pass an actual note through CLI, HTTP and MCP and print its saved contents. See the [transport guide](docs/transports.md) for server commands, credentials and tool names.

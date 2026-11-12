@@ -40,7 +40,9 @@
     "test:codex": "npm run build:service && vitest run --config vitest.integration.config.ts tests/adapters/codex",
     "demo:codex": "npm run build:service && node scripts/codex-walkthrough.mjs",
     "acceptance": "node dist/acceptance/main.js",
-    "test:acceptance": "npm run build:service && vitest run --config vitest.integration.config.ts tests/acceptance"
+    "test:acceptance": "npm run build:service && vitest run --config vitest.integration.config.ts tests/acceptance",
+    "demo:cuj": "npm run build:service && node scripts/cuj-walkthrough.mjs",
+    "test:cuj": "npm run build:service && vitest run --config vitest.integration.config.ts tests/cuj"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

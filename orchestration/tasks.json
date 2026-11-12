@@ -964,6 +964,70 @@
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings."
       ],
       "blocker": "Partial code review passed; complete W24/W25 acceptance signoff remains blocked by missing runtime identity and unimplemented later acceptance stages."
+    },
+    {
+      "id": "W29",
+      "milestone": 1,
+      "role": "automation",
+      "title": "Automate one isolated synthetic CUJ through CLI and Codex adapter",
+      "depends_on": [
+        "W06",
+        "W07"
+      ],
+      "allowed_paths": [
+        "scripts/cuj-walkthrough.mjs",
+        "tests/cuj/",
+        "docs/cuj-walkthrough.md"
+      ],
+      "acceptance": [
+        "One command creates a fresh isolated workspace; capture/readback, synthetic gate refusal, artificial reviewer-intake fixture approval/publication, exact new-session delivery, second release, pin/refresh/rollback and trace all verified on both backends.",
+        "Print full note and persist machine-readable synthetic-only evidence; no live model calls, global hooks, existing workspace input or product gate bypass."
+      ],
+      "status": "review",
+      "owner": "/root/w08_runtime",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T10:04:27.039345+00:00",
+      "base_revision": "50c2e8f8507becb26a4239bd4ea8b93735e84b47",
+      "evidence": [
+        "npm run demo:cuj passed 43 stages on SQLite; npm run demo:cuj -- --backend git passed 43 stages on Git.",
+        "npm run test:cuj passed 5 tests; npm run verify passed 179 checks/tests plus typecheck and production builds.",
+        "W30 independent review passed after diagnostic artifact retention fix; no model calls or real evidence."
+      ]
+    },
+    {
+      "id": "W30",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Independently review the continuous synthetic CUJ fixture",
+      "depends_on": [
+        "W06",
+        "W07"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "scripts/cuj-walkthrough.mjs",
+        "tests/cuj/",
+        "docs/cuj-walkthrough.md",
+        "README.md",
+        "package.json"
+      ],
+      "review_targets": [
+        "W29"
+      ],
+      "acceptance": [
+        "Verify complete same-workspace release and pin chain, negative evidence/role gates, isolated artificial reviewer intake and honest no-model-benefit reporting."
+      ],
+      "status": "review",
+      "owner": "/root/review_next",
+      "attempt": 1,
+      "evidence": [
+        "Source reviewed full capture-to-rollback chain, exact notes/pins, artificial intake labels and isolated fresh workspace.",
+        "Minor cleanup diagnostic fixed and re-reviewed; no remaining findings. Root integrated verify passed 179 checks/tests."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T10:09:54.066996+00:00",
+      "base_revision": "50c2e8f8507becb26a4239bd4ea8b93735e84b47"
     }
   ]
 }
