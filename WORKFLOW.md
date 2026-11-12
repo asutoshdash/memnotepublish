@@ -14,4 +14,6 @@ Use separate worktrees for overlapping or uncertain write ownership; otherwise u
 
 Wait for bounded handoffs, inspect real diffs, review, integrate, run combined checks, and only then mark a task done with verification evidence. Recompute readiness after every completion. On blockers, preserve evidence and progress on independent tasks. On a user pause, stop dispatch and interrupt active workers promptly.
 
+The shared executable check is `npm run verify`; run it against the integrated implementation before completion and record its result. Follow the additional package-specific gates in docs/implementation-plan.md and the commands in docs/testing.md. Browser acceptance joins this command when W06 implements it; real model evaluations remain separate and explicitly authorized.
+
 End with exact completed work, verification, limitations, current revision, and next task. Persist task state and docs/progress.md so the next session can resume. Do not silently deploy, run indefinite jobs, or publish product memory.

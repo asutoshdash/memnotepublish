@@ -12,6 +12,7 @@
 
 ## Verification
 
+- Testing workflow follow-up after `c511a67`: added `npm run verify`, `test:storage` and `test:evaluation`, plus [testing instructions](testing.md) and explicit package completion gates in the execution plan. `npm run verify` passed on this working tree: 15 orchestration checks, 81 Vitest tests, 9 integration tests, board validation, typecheck and build. This follow-up changes scripts/documentation only; W04 remains unstarted.
 - `npm run typecheck`: passed.
 - `npm test`: 15 orchestration checks and 81 Vitest tests passed (21 contracts, 12 SQLite, 24 Git, 24 evaluation).
 - `npm run test:integration`: 9 passed, including native SQLite/serialization and 7 shared-backend/portable/restore checks.

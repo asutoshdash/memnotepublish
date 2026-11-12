@@ -17,3 +17,17 @@ Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchab
 | Final acceptance | W12 | Root coordinates cross-layer follow-ups and verifies all milestones |
 
 The root must split task-owned integration follow-ups before delegation, including dashboard extensions for agent governance. Never treat a worker's completion report as proof that dependent features are integrated.
+
+## Executable verification gate
+
+After installing the locked dependencies with `npm ci`, run `npm run verify` before completing each implementation package. This executable package script runs board validation, typecheck, unit/storage/evaluation tests, integration tests and build in order, stopping on failure. Record the tested revision, commands, results and limitations in the board and progress record. Targeted checks support development but do not replace this integration gate.
+
+| Packages | Required evidence beyond the shared verification command |
+| --- | --- |
+| W01–W03 | Native storage/recovery tests, both-backend parity/import/export tests, synthetic evaluation gate tests; already runnable |
+| W04–W05 | Add domain authorization/lifecycle and transport tests to the existing test suites |
+| W06 | Replace the explicit unavailable E2E script with real browser workflow tests and add `npm run test:e2e` to `verify` |
+| W07–W08 | Keep runner protocol tests synthetic; separately document and run an explicitly authorized real-model acceptance procedure with exact configuration and evidence artifacts |
+| W09–W12 | Add scheduler, weighting and governance regression tests; extend browser acceptance and demonstrate the applicable milestone story |
+
+`verify` currently verifies libraries, not a complete application or demonstrated model benefit. Do not silently skip a required future gate to obtain a green result. Real model evaluations must remain separate from the default verification command. See [testing instructions](testing.md).

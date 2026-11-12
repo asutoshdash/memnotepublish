@@ -10,12 +10,10 @@ Use Node **22.13.1** (`nvm use`) and npm **11.13.0**. Then:
 
 ```sh
 npm ci
-npm run typecheck
-npm test
-npm run test:integration
-npm run build
-node scripts/orchestration.mjs validate
+npm run verify
 ```
+
+`verify` runs board validation, typecheck, all current unit/storage/evaluation tests, integration tests and the library build, stopping at the first failure. For focused checks, use `npm run test:storage` or `npm run test:evaluation`. See the [testing guide](docs/testing.md) for expected results, limitations and future acceptance gates.
 
 `npm test` runs orchestration, contract, storage and evaluation tests. Storage tests use disposable databases and Git repositories, including local bare remotes. Integration tests exercise portable serialization, the native SQLite driver, shared backend semantics, backup/restore, and transfer between Git and SQLite. `npm run build` emits Node ESM plus declarations in `dist/`. These checks need no credentials or model calls and provide no evidence of model benefit.
 

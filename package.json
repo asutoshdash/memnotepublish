@@ -12,8 +12,11 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/orchestration.test.mjs && vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:storage": "vitest run tests/storage",
+    "test:evaluation": "vitest run tests/evaluation",
     "test:e2e": "node scripts/e2e-not-ready.mjs",
     "build": "tsc -p tsconfig.build.json",
+    "verify": "npm run board:validate && npm run typecheck && npm test && npm run test:integration && npm run build",
     "board:validate": "node scripts/orchestration.mjs validate"
   },
   "dependencies": {
