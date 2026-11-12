@@ -1195,7 +1195,7 @@
         "Explicit identical output schema in both conditions without leaking project answers; bounded leading-dot path equivalence only.",
         "Meaningful grader regressions; new suite version; preserve historical artifacts and thresholds."
       ],
-      "status": "blocked",
+      "status": "done",
       "owner": "/root/w08_acceptance",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
@@ -1204,9 +1204,11 @@
       "evidence": [
         "Reviewed working tree base86e3c6a; executable digest b3a47a41edba8a54098b033f38ecfb0b56182778b3d9097532eaa421c4da4dab. Source uncommitted; remain review until exact implementation revision recorded.",
         "npm run verify passed207checks/tests, typecheck/build; test:acceptance16passed; both syntheticCUJ demos43stagespassed. W36 pre-execution review: no blockers.",
-        "New real mini v2 experiment stopped at capture after1call: Markdown-fencedJSON rejected. No candidate/evaluation/publication/retry. See docs/acceptance-status.md."
+        "New real mini v2 experiment stopped at capture after1call: Markdown-fencedJSON rejected. No candidate/evaluation/publication/retry. See docs/acceptance-status.md.",
+        "Completion recorded at implementation revision 824a962ed64246dc5eb047c750955725e821b58f. W38 reviewed the integrated W35/W37 changes and final evidence; executable fingerprint unchanged from verified run. Historical W36 audit remains specific to its earlier frozen experiment."
       ],
-      "blocker": "Reviewed implementation retained; W37 supersedes overlapping acceptance paths to integrate structured-output support before recording final implementation revision."
+      "verified_revision": "824a962ed64246dc5eb047c750955725e821b58f",
+      "completed_at": "2026-11-12T19:10:15.166076+00:00"
     },
     {
       "id": "W36",
@@ -1228,7 +1230,7 @@
       "acceptance": [
         "Review grading correctness and neutrality before new live execution; audit bounded run evidence afterward."
       ],
-      "status": "blocked",
+      "status": "done",
       "owner": "/root/review_next",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
@@ -1237,9 +1239,11 @@
       "evidence": [
         "Independent pre-execution review found no source/budget blockers; exact implementation commit pending (reviewed working tree executable digest b3a47a41edba8a54098b033f38ecfb0b56182778b3d9097532eaa421c4da4dab).",
         "Post-run audit verified frozen/code/request/preflight bindings,1durableattempt,exact model identity and Markdown-fencedJSON capture parsefailure. No candidate,matrix,retry,publication.216input/141outputtokens;estimated$.000312;monetarycostnull.",
-        "Corrected planning envelope$.4176768. Reviewer made no edits,credentialreads orAPIcalls."
+        "Corrected planning envelope$.4176768. Reviewer made no edits,credentialreads orAPIcalls.",
+        "Completion recorded at implementation revision 824a962ed64246dc5eb047c750955725e821b58f. W38 reviewed the integrated W35/W37 changes and final evidence; executable fingerprint unchanged from verified run. Historical W36 audit remains specific to its earlier frozen experiment."
       ],
-      "blocker": "Completed v2 audit retained; final implementation revision pending W37 follow-up."
+      "verified_revision": "824a962ed64246dc5eb047c750955725e821b58f",
+      "completed_at": "2026-11-12T19:10:15.166106+00:00"
     },
     {
       "id": "W37",
@@ -1259,7 +1263,7 @@
         "Strict answer-neutral JSON schemas for capture/path/control, frozen in runner identity and request digests; same schema per task across conditions.",
         "Regression tests cover schema mutation isolation, request format and rejected malformed/refusal/incomplete output; no historical replay or gate weakening."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w08_runtime",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
@@ -1268,8 +1272,11 @@
       "evidence": [
         "Reviewed frozen working tree,base86e3c6a; uncommitted source. Typecheck/build and npm run verify passed217checks/tests(15orchestration,95unit,103integration,4browser).",
         "Focused Responses30tests and acceptance17tests passed, including full73requestmockexperiment. BothCUJ demos43stages passed. W38 source review no blockers.",
-        "Fresh real structured experiment passed all 73 requests with exact model identity; code digest 9b4e87c61faeab5539d855d78bcf8baac376ae68e43cfabcb9acd4b71543d36d. Quality remains insufficient; publication ineligible. Review complete, exact implementation commit pending."
-      ]
+        "Fresh real structured experiment passed all 73 requests with exact model identity; code digest 9b4e87c61faeab5539d855d78bcf8baac376ae68e43cfabcb9acd4b71543d36d. Quality remains insufficient; publication ineligible. Review complete, exact implementation commit pending.",
+        "Completion recorded at implementation revision 824a962ed64246dc5eb047c750955725e821b58f. W38 reviewed the integrated W35/W37 changes and final evidence; executable fingerprint unchanged from verified run. Historical W36 audit remains specific to its earlier frozen experiment."
+      ],
+      "verified_revision": "824a962ed64246dc5eb047c750955725e821b58f",
+      "completed_at": "2026-11-12T19:10:15.166110+00:00"
     },
     {
       "id": "W38",
@@ -1294,7 +1301,7 @@
       "acceptance": [
         "Review frozen schema isolation and answer neutrality before livecalls; audit final evidence without modifying thresholds."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/review_next",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
@@ -1304,8 +1311,11 @@
         "Independent pre-execution review: no blockers; schema maps snapshotted, bound to identity, answer neutral; wrapper planning estimate $0.4176768 is not a billing cap.",
         "Final audit verified all 73 accepted attempts/responses, 72 schema-inclusive request digests and cell/measurement/grade bindings, exact report recomputation. No evidence-integrity mismatch.",
         "Both conditions 6/36, critical regressions 0, interval \u00b10.7841002756996854; candidate paths all ../_samples versus expected ./_samples. No publication. Total 26937 input /1151 output tokens, estimated $0.0126164; report cost null.",
-        "Reviewed working-tree code digest 9b4e87c61faeab5539d855d78bcf8baac376ae68e43cfabcb9acd4b71543d36d; exact implementation commit pending. Reviewer made no edits, secret reads or model calls."
-      ]
+        "Reviewed working-tree code digest 9b4e87c61faeab5539d855d78bcf8baac376ae68e43cfabcb9acd4b71543d36d; exact implementation commit pending. Reviewer made no edits, secret reads or model calls.",
+        "Completion recorded at implementation revision 824a962ed64246dc5eb047c750955725e821b58f. W38 reviewed the integrated W35/W37 changes and final evidence; executable fingerprint unchanged from verified run. Historical W36 audit remains specific to its earlier frozen experiment."
+      ],
+      "verified_revision": "824a962ed64246dc5eb047c750955725e821b58f",
+      "completed_at": "2026-11-12T19:10:15.166112+00:00"
     }
   ]
 }
