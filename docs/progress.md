@@ -12,6 +12,8 @@
 
 ## Verification
 
+- W06/W07/W22 verified implementation revision: `36e0394a3827fa1504ebcb1be53e1c5cf5eee568`. The subsequent bookkeeping commit changes completion records only.
+
 - W06/W07/W22: clean `npm ci --offline --no-audit` passed. The integrated `npm run verify` passed board validation, typecheck, service/frontend production builds, 15 orchestration checks, 95 unit tests, 51 integration tests and 4 actual Playwright tests (165 total checks/tests). Browser readiness waits for both fixture backends and metadata.
 - All four demos passed with both SQLite and Git: `demo:cli`, `demo:transports`, `demo:codex`, and `demo:dashboard:check` (eight backend/demo combinations). Browser smoke opens the full persisted note and saves a screenshot; desktop and narrow screenshots were inspected. Demo workspaces remain ignored and synthetic.
 - W23 independently passed 4 browser tests and 14 adapter integration tests. Review reproduced a closed-session resume defect and mutable runner identity that could mislabel measurements. Both were fixed with regressions; synthetic mode now requires an explicit fixture executable instead of defaulting to Codex. Re-review found no remaining blocking findings.

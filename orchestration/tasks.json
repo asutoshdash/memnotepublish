@@ -253,15 +253,18 @@
         "Support editing, evidence inspection, evaluate/approve/reject/rollback using actual APIs.",
         "Validate keyboard, responsive, stale-review, error and insufficient-evidence states."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/dashboard_next",
       "attempt": 1,
       "evidence": [
-        "Worker production build/typecheck and4/4 real Playwright tests passed both backends; desktop/mobile screenshots inspected."
+        "Worker production build/typecheck and4/4 real Playwright tests passed both backends; desktop/mobile screenshots inspected.",
+        "Integrated npm run verify passed15 orchestration,95 unit,51 integration,4 browser tests plus board/typecheck/service+frontend builds; clean npm ci passed."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T09:05:17.155942+00:00",
-      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb"
+      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb",
+      "verified_revision": "36e0394a3827fa1504ebcb1be53e1c5cf5eee568",
+      "completed_at": "2026-11-12T09:27:09.230452+00:00"
     },
     {
       "id": "W07",
@@ -281,17 +284,21 @@
         "Guard Stop continuation and disable capture in evaluation/consolidation runs.",
         "Record actual runner/model identity and distinguish simulated from real runs."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/codex_next",
       "attempt": 1,
       "evidence": [
         "Worker12/12 synthetic Codex adapter integration tests and service build passed; exact final handoff follows.",
         "Independent review found resume-closure guard and mutable runner identity defects; corrections and regressions required.",
-        "Resume lifecycle, immutable runner identity and explicit synthetic executable fixes refrozen;14/14 adapter integration tests, build/typecheck passed."
+        "Resume lifecycle, immutable runner identity and explicit synthetic executable fixes refrozen;14/14 adapter integration tests, build/typecheck passed.",
+        "Integrated npm run verify passed15 orchestration,95 unit,51 integration,4 browser tests plus board/typecheck/service+frontend builds; clean npm ci passed.",
+        "Actual observed runtime model identity remains mandatory for real measurement; no real model run or installed-hook trust acceptance claimed. W08 retains real-loop evidence gate."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T09:05:17.155942+00:00",
-      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb"
+      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb",
+      "verified_revision": "36e0394a3827fa1504ebcb1be53e1c5cf5eee568",
+      "completed_at": "2026-11-12T09:27:09.230452+00:00"
     },
     {
       "id": "W08",
@@ -743,15 +750,19 @@
         "Serve only built dashboard assets on protected loopback HTTP with no workspace file exposure.",
         "Integrate frontend build and real browser tests into verify; run old and new demos and tests."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root",
       "attempt": 1,
       "evidence": [
-        "Static HTTP asset tests2/2 passed; Codex demos both backends passed; SQLite browser demo passed; final integrated gate pending."
+        "Static HTTP asset tests2/2 passed; Codex demos both backends passed; SQLite browser demo passed; final integrated gate pending.",
+        "Integrated npm run verify passed15 orchestration,95 unit,51 integration,4 browser tests plus board/typecheck/service+frontend builds; clean npm ci passed.",
+        "All8 demo/backend combinations passed: CLI,transports,Codex,dashboard browser on SQLite/Git; full-note screenshots inspected. No model calls or hook activation."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T09:08:23.730126+00:00",
-      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb"
+      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb",
+      "verified_revision": "36e0394a3827fa1504ebcb1be53e1c5cf5eee568",
+      "completed_at": "2026-11-12T09:27:09.230452+00:00"
     },
     {
       "id": "W23",
@@ -789,18 +800,21 @@
         "Independently inspect hook trust/recursion/identity/isolation and synthetic test accuracy; extend to frozen dashboard integration before completion.",
         "Verify real human browser flows, credential/stale-state safeguards, static serving isolation, production build, meaningful demos and browser evidence."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/review_next",
       "attempt": 1,
       "evidence": [
         "Initial W07 review reproduced resume suppressing future Stop and identity mutation mislabelling model; author correction pending.",
         "Independent dashboard4/4 Playwright tests passed; corrected adapter re-review pending.",
         "Independent re-review found no remaining blocking findings after resume/identity/synthetic-runtime fixes;14/14 Codex integration and4/4 browser tests passed.",
-        "Readiness follow-up reviewed: browser tests wait for both servers and fixture metadata, not the first health endpoint."
+        "Readiness follow-up reviewed: browser tests wait for both servers and fixture metadata, not the first health endpoint.",
+        "Integrated npm run verify passed15 orchestration,95 unit,51 integration,4 browser tests plus board/typecheck/service+frontend builds; clean npm ci passed."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T09:15:24.839993+00:00",
-      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb"
+      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb",
+      "verified_revision": "36e0394a3827fa1504ebcb1be53e1c5cf5eee568",
+      "completed_at": "2026-11-12T09:27:09.230452+00:00"
     }
   ]
 }
