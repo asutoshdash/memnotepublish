@@ -1,6 +1,6 @@
 # End-user CLI walkthrough
 
-This CLI runs locally with persistent SQLite or Git memory. Commands use the same authenticated domain layer that future HTTP/MCP transports will use. There is no server to start.
+This CLI runs locally with persistent SQLite or Git memory. Commands share the authenticated domain layer with HTTP/MCP. There is no server to start for CLI use. For everyday use with your own repository, start with the [real-project guide](real-project-guide.md); the commands below also document the lower-level domain workflow and synthetic examples.
 
 ## Try it with one command
 
@@ -60,7 +60,7 @@ Edit the note JSON and resubmit it with `draft edit --candidate CANDIDATE --vers
 
 ## Publish with actual evaluation evidence
 
-The CLI does not yet launch Codex or attest that a model actually ran; automated runner integration remains W07. Until then, a reviewer may import measurements from a separately executed evaluation and explicitly attest their provenance. Do not relabel synthetic measurements as real merely to make the gate pass.
+The project evaluation commands can execute frozen repository text tasks through the Responses API and record their evidence directly. The Codex runner retains its documented execution-identity limitation. A reviewer may also import measurements from a separately executed evaluation and explicitly attest their provenance, as described below. Do not relabel synthetic measurements as real merely to make the gate pass.
 
 1. Prepare the held-out suite and exact runner identity JSON. Freeze the plan using `evaluation plan ... --real` **before** collecting results. Keep agent instructions, tools and configuration fixed across memory conditions.
 2. Execute the frozen matrix externally. The plan requires at least three repeats per task, no-memory/candidate for the first release, and no-memory/current/candidate for later releases. Record the exact input, runner, candidate/release identities and metrics; unknown costs stay null. The CLI cannot verify an external runner's honesty.

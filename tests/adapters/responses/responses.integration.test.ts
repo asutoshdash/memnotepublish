@@ -221,3 +221,12 @@ it('rejects malformed or incomplete schema configuration before creating attempt
   for (const outputSchemas of invalid) await expect(createResponsesRunner({ ...f.options, outputSchemas } as ResponsesRunnerOptions)).rejects.toThrow(/schema/);
   expect(f.transport).not.toHaveBeenCalled(); expect(await readdir(f.artifactDirectory)).toEqual([]);
 });
+
+it('describes the exact runner identity without credentials, filesystem artifacts or network', async () => {
+  const { describeResponsesRunner } = await import('../../../src/adapters/responses/index.js');
+  const f = await setup(); const network = vi.fn(); vi.stubGlobal('fetch', network);
+  const identity = describeResponsesRunner({ model: f.options.model, instructions: f.options.instructions, tasks: f.options.tasks, simulated: true, budget: f.options.budget });
+  expect(identity).toEqual(f.runner.identity);
+  expect(await readdir(f.artifactDirectory)).toEqual([]); expect(network).not.toHaveBeenCalled();
+  expect(() => describeResponsesRunner({ ...f.options, budget: { maxRequests: 0, maxOutputTokens: 10 } })).toThrow();
+});

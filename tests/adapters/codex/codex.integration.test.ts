@@ -147,3 +147,14 @@ it('never defaults synthetic mode to the actual Codex executable', async () => {
   await expect(createCodexRunner({ ...options, executable: 'codex' })).rejects.toThrow('explicit absolute fixture executable');
   await expect(createCodexRunner({ ...options, executable: '/usr/bin/codex' })).rejects.toThrow('explicit real execution opt-in');
 });
+it('Stop continuation contains quoted absolute capture paths and only an agent credential', async () => {
+  const dir = await temporary();
+  const init = await initializeWorkspace(join(dir, "workspace with 'quote"), { projectId: 'project_1', backend: 'sqlite' });
+  const response = await handleHook({ workspace: init.workspace, credentialFile: init.credentials.agent }, { hook_event_name: 'Stop', session_id: 'session_1', turn_id: 'turn_1', cwd: dir, stop_hook_active: false });
+  const reason = String(response.reason);
+  expect(reason).toContain("'--workspace'"); expect(reason).toContain("workspace with '\\''quote");
+  expect(reason).toContain("'--credential-file'"); expect(reason).toContain('agent.token'); expect(reason).not.toContain('reviewer.token');
+  expect(reason).toContain("'--session' 'session_1' '--turn' 'turn_1'");
+  expect(reason).toContain('/adapters/codex/main.js'); expect(reason).toContain("'--note' '/absolute/path/to/note.json'");
+  expect(reason).not.toContain((await readFile(init.credentials.agent, 'utf8')).trim());
+});

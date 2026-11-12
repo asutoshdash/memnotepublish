@@ -1,5 +1,6 @@
 import { open } from 'node:fs/promises';
 import { chmodSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { z } from 'zod';
@@ -66,7 +67,8 @@ export async function handleHook(options: HookOptions, input: unknown): Promise<
     if (event.stop_hook_active || db.prepare('SELECT 1 FROM events WHERE subject=? AND session=? AND event=?').get(subject, event.session_id, 'SessionEnd')) return {};
     const inserted = db.prepare('INSERT OR IGNORE INTO events VALUES (?,?,?,?,?)').run(subject, event.session_id, 'Stop', event.turn_id, '{}');
     if (!inserted.changes) return {};
-    return { decision: 'block', reason: `Consider whether this turn produced a durable, evidence-backed lesson. If not, finish without a note. If yes, submit one draft with memnote-codex capture --session ${event.session_id} --turn ${event.turn_id} using the configured agent credential, or the configured agent memory tool. Preserve provenance and applicability; do not publish. This is the only drafting continuation for this turn.` };
+    const captureCommand = [process.execPath, fileURLToPath(new URL('./main.js', import.meta.url)), 'capture', '--workspace', resolve(options.workspace), '--credential-file', resolve(options.credentialFile), '--session', event.session_id, '--turn', event.turn_id, '--note', '/absolute/path/to/note.json'].map(quote).join(' ');
+    return { decision: 'block', reason: `Consider whether this turn produced a durable, evidence-backed lesson. If not, finish without a note. If yes, submit one draft with ${captureCommand}. Replace the note path placeholder with your note JSON file; use only the configured agent credential. Preserve provenance and applicability; do not publish. This is the only drafting continuation for this turn.` };
   } finally { db?.close(); await application.close(); }
 }
 

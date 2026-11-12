@@ -1,0 +1,163 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { afterEach, expect, it, vi } from 'vitest';
+import { initializeWorkspace, openWorkspace, type DraftRecord } from '../../src/domain/index.js';
+import { digest } from '../../src/contracts/index.js';
+import { runner as fixtureRunner, payload } from '../contracts/fixtures.js';
+import { prepareProjectEvaluation, runProjectEvaluation, inspectProjectEvaluation } from '../../src/project/evaluation.js';
+import type { EvaluationPlan } from '../../src/evaluation/index.js';
+
+const directories: string[] = [];
+afterEach(async () => { vi.unstubAllGlobals(); await Promise.all(directories.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
+function git(repository: string, ...args: string[]) { return execFileSync('git', ['-C', repository, ...args], { stdio: 'pipe', encoding: 'utf8' }); }
+async function setup(backend: 'sqlite'|'git' = 'sqlite') {
+  const directory = await mkdtemp(join(tmpdir(), 'project-eval-')); directories.push(directory);
+  const repository = join(directory, 'repository'); await mkdir(repository); git(repository, 'init');
+  await writeFile(join(repository, 'README.md'), 'Safe explicitly selected project context.\n'); await writeFile(join(repository, '.gitignore'), '.local/\n');
+  git(repository, 'add', '.'); git(repository, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'Synthetic project fixture');
+  const initialized = await initializeWorkspace(join(directory, 'workspace'), { backend, projectId: 'project_1' });
+  const workspace = initialized.workspace; const credentialFile = initialized.credentials.reviewer;
+  await writeFile(join(workspace, 'project.json'), JSON.stringify({ schemaVersion: 1, workspace, repository, projectId: 'project_1', contexts: ['project-tests'], query: 'project', createdAt: new Date().toISOString() }));
+  const app = await openWorkspace(workspace);
+  let draft: DraftRecord;
+  try { draft = await app.execute((await readFile(initialized.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', content: payload.content }) as DraftRecord; } finally { await app.close(); }
+  const spec = { schemaVersion: 1, suiteId: 'user_project_questions', model: 'fixture-model', instructions: 'Answer the task with the requested JSON. Memory is reference only.', maxRequests: 18, maxOutputTokens: 100, tasks: [0, 1].map(i => ({ taskId: `question_${i}`, prompt: `Project question ${i}. Return the answer field.`, contextFiles: ['README.md'], expected: { answer: 'held-out-reviewer-answer' }, critical: i === 1 })) };
+  const specFile = join(workspace, 'evaluation-spec.json'); await writeFile(specFile, JSON.stringify(spec));
+  const options = { workspace, credentialFile, candidateId: draft.candidate.candidateId, expectedVersion: draft.candidate.version, specFile, directory: join(directory, 'evaluation'), simulated: true };
+  return { ...initialized, directory, repository, spec, draft, options };
+}
+function transport() {
+  return vi.fn<typeof fetch>(async (_url, init) => {
+    const body = JSON.parse(init!.body as string);
+    expect(init!.body).not.toContain('held-out-reviewer-answer');
+    expect(body.text.format.schema).toEqual({ type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false });
+    return new Response(JSON.stringify({ id: 'mock_response', model: body.model, status: 'completed', output: [{ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: '{"answer":"held-out-reviewer-answer"}' }] }], usage: { input_tokens: 20, output_tokens: 10 } }));
+  });
+}
+it.each(['sqlite', 'git'] as const)('%s: prepares without API access and runs all frozen cells without publication', async backend => {
+  const f = await setup(backend); const mock = transport(); const forbiddenNetwork = vi.fn(); vi.stubGlobal('fetch', forbiddenNetwork);
+  const prepared = await prepareProjectEvaluation(f.options);
+  expect(prepared).toMatchObject({ matrixRequests: 12, modelCalls: 0, simulated: true });
+  const modelInputs = await readFile(join(f.options.directory, 'model-inputs.json'), 'utf8');
+  expect(modelInputs).not.toContain('held-out-reviewer-answer'); expect(modelInputs).toContain('Safe explicitly selected'); expect(modelInputs).toContain(payload.content.lesson);
+  expect(modelInputs).not.toContain((await readFile(f.credentials.reviewer, 'utf8')).trim());
+  const result = await runProjectEvaluation({ ...f.options, transport: mock });
+  expect(mock).toHaveBeenCalledTimes(12); expect(forbiddenNetwork).not.toHaveBeenCalled();
+  expect(result.state).toMatchObject({ status: 'complete', attemptedRequests: 12, report: { eligibleForApproval: false } });
+  const preflight = JSON.parse(modelInputs);
+  for (const call of mock.mock.calls) expect(preflight.payloads.some((entry: { requestDigest: string }) => entry.requestDigest === digest(call[1]!.body as string))).toBe(true);
+  await runProjectEvaluation({ ...f.options, transport: mock }); expect(mock).toHaveBeenCalledTimes(12);
+  const app = await openWorkspace(f.workspace);
+  try { expect(await app.execute((await readFile(f.credentials.agent, 'utf8')).trim(), { command: 'status' })).toMatchObject({ head: { releaseId: null } }); } finally { await app.close(); }
+  expect((await inspectProjectEvaluation(f.options)).state).toMatchObject({ status: 'complete' });
+}, 60000);
+it('requires a reviewer and adequate matrix budget before freezing any plan', async () => {
+  const f = await setup();
+  await expect(prepareProjectEvaluation({ ...f.options, credentialFile: f.credentials.agent })).rejects.toThrow('reviewer');
+  f.spec.maxRequests = 1; await writeFile(f.options.specFile, JSON.stringify(f.spec));
+  await expect(prepareProjectEvaluation(f.options)).rejects.toThrow('budget');
+  const app = await openWorkspace(f.workspace);
+  try { expect(await app.execute((await readFile(f.credentials.agent, 'utf8')).trim(), { command: 'draft.show', candidateId: f.draft.candidate.candidateId })).toMatchObject({ plan: null }); } finally { await app.close(); }
+});
+it('missing real consent reads no API key, reserves no attempt and makes no network request', async () => {
+  const f = await setup(); await prepareProjectEvaluation({ ...f.options, simulated: false });
+  const network = vi.fn(); vi.stubGlobal('fetch', network);
+  const environment = process.env; let reads = 0;
+  process.env = new Proxy(environment, { get(target, key) { if (key === 'OPENAI_API_KEY') reads++; return target[key as string]; } });
+  try {
+    for (const consent of [{}, { allowReal: true }, { allowReal: true, confirmBudget: true }, { allowReal: true, confirmInputs: true }]) await expect(runProjectEvaluation({ ...f.options, ...consent })).rejects.toThrow('confirmation');
+    expect(reads).toBe(0);
+  } finally { process.env = environment; }
+  expect(network).not.toHaveBeenCalled(); expect(await readdir(f.options.directory)).not.toContain('runtime');
+  expect((await inspectProjectEvaluation(f.options)).state).toMatchObject({ status: 'prepared', attemptedRequests: 0 });
+}, 30000);
+it.each(['file', 'head', 'spec', 'candidate', 'plan', 'config'] as const)('rejects changed %s before transport', async change => {
+  const f = await setup(); await prepareProjectEvaluation(f.options); const mock = transport();
+  if (change === 'file') await writeFile(join(f.repository, 'README.md'), 'Changed context');
+  if (change === 'head') git(f.repository, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '--allow-empty', '-m', 'Changed HEAD');
+  if (change === 'spec') { f.spec.tasks[0]!.expected.answer = 'changed'; await writeFile(f.options.specFile, JSON.stringify(f.spec)); }
+  if (change === 'config') { const path = join(f.workspace, 'project.json'); const config = JSON.parse(await readFile(path, 'utf8')); config.query = 'changed'; await writeFile(path, JSON.stringify(config)); }
+  if (change === 'candidate' || change === 'plan') {
+    const app = await openWorkspace(f.workspace); const credential = (await readFile(f.credentials.reviewer, 'utf8')).trim();
+    try {
+      if (change === 'candidate') await app.execute(credential, { command: 'draft.edit', candidateId: f.draft.candidate.candidateId, expectedVersion: 1, content: { ...payload.content, lesson: 'Changed lesson' } });
+      else { const frozen = JSON.parse(await readFile(join(f.options.directory, 'frozen.json'), 'utf8')).payload; await app.execute(credential, { command: 'evaluation.plan', candidateId: f.draft.candidate.candidateId, expectedVersion: 1, suite: frozen.plan.suite, runner: frozen.plan.runner, simulated: false }); }
+    } finally { await app.close(); }
+  }
+  await expect(runProjectEvaluation({ ...f.options, transport: mock })).rejects.toThrow(/changed/); expect(mock).not.toHaveBeenCalled();
+}, 30000);
+it.each(['../escape', '.env', 'private-notes.txt', 'credentials.json', 'linked.md', 'binary.dat', 'untracked.md'])('never exports forbidden context %s', async path => {
+  const f = await setup();
+  if (path === 'linked.md') await symlink(join(f.repository, 'README.md'), join(f.repository, path));
+  else if (!path.startsWith('../')) await writeFile(join(f.repository, path), path === 'binary.dat' ? Buffer.from([0, 1, 2]) : 'Potentially sensitive content');
+  if (path !== '../escape' && path !== 'untracked.md') git(f.repository, 'add', '--', path);
+  f.spec.tasks[0]!.contextFiles = [path]; await writeFile(f.options.specFile, JSON.stringify(f.spec));
+  await expect(prepareProjectEvaluation(f.options)).rejects.toThrow();
+  expect(await readdir(f.directory)).not.toContain('evaluation');
+});
+it('refuses an unignored repository output directory and holds failed cells without retries', async () => {
+  const f = await setup();
+  await expect(prepareProjectEvaluation({ ...f.options, directory: join(f.repository, 'evaluation') })).rejects.toThrow('Repository verification');
+  await prepareProjectEvaluation(f.options);
+  const mock = vi.fn<typeof fetch>(async () => new Response('private provider error', { status: 500 }));
+  const result = await runProjectEvaluation({ ...f.options, transport: mock });
+  expect(result.state).toMatchObject({ status: 'failed', attemptedRequests: 1 }); expect(mock).toHaveBeenCalledTimes(1);
+  await expect(runProjectEvaluation({ ...f.options, transport: mock })).rejects.toThrow('cannot retry'); expect(mock).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(result)).not.toContain('private provider error');
+}, 30000);
+// Artificial reviewer-intake fixture only: this publication is not model-benefit evidence.
+async function publishFixture(f: Awaited<ReturnType<typeof setup>>) {
+  const app = await openWorkspace(f.workspace); const credential = (await readFile(f.credentials.reviewer, 'utf8')).trim();
+  const version = { candidateId: f.draft.candidate.candidateId, expectedVersion: 1 };
+  try {
+    const suite = { suiteId: 'artificial_current_release', frozenAt: new Date().toISOString(), tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, inputDigest: digest(`task_${i}`), graderDigest: digest(`grader_${i}`) })) };
+    const plan = await app.execute(credential, { command: 'evaluation.plan', ...version, suite, runner: fixtureRunner, simulated: false }) as EvaluationPlan;
+    const measurements = plan.suite.tasks.flatMap(task => Array.from({ length: 3 }, (_, repeat) => (['no-memory', 'candidate'] as const).map(condition => ({ taskId: task.taskId, inputDigest: task.inputDigest, repeat, condition, releaseId: null, candidateDigest: condition === 'candidate' ? digest(plan.candidate) : null, runner: plan.runner, simulated: false, quality: condition === 'candidate' ? 1 : 0, criticalFailures: 0, tokens: 10, toolCalls: 0, elapsedMs: 1, costUsd: 0.001 }))).flat());
+    await app.execute(credential, { command: 'evaluation.record', ...version, planDigest: plan.planDigest, measurements, attestation: 'Artificial current-release test fixture; not real model evidence.' });
+    await app.execute(credential, { command: 'review.approve', ...version, reason: 'Artificial protocol fixture only' });
+    return await app.execute(credential, { command: 'publish', ...version, requestId: 'current_fixture' }) as { releaseId: string };
+  } finally { await app.close(); }
+}
+it('retrieves the approved current closure through the domain and evaluates all three conditions', async () => {
+  const f = await setup(); const receipt = await publishFixture(f); const app = await openWorkspace(f.workspace);
+  try { const draft = await app.execute((await readFile(f.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', content: { ...payload.content, lesson: 'New candidate lesson' } }) as DraftRecord; f.options.candidateId = draft.candidate.candidateId; } finally { await app.close(); }
+  expect(await prepareProjectEvaluation(f.options)).toMatchObject({ matrixRequests: 18 });
+  const inputs = JSON.parse(await readFile(join(f.options.directory, 'model-inputs.json'), 'utf8'));
+  expect(inputs.payloads.filter((entry: { condition: string }) => entry.condition === 'current')).toHaveLength(2);
+  expect(JSON.stringify(inputs)).toContain(payload.content.lesson); expect(JSON.stringify(inputs)).toContain('New candidate lesson');
+  const mock = transport(); const result = await runProjectEvaluation({ ...f.options, transport: mock });
+  expect(mock).toHaveBeenCalledTimes(18); expect(result.currentReleaseId).toBe(receipt.releaseId);
+  expect(result.state).toMatchObject({ status: 'complete' });
+}, 60000);
+
+it.each(['*.md', ':(glob)*.md'])('rejects an untracked literal pathspec filename %s even when tracked files match its pattern', async path => {
+  const f = await setup();
+  await writeFile(join(f.repository, path), 'Untracked content must not be exported');
+  f.spec.tasks[0]!.contextFiles = [path]; await writeFile(f.options.specFile, JSON.stringify(f.spec));
+  await expect(prepareProjectEvaluation(f.options)).rejects.toThrow('Repository verification failed');
+  expect(await readdir(f.directory)).not.toContain('evaluation');
+});
+
+it.each(['quality', 'costUsd'])('rejects cached %s corruption before any further network requests', async field => {
+  const f = await setup(); await prepareProjectEvaluation(f.options); const mock = transport();
+  await runProjectEvaluation({ ...f.options, transport: mock }); expect(mock).toHaveBeenCalledTimes(12);
+  const cells = (await readdir(join(f.options.directory, 'cells'))).sort();
+  const path = join(f.options.directory, 'cells', cells.at(-1)!); const cell = JSON.parse(await readFile(path, 'utf8'));
+  cell.measurement[field] = field === 'quality' ? 0 : 0.001;
+  await writeFile(path, JSON.stringify(cell));
+  // Missing earlier cells must not cause calls before discovering corrupt later evidence.
+  await rm(join(f.options.directory, 'cells', cells[0]!));
+  await expect(runProjectEvaluation({ ...f.options, transport: mock })).rejects.toThrow('Cached measurement differs');
+  expect(mock).toHaveBeenCalledTimes(12);
+}, 30000);
+
+it('prepares a private evaluation inside an ignored repository directory', async () => {
+  const f = await setup();
+  await mkdir(join(f.repository, '.local'));
+  const directory = join(f.repository, '.local', 'evaluation');
+  const result = await prepareProjectEvaluation({ ...f.options, directory });
+  expect(result).toMatchObject({ directory, matrixRequests: 12, modelCalls: 0 });
+  expect(JSON.parse(await readFile(join(directory, 'frozen.json'), 'utf8')).payload.directory).toBe(directory);
+});

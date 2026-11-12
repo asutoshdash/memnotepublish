@@ -21,6 +21,7 @@ export const ApplicationCommand = z.discriminatedUnion('command', [
   z.strictObject({ command: z.literal('publish'), ...candidateVersion, requestId: Id }),
   z.strictObject({ command: z.literal('release.list') }),
   z.strictObject({ command: z.literal('release.show'), releaseId: Digest }),
+  z.strictObject({ command: z.literal('release.bundle'), releaseId: Digest }),
   z.strictObject({ command: z.literal('rollback'), targetReleaseId: Digest, expectedHead: ActiveHead, requestId: Id, reason }),
   z.strictObject({ command: z.literal('session.pin'), sessionId: Id, refresh: z.boolean().default(false) }),
   z.strictObject({ command: z.literal('retrieve'), sessionId: Id, query: z.string().trim().min(1).max(4000), applicabilityContext: z.array(z.string().trim().min(1).max(32000)).max(100).default([]), tokenBudget: z.number().int().min(1).max(32000).default(2000) }),

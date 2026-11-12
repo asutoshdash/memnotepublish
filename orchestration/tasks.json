@@ -1388,6 +1388,99 @@
       ],
       "verified_revision": "9b99798f02e87f693d9d5d072dee45634cf42a20",
       "completed_at": "2026-11-12T19:27:30.444000+00:00"
+    },
+    {
+      "id": "W41",
+      "role": "service",
+      "title": "Real repository onboarding, doctor and Codex hook setup",
+      "depends_on": [
+        "W07",
+        "W17"
+      ],
+      "allowed_paths": [
+        "src/project/onboarding.ts",
+        "tests/project/onboarding.integration.test.ts",
+        "src/adapters/codex/hooks.ts",
+        "tests/adapters/codex/"
+      ],
+      "owner": "/root/w08_acceptance",
+      "acceptance": [
+        "Connect a real repository to a persistent Git/SQLite workspace with private metadata and usable setup artifacts.",
+        "Safe explicit hook apply preserves existing definitions; trust remains human; doctor and no-JSON note authoring share domain gates."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T19:33:34.539424+00:00",
+      "base_revision": "ba59160f29f25f1933ba3933cecb20d8f3268698",
+      "evidence": [
+        "Onboarding/Codex targeted20 tests passed; private persistent SQLite real-repository setup and doctor verified; independent review clear. Final combined verification pending; uncommitted working tree.",
+        "Final frozen-source npm run verify passed: typecheck/build,15 orchestration,95 unit,142 integration,4 browser tests (256 total). Both CUJ demos43 stages passed; W43 review clear. User authorized commit/push; exact implementation revision pending."
+      ]
+    },
+    {
+      "id": "W42",
+      "role": "evaluation",
+      "title": "Declarative repository evaluation prepare, run and inspect",
+      "depends_on": [
+        "W37",
+        "W39"
+      ],
+      "allowed_paths": [
+        "src/project/evaluation.ts",
+        "tests/project/evaluation.integration.test.ts",
+        "src/adapters/responses/",
+        "tests/adapters/responses/"
+      ],
+      "owner": "/root/w08_runtime",
+      "acceptance": [
+        "Prepare real candidate evaluation from declarative project questions and explicit tracked context files without API calls.",
+        "Freeze source/context/candidate/policy/runner and full current release closure; bounded API run produces domain report without approval/publication.",
+        "No credentials or expected answers in model input, no arbitrary shell/code execution; mutation/retry/budget/isolation tests."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T19:33:34.539424+00:00",
+      "base_revision": "ba59160f29f25f1933ba3933cecb20d8f3268698",
+      "evidence": [
+        "Responses31 and project evaluation23 tests passed; root CLI3 passed; final compatibility regression4 passed. Fixed Git literal-pathspec context isolation and pre-network cached evidence validation. Actual ignored in-repository project evaluation prepared with12 requests and zero attempts; no paid calls. Final combined verification pending; uncommitted working tree.",
+        "Final frozen-source npm run verify passed: typecheck/build,15 orchestration,95 unit,142 integration,4 browser tests (256 total). Both CUJ demos43 stages passed; W43 review clear. User authorized commit/push; exact implementation revision pending."
+      ]
+    },
+    {
+      "id": "W43",
+      "role": "reviewer",
+      "title": "Independent real-project workflow review",
+      "depends_on": [],
+      "allowed_paths": [],
+      "owner": "/root/review_next",
+      "acceptance": [
+        "Review onboarding, CLI, evaluation freeze and consent gates, input isolation, tests and user guide."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T19:41:55.821601+00:00",
+      "base_revision": "ba59160f29f25f1933ba3933cecb20d8f3268698",
+      "evidence": [
+        "Independent review complete with no remaining blockers after literal-pathspec and cached evidence integrity fixes; Git check-ignore compatibility correction reviewed. No reviewer production edits, credentials or API calls. Final integrated verification and implementation commit pending.",
+        "Final frozen-source npm run verify passed: typecheck/build,15 orchestration,95 unit,142 integration,4 browser tests (256 total). Both CUJ demos43 stages passed; W43 review clear. User authorized commit/push; exact implementation revision pending."
+      ],
+      "review_targets": [
+        "W41",
+        "W42"
+      ],
+      "read_paths": [
+        "src/",
+        "tests/",
+        "docs/",
+        "README.md",
+        "package.json"
+      ]
     }
   ]
 }

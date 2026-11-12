@@ -232,6 +232,12 @@ class Application implements WorkspaceApplication {
       case 'publish': return this.publish(principal, command);
       case 'release.list': return Promise.all((this.db.prepare('SELECT id FROM releases ORDER BY rowid DESC').all() as { id: string }[]).map(row => this.approvedRelease(row.id)));
       case 'release.show': return this.approvedRelease(command.releaseId);
+      case 'release.bundle': {
+        const release = await this.approvedRelease(command.releaseId);
+        const revisions = await Promise.all(release.manifest.notes.map(async note =>
+          result(await this.store.getRevision(this.config.projectId, note.revisionId))));
+        return { release, revisions };
+      }
       case 'rollback': return this.rollback(principal, command);
       case 'session.pin': {
         this.require(principal, ['agent', 'reviewer']);

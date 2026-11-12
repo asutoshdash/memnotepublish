@@ -7,6 +7,8 @@ import { ApplicationCommand, InitializeWorkspace } from '../contracts/applicatio
 import { NoteContent, digest } from '../contracts/index.js';
 import { validateEvaluationPlan, runEvaluation } from '../evaluation/index.js';
 import { initializeWorkspace, openWorkspace } from '../domain/index.js';
+import { onboardProject, doctorProject, configureProjectHooks, addProjectNote } from '../project/onboarding.js';
+import { prepareProjectEvaluation, runProjectEvaluation, inspectProjectEvaluation } from '../project/evaluation.js';
 
 const HELP = `memnote — local, human-reviewed agent memory
 
@@ -23,6 +25,20 @@ Workspace and examples:
   init --project ID [--backend sqlite|git] [--policy FILE]
   example --out DIR --project ID
   status
+
+Real repository workflow:
+  project init --repo DIR --project ID [--backend sqlite|git] [--context LABEL ...]
+  project doctor --credential-file FILE
+  project hooks --credential-file AGENT_FILE [--apply]
+  note add --title TEXT --experience TEXT --lesson TEXT --scope LABEL --source TEXT
+           [--note-id ID] [--prerequisite LABEL ...] [--exception TEXT ...]
+  project evaluate prepare --candidate ID --version N --spec FILE --directory DIR [--simulated]
+  project evaluate inspect --directory DIR
+  project evaluate run --directory DIR --allow-real --confirm-budget --confirm-inputs
+
+Project setup makes no model calls. Hooks require review and trust in Codex /hooks.
+Evaluation uses selected tracked files and declarative JSON checks, not shell commands.
+Prepare and inspect inputs before opting into API calls. Evaluation never publishes.
 
 Drafts:
   draft add --file note.json
@@ -71,6 +87,11 @@ const optionTypes = {
   plan: { type: 'string' }, measurements: { type: 'string' }, attestation: { type: 'string' }, request: { type: 'string' },
   release: { type: 'string' }, 'expected-release': { type: 'string' }, generation: { type: 'string' },
   session: { type: 'string' }, query: { type: 'string' }, context: { type: 'string', multiple: true }, budget: { type: 'string' },
+  repo: { type: 'string' }, apply: { type: 'boolean' }, title: { type: 'string' }, experience: { type: 'string' },
+  lesson: { type: 'string' }, scope: { type: 'string' }, source: { type: 'string' }, 'note-id': { type: 'string' },
+  prerequisite: { type: 'string', multiple: true }, exception: { type: 'string', multiple: true },
+  spec: { type: 'string' }, directory: { type: 'string' }, 'allow-real': { type: 'boolean' },
+  'confirm-budget': { type: 'boolean' }, 'confirm-inputs': { type: 'boolean' },
 } as const;
 
 type Options = ReturnType<typeof argumentsFor>['values'];
@@ -112,6 +133,49 @@ async function credential(options: Options): Promise<string> {
     if (!token) throw new Error('empty');
     return token;
   } catch { throw new CliError('unauthenticated', 'Cannot read the credential file. Credential contents are never printed.'); }
+}
+
+function credentialFile(options: Options): string {
+  const file = options['credential-file'] ?? process.env.MEMNOTE_CREDENTIAL_FILE;
+  if (!file) throw new CliError('unauthenticated', 'Set --credential-file or MEMNOTE_CREDENTIAL_FILE.');
+  return file;
+}
+
+async function projectCommand(key: string, workspace: string, options: Options): Promise<unknown> {
+  switch (key) {
+    case 'project init':
+      allow(options, ['repo', 'project', 'backend', 'context', 'query'], false);
+      if (options.backend && !['sqlite', 'git'].includes(options.backend)) throw new CliError('invalid-input', 'Choose sqlite or git storage.');
+      return onboardProject({ workspace, repository: required(options, 'repo'), projectId: required(options, 'project'),
+        backend: (options.backend ?? 'sqlite') as 'sqlite' | 'git', contexts: options.context ?? ['repository'],
+        ...(options.query === undefined ? {} : { query: options.query }) });
+    case 'project doctor':
+      allow(options, []);
+      return doctorProject(workspace, credentialFile(options));
+    case 'project hooks':
+      allow(options, ['apply']);
+      return configureProjectHooks(workspace, credentialFile(options), options.apply ?? false);
+    case 'note add':
+      allow(options, ['title', 'experience', 'lesson', 'scope', 'source', 'note-id', 'prerequisite', 'exception']);
+      return addProjectNote({ workspace, credentialFile: credentialFile(options), title: required(options, 'title'),
+        experience: required(options, 'experience'), lesson: required(options, 'lesson'), scope: required(options, 'scope'),
+        source: required(options, 'source'), prerequisites: options.prerequisite ?? [], exceptions: options.exception ?? [],
+        ...(options['note-id'] === undefined ? {} : { noteId: options['note-id'] }) });
+    case 'project evaluate prepare':
+      allow(options, ['candidate', 'version', 'spec', 'directory', 'simulated']);
+      return prepareProjectEvaluation({ workspace, credentialFile: credentialFile(options), candidateId: required(options, 'candidate'),
+        expectedVersion: integer(options, 'version'), specFile: required(options, 'spec'), directory: required(options, 'directory'),
+        simulated: options.simulated ?? false });
+    case 'project evaluate inspect':
+      allow(options, ['directory']);
+      return inspectProjectEvaluation({ workspace, credentialFile: credentialFile(options), directory: required(options, 'directory') });
+    case 'project evaluate run':
+      allow(options, ['directory', 'allow-real', 'confirm-budget', 'confirm-inputs']);
+      return runProjectEvaluation({ workspace, credentialFile: credentialFile(options), directory: required(options, 'directory'),
+        allowReal: options['allow-real'] ?? false, confirmBudget: options['confirm-budget'] ?? false,
+        confirmInputs: options['confirm-inputs'] ?? false });
+    default: throw new CliError('invalid-input', 'Unknown project command. Use --help.');
+  }
 }
 
 async function example(options: Options) {
@@ -176,7 +240,8 @@ async function main() {
   const key = words.join(' ');
   const workspace = resolve(options.workspace ?? '.local/memory');
   let value: unknown;
-  if (key === 'example') value = await example(options);
+  if (key.startsWith('project ') || key === 'note add') value = await projectCommand(key, workspace, options);
+  else if (key === 'example') value = await example(options);
   else if (key === 'init') {
     allow(options, ['project', 'backend', 'policy'], false);
     value = await initializeWorkspace(workspace, InitializeWorkspace.parse({ projectId: required(options, 'project'), backend: options.backend ?? 'sqlite', ...(options.policy === undefined ? {} : { policy: await jsonFile(options, 'policy') }) }));

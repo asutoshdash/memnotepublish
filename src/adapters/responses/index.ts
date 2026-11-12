@@ -82,17 +82,10 @@ async function reserve(directory: string, binding: string, invocation: Readonly<
   } finally { await rm(lock, { recursive: true }); }
 }
 
-export async function createResponsesRunner(input: ResponsesRunnerOptions): Promise<EvaluationRunner & { identity: z.infer<typeof RunnerIdentity> }> {
+export type ResponsesDescriptionOptions = Pick<ResponsesRunnerOptions, 'model' | 'instructions' | 'tasks' | 'simulated' | 'budget' | 'timeoutMs' | 'outputSchemas'>;
+function describeConfiguration(input: ResponsesDescriptionOptions) {
   const outputSchemas = snapshotSchemas(input.outputSchemas);
   const options = { ...input, tasks: input.tasks.map(task => ({ ...task })), budget: { ...input.budget } };
-  if (options.simulated) {
-    if (options.apiKey !== undefined) throw new Error('Synthetic Responses execution must not receive a credential');
-    if (options.transport === globalThis.fetch) throw new Error('Synthetic Responses transport must be a local fixture, not global fetch');
-    if (!options.transport) throw new Error('Synthetic Responses execution requires an explicit fixture transport');
-  } else {
-    if (!options.allowRealExecution || !options.budgetConfirmed || !options.apiKey?.trim()) throw new Error('Real Responses execution requires explicit opt-in, confirmed budget and credential');
-    if (options.transport) throw new Error('Custom transport is only permitted in synthetic mode');
-  }
   const timeout = options.timeoutMs ?? 60000;
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 900000) throw new Error('Invalid Responses timeout');
   for (const value of Object.values(options.budget)) if (!Number.isSafeInteger(value) || value < 1) throw new Error('Invalid Responses request/output-token budget');
@@ -101,12 +94,29 @@ export async function createResponsesRunner(input: ResponsesRunnerOptions): Prom
   if (tasks.size !== options.tasks.length) throw new Error('Duplicate Responses tasks');
   for (const task of tasks.values()) if (!task.taskId || Buffer.byteLength(task.prompt) > LIMIT / 4) throw new Error('Invalid Responses task');
   if (outputSchemas && [...tasks.keys()].some(taskId => !Object.hasOwn(outputSchemas, taskId))) throw new Error('Missing Responses output schema for task');
+  const controls = { endpoint: ENDPOINT, outputSchemas, store: false, background: false, stream: false, service_tier: 'default', tools: [], tool_choice: 'none', previousResponse: false, hooks: false, budget: options.budget, timeoutMs: timeout };
+  const identity = Object.freeze(RunnerIdentity.parse({ adapter: options.simulated ? 'openai-responses-synthetic' : 'openai-responses', runnerVersion: VERSION, model: options.model, instructionsDigest: digest(options.instructions), toolsDigest: digest(controls), agentConfigDigest: digest({ model: options.model, instructions: options.instructions, controls }) }));
+  return { outputSchemas, timeout, tasks, controls, identity };
+}
+/** Pure preflight: no credential access, filesystem changes or network requests. */
+export function describeResponsesRunner(options: ResponsesDescriptionOptions): z.infer<typeof RunnerIdentity> {
+  return describeConfiguration(options).identity;
+}
+export async function createResponsesRunner(input: ResponsesRunnerOptions): Promise<EvaluationRunner & { identity: z.infer<typeof RunnerIdentity> }> {
+  const options = { ...input, tasks: input.tasks.map(task => ({ ...task })), budget: { ...input.budget } };
+  const { outputSchemas, timeout, tasks, controls, identity } = describeConfiguration(options);
+  if (options.simulated) {
+    if (options.apiKey !== undefined) throw new Error('Synthetic Responses execution must not receive a credential');
+    if (options.transport === globalThis.fetch) throw new Error('Synthetic Responses transport must be a local fixture, not global fetch');
+    if (!options.transport) throw new Error('Synthetic Responses execution requires an explicit fixture transport');
+  } else {
+    if (!options.allowRealExecution || !options.budgetConfirmed || !options.apiKey?.trim()) throw new Error('Real Responses execution requires explicit opt-in, confirmed budget and credential');
+    if (options.transport) throw new Error('Custom transport is only permitted in synthetic mode');
+  }
   const candidate = options.candidate ? Candidate.parse(options.candidate) : undefined;
   candidate?.revisions.forEach(validateRevision);
   const current = options.current ? { release: validateRelease(options.current.release), revisions: options.current.revisions.map(validateRevision) } : undefined;
   if (current && (current.release.manifest.notes.length !== current.revisions.length || current.release.manifest.notes.some(note => !current.revisions.some(revision => revision.revisionId === note.revisionId && revision.content.noteId === note.noteId && revision.content.projectId === current.release.manifest.projectId)))) throw new Error('Current release closure mismatch');
-  const controls = { endpoint: ENDPOINT, outputSchemas, store: false, background: false, stream: false, service_tier: 'default', tools: [], tool_choice: 'none', previousResponse: false, hooks: false, budget: options.budget, timeoutMs: timeout };
-  const identity = Object.freeze(RunnerIdentity.parse({ adapter: options.simulated ? 'openai-responses-synthetic' : 'openai-responses', runnerVersion: VERSION, model: options.model, instructionsDigest: digest(options.instructions), toolsDigest: digest(controls), agentConfigDigest: digest({ model: options.model, instructions: options.instructions, controls }) }));
   const directory = resolve(options.artifactDirectory); await mkdir(directory, { recursive: true, mode: 0o700 }); await chmod(directory, 0o700);
   const transport = options.transport ?? globalThis.fetch;
   const redact = (value: unknown): unknown => {
@@ -183,6 +193,7 @@ export async function createResponsesRunner(input: ResponsesRunnerOptions): Prom
         if (schema) validateOutput(answer, schema);
         const grade = task.grade(answer);
         const measurement = Measurement.parse({ taskId: invocation.taskId, repeat: invocation.repeat, condition: invocation.condition, releaseId: invocation.releaseId, candidateDigest: invocation.candidateDigest, inputDigest: invocation.inputDigest, runner: identity, simulated: options.simulated, ...grade, tokens: observation.tokens, toolCalls: 0, elapsedMs: Date.now() - started, costUsd: null });
+        observation.measurementDigest = digest(measurement);
         observation.accepted = true;
         return measurement;
       } catch (error) {

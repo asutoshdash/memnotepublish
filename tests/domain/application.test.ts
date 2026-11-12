@@ -49,6 +49,8 @@ describe('workspace provisioning and authenticated domain', () => {
     const { app, credentials } = await setup(); const other = await setup();
     await expect(app.execute('bad-token', { command: 'status' })).rejects.toMatchObject({ code: 'unauthenticated' });
     await expect(app.execute(other.credentials.agent, { command: 'status' })).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(app.execute(other.credentials.agent, { command: 'release.bundle', releaseId: digest('unknown') })).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(app.execute(credentials.agent, { command: 'release.bundle', releaseId: digest('unapproved') })).rejects.toMatchObject({ code: 'not-found' });
     await expect(app.execute(credentials.agent, { command: 'draft.submit', content: { ...payload.content, projectId: 'other' } })).rejects.toMatchObject({ code: 'forbidden' });
     await expect(app.execute(credentials.agent, { command: 'status', role: 'reviewer' } as never)).rejects.toMatchObject({ code: 'invalid-input' });
     const draft = await submit(app, credentials.agent);
@@ -102,10 +104,14 @@ for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real doma
     const first = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, first);
     await expect(publish(app, credentials.reviewer, first)).rejects.toMatchObject({ code: 'approval-invalid' });
     await approve(app, credentials.reviewer, first); const receipt = await publish(app, credentials.reviewer, first);
+    expect(await app.execute(credentials.agent, { command: 'release.bundle', releaseId: receipt.releaseId })).toMatchObject({
+      release: { releaseId: receipt.releaseId }, revisions: first.candidate.revisions,
+    });
     await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'session', refresh: false });
     const stale = await submit(app, credentials.agent, 'Stale candidate');
     const second = await submit(app, credentials.agent, 'Always resolve fixture paths from this test file.'); await evidence(app, credentials.reviewer, second); await approve(app, credentials.reviewer, second);
     const newer = await publish(app, credentials.reviewer, second, 'publish_two');
+    expect(await app.execute(credentials.reviewer, { command: 'release.bundle', releaseId: receipt.releaseId })).toMatchObject({ revisions: first.candidate.revisions });
     await expect(evidence(app, credentials.reviewer, stale)).rejects.toMatchObject({ code: 'conflict' });
     expect(await publish(app, credentials.reviewer, first)).toEqual(receipt);
     const retrieval = await app.execute(credentials.agent, { command: 'retrieve', sessionId: 'session', query: 'fixture', applicabilityContext: [payload.content.applicability.scope], tokenBudget: 2000 }) as { releaseId: string; totalTokens: number; notes: { revision: { content: typeof payload.content } }[] };

@@ -4,6 +4,10 @@ Local, human-governed agent memory with immutable Git and SQLite releases, compa
 
 The current implementation includes a local CLI, authenticated memory lifecycle, authoritative SQLite and Git stores, and a paired evaluation engine. Loopback HTTP and agent-only stdio MCP adapters share this domain. A React review dashboard and guarded Codex adapter extend these interfaces. Actual model execution remains an explicit separate step; see the adapter’s model-identity limitation.
 
+## Use your own repository
+
+Follow the [real-project guide](docs/real-project-guide.md) for persistent setup, manual lesson capture, Codex hook review, repository-specific evaluation, and human publication. `memnote project init` connects a Git repository; `memnote note add` creates a draft without hand-written note JSON. `memnote project evaluate prepare/run/inspect` runs declarative JSON checks against explicitly selected tracked files and the existing candidate. Preparation makes no model calls; execution requires explicit input and budget confirmation. This text-task workflow does not execute model-generated patches or arbitrary shell commands.
+
 ## Try the CLI
 
 ```sh
@@ -23,9 +27,9 @@ This command automates reviewer actions only inside a newly created synthetic te
 
 Run `npm run demo:transports` (or add `-- --backend git`) to pass an actual note through CLI, HTTP and MCP and print its saved contents. See the [transport guide](docs/transports.md) for server commands, credentials and tool names.
 
-The [W08 acceptance harness](docs/acceptance/W08.md) adds frozen real-run preparation, capture and paired evaluation commands. Its [recorded live attempt](docs/acceptance-status.md) stopped safely because executed-model identity was unavailable; full end-to-end acceptance remains incomplete. Run `npm run test:acceptance` for its synthetic checks.
+The [W08 acceptance harness](docs/acceptance/W08.md) provides the separate constructed benchmark used during development. Its [recorded experiments](docs/acceptance-status.md) include both the historical Codex identity failure and completed Responses evaluations. Full end-to-end acceptance remains incomplete. Run `npm run test:acceptance` for its synthetic checks; use the real-project guide for your own repository.
 
-A separate [Responses API runner](src/adapters/responses/README.md) can be selected explicitly when preparing a new acceptance experiment. It uses API response model metadata and does not fix or replace the Codex CLI runner. Real calls require an API credential, explicit real-execution opt-in and confirmation of the frozen request/output-token limits. No real API call has been made or authorized for this build. `npm run test:responses` verifies the protocol with synthetic responses.
+A separate [Responses API runner](src/adapters/responses/README.md) uses API response model metadata and does not fix or replace the Codex CLI runner. Real calls require an API credential, explicit real-execution opt-in and confirmation of the frozen request/output-token limits. Bounded development experiments are recorded in acceptance status; installing or testing the product starts no paid calls. `npm run test:responses` verifies the protocol with synthetic responses, and `npm run test:project` covers repository onboarding and evaluation.
 
 ## Try the dashboard and Codex adapter
 

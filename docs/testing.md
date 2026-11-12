@@ -28,6 +28,7 @@ The W01–W03 baseline has 15 orchestration checks, 81 Vitest tests and 9 integr
 | `npm run test:storage` | SQLite and Git unit/recovery tests; run integration separately for shared backend parity |
 | `npm run test:evaluation` | Frozen plans, paired uncertainty, critical/cost gates, missing/simulated evidence, cancellation and timeouts |
 | `npm run test:cli` | Builds the CLI and tests actual command processes on both storage backends |
+| `npm run test:project` | Builds the CLI and verifies persistent repository onboarding, hook preservation, manual notes, explicit context selection and frozen evaluation/consent/cache gates with synthetic responses |
 | `npm run demo:cli` | End-user walkthrough using a retained fresh local workspace; no real model calls or publication |
 | `npm run test:transports` | Builds and tests HTTP security, agent-only stdio MCP and CLI/HTTP/MCP persistence on both backends |
 | `npm run demo:transports` | Shows the full sample note moving through CLI, HTTP and MCP; retains the workspace and stops adapters |
