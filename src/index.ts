@@ -7,4 +7,4 @@ export * from './contracts/application.js';
 export { initializeWorkspace, openWorkspace, DomainError } from './domain/index.js';
 
 export { createResponsesRunner, taskFingerprint as responsesTaskFingerprint } from './adapters/responses/index.js';
-export type { ResponsesRunnerOptions, ResponsesTask } from './adapters/responses/index.js';
+export type { ResponsesRunnerOptions, ResponsesTask, ResponsesOutputSchema } from './adapters/responses/index.js';

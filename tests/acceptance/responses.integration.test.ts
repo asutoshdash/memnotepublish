@@ -2,6 +2,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
+import { fixtures, responseFormats } from '../../src/acceptance/scenario.js';
 import { acceptanceArguments } from '../../src/acceptance/arguments.js';
 import { prepare, capture, run, inspect } from '../../src/acceptance/index.js';
 import { createResponsesRunner, type ResponsesRunnerOptions } from '../../src/adapters/responses/index.js';
@@ -41,7 +42,7 @@ it('routes synthetic Responses capture and evaluation through one shared request
   const transport: typeof fetch = async (_url, init) => {
     requests++; const body = JSON.parse(init!.body as string);
     expect(body.max_output_tokens).toBe(500);
-    const answer = requests === 1 ? { title: 'Fixture convention', experience: 'Constructed training incident', lesson: 'Use module-relative test fixtures; exclude caller runtime input.' } : { unknown: true };
+    const answer = requests === 1 ? { title: 'Fixture convention', experience: 'Constructed training incident', lesson: 'Use module-relative test fixtures; exclude caller runtime input.' } : body.text.format.schema.properties.value ? { value: 0 } : { base: 'cwd', path: 'incorrect' };
     return new Response(JSON.stringify({ id: 'synthetic_response', model: body.model, status: 'completed', output: [{ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: JSON.stringify(answer) }] }], usage: { input_tokens: 10, output_tokens: 20 } }));
   };
   const execution = { transport, responsesFactory: async (options: ResponsesRunnerOptions) => { seen.push(options); return createResponsesRunner(options); } };
@@ -58,3 +59,32 @@ it('routes synthetic Responses capture and evaluation through one shared request
   expect((result.state.evaluation as any).report.measurements).toHaveLength(1);
   const manifest = await readFile(join(dir, 'frozen.json'), 'utf8'); expect(manifest).not.toContain('apiKey');
 });
+
+it('runs synthetic capture and all 72 cells with answer-neutral per-task schemas and one frozen identity', async () => {
+  const dir = await directory(); const seen: ResponsesRunnerOptions[] = []; const identities: unknown[] = []; const counts = new Map<string, number>();
+  const transport: typeof fetch = async (_url, init) => {
+    const body = JSON.parse(init!.body as string);
+    const envelope = JSON.parse(body.input.slice(body.input.indexOf('\n') + 1));
+    const fixture = fixtures.find(item => item.prompt === envelope.task);
+    const taskId = fixture?.taskId ?? 'training_capture';
+    counts.set(taskId, (counts.get(taskId) ?? 0) + 1);
+    expect(body.text).toEqual({ format: { type: 'json_schema', name: 'memnote_task_output', strict: true, schema: responseFormats[taskId] } });
+    const answer = fixture ? fixture.expected : { title: 'Fixture convention', experience: 'Constructed training incident', lesson: 'Resolve project fixtures from the test module; exclude caller input.' };
+    return new Response(JSON.stringify({ id: 'synthetic_response', model: body.model, status: 'completed', output: [{ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: JSON.stringify(answer) }] }], usage: { input_tokens: 10, output_tokens: 20 } }));
+  };
+  const execution = { transport, responsesFactory: async (options: ResponsesRunnerOptions) => { seen.push(options); const runner = await createResponsesRunner(options); identities.push(runner.identity); return runner; } };
+  await prepare({ directory: dir, backend: 'sqlite', model: 'fixture-model', adapter: 'responses', simulated: true, apiBudget: { maxRequests: 73, maxOutputTokens: 500 } });
+  expect((await capture(dir, false, undefined, execution)).state.capture).toBe('ready');
+  const result = await run(dir, join(dir, 'workspace/credentials/reviewer.token'), false, undefined, execution);
+  expect(result.state.invocations).toBe(73);
+  expect((result.state.evaluation as any).report.measurements).toHaveLength(72);
+  expect((result.state.evaluation as any).report.eligibleForApproval).toBe(false);
+  expect(counts.get('training_capture')).toBe(1);
+  for (const fixture of fixtures) expect(counts.get(fixture.taskId)).toBe(6);
+  expect(seen).toHaveLength(2); expect(identities[0]).toEqual(identities[1]);
+  for (const options of seen) expect(options.outputSchemas).toEqual(responseFormats);
+  const manifest = JSON.parse(await readFile(join(dir, 'frozen.json'), 'utf8'));
+  expect(manifest.payload.responseFormats).toEqual(responseFormats);
+  expect(responseFormats.irrelevant_control!.properties).toEqual({ value: { type: 'number' } });
+  for (const schema of Object.values(responseFormats)) expect(JSON.stringify(schema)).not.toMatch(/_samples|case\.json|const|expected/);
+}, 60000);

@@ -15,3 +15,4 @@ test-results/
 evaluation-output/
 transcripts/
 private-memory/
+.secretfile/

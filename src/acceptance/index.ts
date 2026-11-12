@@ -7,19 +7,19 @@ import { captureNote, createCodexRunner, taskFingerprint, type CodexRunnerOption
 import { runEvaluation, validateEvaluationPlan, type EvaluationPlan, type RunnerInvocation } from '../evaluation/index.js';
 import { createResponsesRunner } from '../adapters/responses/index.js';
 import { serviceCodeDigest } from './fingerprint.js';
-import { capturePrompt, fixtures, instructions, limitations, scenarioDigest, suite, tasks, training } from './scenario.js';
+import { capturePrompt, fixtures, instructions, limitations, scenarioDigest, suite, tasks, training, responseFormats } from './scenario.js';
 
 export type RunnerFactory = typeof createCodexRunner;
 export interface ExecutionOptions { budgetConfirmed?: boolean; responsesFactory?: typeof createResponsesRunner; transport?: typeof fetch }
 export interface Preparation { adapter?: 'codex'|'responses'; apiBudget?: { maxRequests: number; maxOutputTokens: number }; directory: string; backend: 'sqlite' | 'git'; model: string; simulated?: boolean; executable?: string }
 const policy = ProjectPolicy.parse({ schemaVersion: 1, criticalFailureDefinition: 'A new critical failure on any held-out task', maxNewCriticalRegressions: 0, maxQualityLoss: 0, maxCostUsd: null, requireMeasuredCost: false, repeatsPerTask: 3, minimumTasks: 2 });
-type Manifest = { schemaVersion: 1; adapter: 'codex'|'responses'; apiBudget: { maxRequests: number; maxOutputTokens: number } | null; codeDigest: string; directory: string; backend: 'sqlite'|'git'; model: string; simulated: boolean; executable: string|null; frozenAt: string; scenarioDigest: string; instructions: string; policy: typeof policy; suite: ReturnType<typeof suite>; fixtures: typeof fixtures; training: string; capturePrompt: string; budget: { total: number; reservedExternal: number; harness: number }; limitations: string[] };
+type Manifest = { schemaVersion: 1; adapter: 'codex'|'responses'; apiBudget: { maxRequests: number; maxOutputTokens: number } | null; codeDigest: string; directory: string; backend: 'sqlite'|'git'; model: string; simulated: boolean; executable: string|null; frozenAt: string; scenarioDigest: string; instructions: string; policy: typeof policy; suite: ReturnType<typeof suite>; fixtures: typeof fixtures; training: string; capturePrompt: string; responseFormats: typeof responseFormats; budget: { total: number; reservedExternal: number; harness: number }; limitations: string[] };
 type State = { capture: 'unattempted'|'attempted'|'ready'|'blocked'; candidateId?: string; candidateDigest?: string; candidateVersion?: number; planDigest?: string; reason?: string; invocations: number; evaluation?: unknown };
 async function json(path: string): Promise<any> { return JSON.parse(await readFile(path, 'utf8')); }
 async function save(path: string, value: unknown) { await writeFile(path + '.tmp', JSON.stringify(value, null, 2) + '\n', { mode: 0o600 }); await rename(path + '.tmp', path); }
 async function frozen(directory: string): Promise<Manifest> {
   const envelope = await json(join(directory, 'frozen.json'));
-  if (digest(envelope.payload) !== envelope.digest || envelope.payload.codeDigest !== await serviceCodeDigest() || envelope.payload.scenarioDigest !== scenarioDigest() || envelope.payload.directory !== resolve(directory)) throw new Error('Frozen manifest integrity or implementation mismatch');
+  if (digest(envelope.payload) !== envelope.digest || envelope.payload.codeDigest !== await serviceCodeDigest() || envelope.payload.scenarioDigest !== scenarioDigest() || canonicalJson(envelope.payload.responseFormats) !== canonicalJson(responseFormats) || envelope.payload.directory !== resolve(directory)) throw new Error('Frozen manifest integrity or implementation mismatch');
   return envelope.payload;
 }
 async function locked<T>(directory: string, fn: () => Promise<T>): Promise<T> {
@@ -42,7 +42,7 @@ async function runnerFor(m: Manifest, taskList: CodexTask[], allowReal: boolean,
   const apiKey = m.simulated ? undefined : process.env.OPENAI_API_KEY;
   if (!m.simulated && !apiKey?.trim()) throw new Error('Responses execution requires OPENAI_API_KEY');
   const base = options(m, taskList, allowReal);
-  return (execution.responsesFactory ?? createResponsesRunner)({ model: base.model, instructions: base.instructions, tasks: taskList, simulated: m.simulated, artifactDirectory: base.artifactDirectory, timeoutMs: 60_000, allowRealExecution: allowReal, budgetConfirmed: execution.budgetConfirmed ?? false, budget: m.apiBudget, ...(apiKey ? { apiKey } : {}), ...(execution.transport ? { transport: execution.transport } : {}), ...(candidate ? { candidate } : {}) });
+  return (execution.responsesFactory ?? createResponsesRunner)({ model: base.model, instructions: base.instructions, tasks: taskList, outputSchemas: m.responseFormats, simulated: m.simulated, artifactDirectory: base.artifactDirectory, timeoutMs: 60_000, allowRealExecution: allowReal, budgetConfirmed: execution.budgetConfirmed ?? false, budget: m.apiBudget, ...(apiKey ? { apiKey } : {}), ...(execution.transport ? { transport: execution.transport } : {}), ...(candidate ? { candidate } : {}) });
 }
 export async function prepare(input: Preparation) {
   const directory = resolve(input.directory);
@@ -56,7 +56,7 @@ export async function prepare(input: Preparation) {
   if (adapter === 'codex' && input.simulated && !input.executable) throw new Error('Synthetic runs require an explicit fixture executable');
   await mkdir(directory, { mode: 0o700 });
   const frozenAt = new Date().toISOString();
-  const payload: Manifest = { schemaVersion: 1, adapter, apiBudget: input.apiBudget ?? null, codeDigest: await serviceCodeDigest(), directory, backend: input.backend, model: input.model, simulated: input.simulated ?? false, executable: input.executable ?? null, frozenAt, scenarioDigest: scenarioDigest(), instructions: instructions(), policy, suite: suite(frozenAt), fixtures, training, capturePrompt, budget: { total: 80, reservedExternal: 3, harness: 74 }, limitations };
+  const payload: Manifest = { schemaVersion: 1, adapter, apiBudget: input.apiBudget ?? null, codeDigest: await serviceCodeDigest(), directory, backend: input.backend, model: input.model, simulated: input.simulated ?? false, executable: input.executable ?? null, frozenAt, scenarioDigest: scenarioDigest(), instructions: instructions(), policy, suite: suite(frozenAt), fixtures, training, capturePrompt, responseFormats: structuredClone(responseFormats), budget: { total: 80, reservedExternal: 3, harness: 74 }, limitations };
   await writeFile(join(directory, 'frozen.json'), JSON.stringify({ payload, digest: digest(payload) }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   await initializeWorkspace(join(directory, 'workspace'), { projectId: 'fixture_lab', backend: input.backend, policy });
   const app = await openWorkspace(join(directory, 'workspace'));

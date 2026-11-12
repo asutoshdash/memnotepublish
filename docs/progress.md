@@ -2,6 +2,12 @@
 
 ## Current state
 
+- Latest structured-output run completed 73 real GPT-4.1 mini requests with zero execution failures. Both conditions scored 6/36; all 30 candidate fixture paths used `../_samples` versus the frozen `./_samples` expectation. Evidence remains insufficient; no publication. Estimated API spend: $0.0126164. W37 strict JSON/schema binding passed 217 checks/tests and both 43-stage CUJ demos; W38 independent audit found no evidence-integrity mismatch. Reviewed source remains uncommitted. See [latest evidence](acceptance-status.md#structured-output-real-run--2026-11-13).
+
+- Conservative v2 follow-up: exact output schema and bounded path equivalence implemented; 207 verification checks/tests and both CUJ demos passed. Pinned GPT-4.1 mini capture stopped after one real call because it returned Markdown-fenced JSON; no candidate or evaluation was created, no retries. Estimated call cost $0.000312. Source changes are reviewed but uncommitted; executable digest and full evidence are in [acceptance status](acceptance-status.md#conservative-v2-attempt--2026-11-13).
+
+- Latest real Responses API experiment completed all 73 bounded requests (capture + 72 paired cells), with verified `gpt-6.1-sol` response identity. Both conditions scored 6/36 under the frozen grader; evidence is insufficient and costs unavailable, so approval is ineligible. No memory was published. See [latest acceptance result](acceptance-status.md#first-real-responses-evaluation--2026-11-13). Historical verification sections below describe their respective increments.
+
 - W00 foundation remains complete at `6fc39f543e6094a01e941045fd52a20c39c251ad`.
 - W01 SQLite storage, W02 Git storage and W03 paired evaluation are implemented and independently reviewed. W15 found no blocking issues in W01/W03. W16 reproduced a Git restore-integrity defect; the fix and eight additional regressions passed independent re-review with no remaining blocking findings.
 - W01–W03 verified implementation revision: `8c2e5fbead93a0c2168be41189db04e3b47ebac2`. Its subsequent bookkeeping commit changed records only. The newer W04/W17 increment is described below.

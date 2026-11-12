@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm, stat, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createResponsesRunner, taskFingerprint, type ResponsesRunnerOptions } from '../../../src/adapters/responses/index.js';
+import { createResponsesRunner, taskFingerprint, type ResponsesRunnerOptions, type ResponsesOutputSchema } from '../../../src/adapters/responses/index.js';
 import { digest, revisionDigest } from '../../../src/contracts/index.js';
 import type { RunnerInvocation } from '../../../src/evaluation/index.js';
 import { candidate, release, revision } from '../../contracts/fixtures.js';
@@ -182,4 +182,42 @@ it('rejects synthetic credentials and global fetch fixtures before network or ar
   expect(await readdir(f.artifactDirectory)).toEqual([]);
   await f.runner.run(f.invocation);
   expect(f.transport.mock.calls[0]![1]!.headers).not.toHaveProperty('authorization');
+});
+
+const numberSchema = (): ResponsesOutputSchema => ({ type: 'object', properties: { value: { type: 'number' } }, required: ['value'], additionalProperties: false });
+const jsonAnswer = (answer: string) => respond({ ...payload(), output: [{ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: answer }] }] });
+it('serializes strict schemas and snapshots the complete task map before the first await', async () => {
+  const schemas = { one: numberSchema(), future_task: numberSchema() };
+  const original = structuredClone(schemas);
+  const f = await setup();
+  f.transport.mockImplementation(async () => jsonAnswer('{"value":9}'));
+  const creating = createResponsesRunner({ ...f.options, outputSchemas: schemas });
+  schemas.one.properties.value = { type: 'string', enum: ['mutated'] };
+  schemas.future_task.required.push('mutated');
+  const runner = await creating;
+  await runner.run({ ...f.invocation, runner: runner.identity });
+  const request = JSON.parse(f.transport.mock.calls[0]![1]!.body as string);
+  expect(request.text).toEqual({ format: { type: 'json_schema', name: 'memnote_task_output', strict: true, schema: original.one } });
+  expect((await observation(f)).controls.outputSchemas).toEqual(original);
+  const changed = await createResponsesRunner({ ...f.options, outputSchemas: { ...original, future_task: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'], additionalProperties: false } } });
+  expect(changed.identity).not.toEqual(runner.identity);
+  await expect(changed.run({ ...f.invocation, invocationId: 'changed_schema', runner: changed.identity })).rejects.toThrow('configuration mismatch');
+});
+it.each(['```json\n{"value":7}\n```', '{"value":"7"}', '{"value":7,"extra":true}', '{}', '[]', 'not-json private detail'])('rejects invalid structured output without repair: %s', async answer => {
+  const f = await setup({ outputSchemas: { one: numberSchema() }, transport: async () => jsonAnswer(answer) });
+  await expect(f.runner.run(f.invocation)).rejects.toThrow('Responses output does not match frozen schema');
+  expect(await observation(f)).toMatchObject({ accepted: false, failure: 'Responses output does not match frozen schema' });
+});
+it('enforces string enums locally while preserving number answers unconstrained by expected values', async () => {
+  const schema: ResponsesOutputSchema = { type: 'object', properties: { base: { type: 'string', enum: ['module', 'cwd'] }, path: { type: 'string' } }, required: ['base', 'path'], additionalProperties: false };
+  const f = await setup({ outputSchemas: { one: schema }, transport: async () => jsonAnswer('{"base":"unknown","path":"anything"}') });
+  await expect(f.runner.run(f.invocation)).rejects.toThrow('does not match frozen schema');
+  const number = await setup({ outputSchemas: { one: numberSchema() }, transport: async () => jsonAnswer('{"value":123}') });
+  expect(await number.runner.run(number.invocation)).toMatchObject({ quality: 0 });
+});
+it('rejects malformed or incomplete schema configuration before creating attempts', async () => {
+  const f = await setup();
+  const invalid = [null, {}, { another: numberSchema() }, { one: { ...numberSchema(), additionalProperties: true } }, { one: { ...numberSchema(), required: [] } }, { one: { ...numberSchema(), required: ['value', 'value'] } }, { one: { ...numberSchema(), properties: { value: { type: 'number', const: 7 } } } }, { one: { ...numberSchema(), properties: { value: { type: 'string', enum: [] } } } }, { one: { ...numberSchema(), properties: { value: { type: 'array' } } } }];
+  for (const outputSchemas of invalid) await expect(createResponsesRunner({ ...f.options, outputSchemas } as ResponsesRunnerOptions)).rejects.toThrow(/schema/);
+  expect(f.transport).not.toHaveBeenCalled(); expect(await readdir(f.artifactDirectory)).toEqual([]);
 });
