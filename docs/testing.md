@@ -34,6 +34,7 @@ The W01–W03 baseline has 15 orchestration checks, 81 Vitest tests and 9 integr
 | `npm run test:e2e` | Actual browser review/edit/evaluate/publish/reject/rollback, stale state, responsive and keyboard checks; build first |
 | `npm run demo:cuj` | Continuous isolated CUJ protocol fixture, full note, releases, later delivery, refresh and rollback; artificial reviewer intake only |
 | `npm run test:cuj` | Builds and verifies the continuous CUJ fixture on SQLite and Git, including safety gates and persisted report |
+| `npm run test:responses` | Builds the separate Responses API runner and checks credential/consent gates, model identity, durable budgets, cancellation and artifacts with synthetic responses only |
 | `npm run test:codex` | Builds the adapter and checks hook guards, capture, frozen identity and synthetic runner failures |
 | `npm run demo:dashboard:check` | Creates a retained workspace, logs in through a real browser, opens the saved note and stops the server |
 | `npm run demo:codex` | Synthetic lifecycle events, full captured-note readback and guards; no model calls or hook installation |

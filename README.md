@@ -25,6 +25,8 @@ Run `npm run demo:transports` (or add `-- --backend git`) to pass an actual note
 
 The [W08 acceptance harness](docs/acceptance/W08.md) adds frozen real-run preparation, capture and paired evaluation commands. Its [recorded live attempt](docs/acceptance-status.md) stopped safely because executed-model identity was unavailable; full end-to-end acceptance remains incomplete. Run `npm run test:acceptance` for its synthetic checks.
 
+A separate [Responses API runner](src/adapters/responses/README.md) can be selected explicitly when preparing a new acceptance experiment. It uses API response model metadata and does not fix or replace the Codex CLI runner. Real calls require an API credential, explicit real-execution opt-in and confirmation of the frozen request/output-token limits. No real API call has been made or authorized for this build. `npm run test:responses` verifies the protocol with synthetic responses.
+
 ## Try the dashboard and Codex adapter
 
 ```sh

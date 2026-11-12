@@ -29,6 +29,7 @@ After installing the locked dependencies with `npm ci`, run `npm run verify` bef
 | W05/W19/W20 | `npm run test:transports`, `npm run demo:transports`, and `npm run demo:transports -- --backend git`; preserve CLI tests, test actual loopback/stdio processes and shared persistent notes |
 | W06/W22 | `npm run test:e2e` included in `verify`; `npm run demo:dashboard:check` on both backends; static asset isolation tests |
 | W07 | `npm run test:codex`, `npm run demo:codex` on both backends; documented hook trust, isolation and missing runtime-model metadata limits |
+| W31/W32 | `test:responses` and acceptance integration cover the separate API path, frozen request/token budgets and explicit runtime gates; no API calls without separately confirmed credentials and budget |
 | W29 | `npm run demo:cuj` on SQLite and Git; continuous synthetic protocol fixture with report/readback, plus `test:cuj` included in integration; does not satisfy W08 real-model acceptance |
 | W08 | Separately authorize and record a real-model acceptance procedure with exact configuration and evidence artifacts; missing runtime identity prevents publication-grade measurements |
 | W09–W12 | Add scheduler, weighting and governance regression tests; extend browser acceptance and demonstrate the applicable milestone story |

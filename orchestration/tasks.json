@@ -320,16 +320,16 @@
       ],
       "status": "blocked",
       "owner": "/root",
-      "attempt": 1,
+      "attempt": 2,
       "evidence": [
         "See docs/acceptance-status.md and docs/acceptance/W08.md.",
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
-      "started_at": "2026-11-12T09:34:02.499692+00:00",
-      "base_revision": "6f9552aecf883fe91bb5a40254f60b0a5f5a209f",
-      "blocker": "Actual execution-model identity unavailable in the single live capture; no usable real measurements or publication/consumption/rollback acceptance."
+      "started_at": "2026-11-12T15:21:35.414599+00:00",
+      "base_revision": "42576b7bf250df110c8c121638292699e09abf4e",
+      "blocker": "Responses API runner implemented but real calls await credential/model/budget confirmation; no full real evaluation, publication, later consumption or rollback evidence. Codex CLI identity still unavailable."
     },
     {
       "id": "W09",
@@ -842,17 +842,18 @@
       ],
       "status": "blocked",
       "owner": "/root/w08_runtime",
-      "attempt": 1,
+      "attempt": 2,
       "evidence": [
         "See docs/acceptance-status.md and docs/acceptance/W08.md.",
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings.",
-        "Exactly one live capture: requested gpt-6.1-sol, observedModel null; no evaluation calls or retries."
+        "Exactly one live capture: requested gpt-6.1-sol, observedModel null; no evaluation calls or retries.",
+        "Attempt2 fresh0.167.1 schemas unchanged; local mock response model differed while telemetry retained requested model. No real calls; see docs/acceptance-status.md."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
-      "started_at": "2026-11-12T09:34:02.499692+00:00",
-      "base_revision": "6f9552aecf883fe91bb5a40254f60b0a5f5a209f",
-      "blocker": "Installed Codex exec stream omits executed-model identity; configured thread model cannot substitute for per-turn evidence."
+      "started_at": "2026-11-12T15:21:35.414633+00:00",
+      "base_revision": "42576b7bf250df110c8c121638292699e09abf4e",
+      "blocker": "Installed0.167.1 has no universal execution-model metadata; mock response model differs while telemetry repeats requested model."
     },
     {
       "id": "W25",
@@ -884,7 +885,7 @@
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T09:34:02.499692+00:00",
       "base_revision": "6f9552aecf883fe91bb5a40254f60b0a5f5a209f",
-      "blocker": "Partial harness implemented and reviewed; full real review/publication/consumption/rollback stages remain incomplete behind W24 and human approval."
+      "blocker": "Full real evaluation, publication, consumption and rollback remain unverified. CLI identity blocked; separate Responses path awaits explicit credentials/model/budget confirmation."
     },
     {
       "id": "W26",
@@ -1030,6 +1031,106 @@
       "started_at": "2026-11-12T10:09:54.066996+00:00",
       "base_revision": "50c2e8f8507becb26a4239bd4ea8b93735e84b47",
       "verified_revision": "11e4d2e7a3dde3c1ddc4ecebfd84eca3ae736899"
+    },
+    {
+      "id": "W31",
+      "milestone": 1,
+      "role": "automation",
+      "title": "Build separately gated Responses API evaluation runner",
+      "depends_on": [
+        "W03",
+        "W07"
+      ],
+      "allowed_paths": [
+        "src/adapters/responses/",
+        "tests/adapters/responses/"
+      ],
+      "acceptance": [
+        "Use response model identity, frozen config and no-tools isolated text tasks; reject missing/mismatched identity.",
+        "Require explicit credential and confirmed request/token budget before network; durable bounded attempts, private artifacts, no retries or real calls during tests."
+      ],
+      "status": "review",
+      "owner": "/root/w08_runtime",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T15:30:03.405706+00:00",
+      "base_revision": "42576b7bf250df110c8c121638292699e09abf4e",
+      "evidence": [
+        "npm run verify passed 203 checks/tests plus typecheck and production builds.",
+        "W31:21 mocked runner tests; W32:12 acceptance tests; no real API calls.",
+        "W33 independent re-review resolved mutable invocation and synthetic credential findings; no remaining blockers.",
+        "Both demo:cuj backends passed43stages. Built Responses CLI prepare/inspect and missing-consent refusal preserved zero attempts."
+      ]
+    },
+    {
+      "id": "W32",
+      "milestone": 1,
+      "role": "evaluation",
+      "title": "Expose Responses runner through frozen acceptance CLI",
+      "depends_on": [
+        "W03",
+        "W07"
+      ],
+      "allowed_paths": [
+        "src/acceptance/",
+        "tests/acceptance/",
+        "docs/acceptance/W08.md"
+      ],
+      "acceptance": [
+        "Select Codex or Responses explicitly in frozen preparation; Responses credentials and budget confirmations are runtime-only gates.",
+        "Preserve invalidation, no retries and human publication boundaries; synthetic tests only, no live API calls."
+      ],
+      "status": "review",
+      "owner": "/root/w08_acceptance",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T15:30:03.405706+00:00",
+      "base_revision": "42576b7bf250df110c8c121638292699e09abf4e",
+      "evidence": [
+        "npm run verify passed 203 checks/tests plus typecheck and production builds.",
+        "W31:21 mocked runner tests; W32:12 acceptance tests; no real API calls.",
+        "W33 independent re-review resolved mutable invocation and synthetic credential findings; no remaining blockers.",
+        "Both demo:cuj backends passed43stages. Built Responses CLI prepare/inspect and missing-consent refusal preserved zero attempts."
+      ]
+    },
+    {
+      "id": "W33",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review Responses runner authorization, identity and budget binding",
+      "depends_on": [
+        "W03",
+        "W07"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/adapters/responses/",
+        "tests/adapters/responses/",
+        "src/acceptance/",
+        "tests/acceptance/",
+        "docs/acceptance/W08.md",
+        "package.json",
+        "src/index.ts"
+      ],
+      "review_targets": [
+        "W31",
+        "W32"
+      ],
+      "acceptance": [
+        "Independently verify no-network default, explicit runtime credentials/budget consent, response identity checks, durable bounded attempts, secret handling, and synthetic versus real evidence separation."
+      ],
+      "status": "review",
+      "owner": "/root/review_next",
+      "attempt": 1,
+      "evidence": [
+        "npm run verify passed 203 checks/tests plus typecheck and production builds.",
+        "W31:21 mocked runner tests; W32:12 acceptance tests; no real API calls.",
+        "W33 independent re-review resolved mutable invocation and synthetic credential findings; no remaining blockers.",
+        "Both demo:cuj backends passed43stages. Built Responses CLI prepare/inspect and missing-consent refusal preserved zero attempts."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T15:37:22.280996+00:00",
+      "base_revision": "42576b7bf250df110c8c121638292699e09abf4e"
     }
   ]
 }

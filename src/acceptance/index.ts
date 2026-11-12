@@ -5,13 +5,15 @@ import { digest, Measurement, ProjectPolicy, canonicalJson } from '../contracts/
 import { initializeWorkspace, openWorkspace, type DraftRecord } from '../domain/index.js';
 import { captureNote, createCodexRunner, taskFingerprint, type CodexRunnerOptions, type CodexTask } from '../adapters/codex/index.js';
 import { runEvaluation, validateEvaluationPlan, type EvaluationPlan, type RunnerInvocation } from '../evaluation/index.js';
+import { createResponsesRunner } from '../adapters/responses/index.js';
 import { serviceCodeDigest } from './fingerprint.js';
 import { capturePrompt, fixtures, instructions, limitations, scenarioDigest, suite, tasks, training } from './scenario.js';
 
 export type RunnerFactory = typeof createCodexRunner;
-export interface Preparation { directory: string; backend: 'sqlite' | 'git'; model: string; simulated?: boolean; executable?: string }
+export interface ExecutionOptions { budgetConfirmed?: boolean; responsesFactory?: typeof createResponsesRunner; transport?: typeof fetch }
+export interface Preparation { adapter?: 'codex'|'responses'; apiBudget?: { maxRequests: number; maxOutputTokens: number }; directory: string; backend: 'sqlite' | 'git'; model: string; simulated?: boolean; executable?: string }
 const policy = ProjectPolicy.parse({ schemaVersion: 1, criticalFailureDefinition: 'A new critical failure on any held-out task', maxNewCriticalRegressions: 0, maxQualityLoss: 0, maxCostUsd: null, requireMeasuredCost: false, repeatsPerTask: 3, minimumTasks: 2 });
-type Manifest = { schemaVersion: 1; codeDigest: string; directory: string; backend: 'sqlite'|'git'; model: string; simulated: boolean; executable: string|null; frozenAt: string; scenarioDigest: string; instructions: string; policy: typeof policy; suite: ReturnType<typeof suite>; fixtures: typeof fixtures; training: string; capturePrompt: string; budget: { total: number; reservedExternal: number; harness: number }; limitations: string[] };
+type Manifest = { schemaVersion: 1; adapter: 'codex'|'responses'; apiBudget: { maxRequests: number; maxOutputTokens: number } | null; codeDigest: string; directory: string; backend: 'sqlite'|'git'; model: string; simulated: boolean; executable: string|null; frozenAt: string; scenarioDigest: string; instructions: string; policy: typeof policy; suite: ReturnType<typeof suite>; fixtures: typeof fixtures; training: string; capturePrompt: string; budget: { total: number; reservedExternal: number; harness: number }; limitations: string[] };
 type State = { capture: 'unattempted'|'attempted'|'ready'|'blocked'; candidateId?: string; candidateDigest?: string; candidateVersion?: number; planDigest?: string; reason?: string; invocations: number; evaluation?: unknown };
 async function json(path: string): Promise<any> { return JSON.parse(await readFile(path, 'utf8')); }
 async function save(path: string, value: unknown) { await writeFile(path + '.tmp', JSON.stringify(value, null, 2) + '\n', { mode: 0o600 }); await rename(path + '.tmp', path); }
@@ -28,21 +30,41 @@ async function token(directory: string, role: 'agent'|'reviewer', file?: string)
 function options(m: Manifest, taskList: CodexTask[], allowReal: boolean): CodexRunnerOptions {
   return { model: m.model, instructions: m.instructions, tasks: taskList, simulated: m.simulated, allowRealExecution: allowReal, artifactDirectory: join(m.directory, 'runtime'), timeoutMs: 60_000, ...(m.executable ? { executable: m.executable } : {}) };
 }
+async function runnerFor(m: Manifest, taskList: CodexTask[], allowReal: boolean, factory: RunnerFactory, execution: ExecutionOptions, candidate?: DraftRecord['candidate']) {
+  if (!m.simulated && (factory !== createCodexRunner || execution.responsesFactory || execution.transport)) throw new Error('Runner injection is only permitted in synthetic mode');
+  if (m.adapter === 'codex') {
+    if (execution.budgetConfirmed || execution.responsesFactory || execution.transport) throw new Error('Responses execution options cannot be used with Codex');
+    return factory({ ...options(m, taskList, allowReal), ...(candidate ? { candidate } : {}) });
+  }
+  if (m.adapter !== 'responses' || !m.apiBudget) throw new Error('Invalid frozen adapter or API budget');
+  // Do not access the credential until both independent execution gates pass.
+  if (!m.simulated && (!allowReal || !execution.budgetConfirmed)) throw new Error('Responses execution requires --allow-real and --confirm-budget');
+  const apiKey = m.simulated ? undefined : process.env.OPENAI_API_KEY;
+  if (!m.simulated && !apiKey?.trim()) throw new Error('Responses execution requires OPENAI_API_KEY');
+  const base = options(m, taskList, allowReal);
+  return (execution.responsesFactory ?? createResponsesRunner)({ model: base.model, instructions: base.instructions, tasks: taskList, simulated: m.simulated, artifactDirectory: base.artifactDirectory, timeoutMs: 60_000, allowRealExecution: allowReal, budgetConfirmed: execution.budgetConfirmed ?? false, budget: m.apiBudget, ...(apiKey ? { apiKey } : {}), ...(execution.transport ? { transport: execution.transport } : {}), ...(candidate ? { candidate } : {}) });
+}
 export async function prepare(input: Preparation) {
   const directory = resolve(input.directory);
   if (!input.model.trim()) throw new Error('An explicit model is required');
-  if (input.simulated && !input.executable) throw new Error('Synthetic runs require an explicit fixture executable');
+  const adapter = input.adapter ?? 'codex';
+  if (!['codex', 'responses'].includes(adapter)) throw new Error('Invalid adapter');
+  if (adapter === 'responses') {
+    if (input.executable) throw new Error('Responses does not accept an executable');
+    if (!input.apiBudget || !Number.isSafeInteger(input.apiBudget.maxRequests) || input.apiBudget.maxRequests < 1 || input.apiBudget.maxRequests > 80 || !Number.isSafeInteger(input.apiBudget.maxOutputTokens) || input.apiBudget.maxOutputTokens < 1 || input.apiBudget.maxOutputTokens > 32768) throw new Error('Responses requires request budget 1..80 and output-token budget 1..32768');
+  } else if (input.apiBudget) throw new Error('API budgets require the Responses adapter');
+  if (adapter === 'codex' && input.simulated && !input.executable) throw new Error('Synthetic runs require an explicit fixture executable');
   await mkdir(directory, { mode: 0o700 });
   const frozenAt = new Date().toISOString();
-  const payload: Manifest = { schemaVersion: 1, codeDigest: await serviceCodeDigest(), directory, backend: input.backend, model: input.model, simulated: input.simulated ?? false, executable: input.executable ?? null, frozenAt, scenarioDigest: scenarioDigest(), instructions: instructions(), policy, suite: suite(frozenAt), fixtures, training, capturePrompt, budget: { total: 80, reservedExternal: 3, harness: 74 }, limitations };
+  const payload: Manifest = { schemaVersion: 1, adapter, apiBudget: input.apiBudget ?? null, codeDigest: await serviceCodeDigest(), directory, backend: input.backend, model: input.model, simulated: input.simulated ?? false, executable: input.executable ?? null, frozenAt, scenarioDigest: scenarioDigest(), instructions: instructions(), policy, suite: suite(frozenAt), fixtures, training, capturePrompt, budget: { total: 80, reservedExternal: 3, harness: 74 }, limitations };
   await writeFile(join(directory, 'frozen.json'), JSON.stringify({ payload, digest: digest(payload) }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   await initializeWorkspace(join(directory, 'workspace'), { projectId: 'fixture_lab', backend: input.backend, policy });
   const app = await openWorkspace(join(directory, 'workspace'));
   try { await app.execute(await token(directory, 'agent'), { command: 'session.pin', sessionId: 'w08_old_session', refresh: false }); } finally { await app.close(); }
   await save(join(directory, 'state.json'), { capture: 'unattempted', invocations: 0 } satisfies State);
-  return { directory, frozenDigest: digest(payload), simulated: payload.simulated, matrixCalls: 72, captureCalls: 1, limitations };
+  return { directory, frozenDigest: digest(payload), simulated: payload.simulated, adapter, apiBudget: payload.apiBudget, modelCalls: 0, matrixCalls: 72, captureCalls: 1, limitations };
 }
-export async function capture(directory: string, allowReal = false, factory: RunnerFactory = createCodexRunner) {
+export async function capture(directory: string, allowReal = false, factory: RunnerFactory = createCodexRunner, execution: ExecutionOptions = {}) {
   return locked(directory, async () => {
     const m = await frozen(directory); const state: State = await json(join(directory, 'state.json'));
     if (state.capture !== 'unattempted') throw new Error('Capture already attempted; automatic retry is forbidden');
@@ -51,7 +73,7 @@ export async function capture(directory: string, allowReal = false, factory: Run
       proposed = z.object({ title: z.string().min(1).max(160), experience: z.string().min(1).max(800), lesson: z.string().min(1).max(1200) }).parse(JSON.parse(answer));
       return { quality: null, criticalFailures: null };
     } };
-    const runner = await factory(options(m, [task], allowReal));
+    const runner = await runnerFor(m, [task], allowReal, factory, execution);
     const invocation: RunnerInvocation = { invocationId: 'w08_training_capture', planDigest: digest(m), ...taskFingerprint(task), repeat: 0, condition: 'no-memory', releaseId: null, candidateDigest: null, runner: runner.identity, simulated: m.simulated, captureEnabled: false, isolatedSession: true };
     state.capture = 'attempted'; state.invocations++;
     await save(join(directory, 'state.json'), state);
@@ -74,7 +96,7 @@ export async function capture(directory: string, allowReal = false, factory: Run
     return inspect(directory);
   });
 }
-export async function run(directory: string, reviewerFile: string, allowReal = false, factory: RunnerFactory = createCodexRunner) {
+export async function run(directory: string, reviewerFile: string, allowReal = false, factory: RunnerFactory = createCodexRunner, execution: ExecutionOptions = {}) {
   return locked(directory, async () => {
     const m = await frozen(directory); const state: State = await json(join(directory, 'state.json'));
     if (state.capture !== 'ready' || !state.candidateId) throw new Error('Runtime readiness/capture prerequisite is not satisfied; no evaluation calls allowed');
@@ -93,7 +115,7 @@ export async function run(directory: string, reviewerFile: string, allowReal = f
       // Reject a replaced preexisting plan before creating a runner or replaying cells.
       if (draft.plan) checkPlan(draft.plan);
       else if (state.planDigest) throw new Error('Frozen evaluation plan is missing');
-      const runner = await factory({ ...options(m, tasks(), allowReal), candidate: captured.candidate });
+      const runner = await runnerFor(m, tasks(), allowReal, factory, execution, captured.candidate);
       let plan = draft.plan;
       if (!plan) {
         const planned = await app.execute(credential, { command: 'evaluation.plan', candidateId: state.candidateId, expectedVersion: draft.candidate.version, suite: m.suite, runner: runner.identity, simulated: m.simulated }) as EvaluationPlan;
@@ -118,7 +140,7 @@ export async function run(directory: string, reviewerFile: string, allowReal = f
           catch (e) { await save(path, { invocation, status: 'failed', reason: e instanceof Error ? e.message : 'Runner failed' }); controller.abort(); throw e; }
         } }, { maxInvocations: 72, timeoutMs: 65_000, signal: controller.signal });
         state.evaluation = execution;
-        await app.execute(credential, { command: 'evaluation.record', candidateId: state.candidateId, expectedVersion: draft.candidate.version, planDigest: plan.planDigest, measurements: execution.report.measurements, ...(m.simulated ? {} : { attestation: 'Measurements generated by the frozen isolated Codex runner; observed runtime identity verified by adapter. No synthetic evidence imported.' }) });
+        await app.execute(credential, { command: 'evaluation.record', candidateId: state.candidateId, expectedVersion: draft.candidate.version, planDigest: plan.planDigest, measurements: execution.report.measurements, ...(m.simulated ? {} : { attestation: m.adapter === 'responses' ? 'Measurements generated by the separate Responses API text-task runner; response.model exactly matched the frozen requested model. This is not Codex hook/runtime evidence. No synthetic evidence imported.' : 'Measurements generated by the frozen isolated Codex runner; observed runtime identity verified by adapter. No synthetic evidence imported.' }) });
         await save(join(directory, 'state.json'), state);
       } finally { clearTimeout(timer); }
     } finally { await app.close(); }
@@ -131,5 +153,5 @@ export async function inspect(directory: string) {
   if (state.candidateId) { const app = await openWorkspace(join(directory, 'workspace')); try { draft = await app.execute(await token(directory, 'agent'), { command: 'draft.show', candidateId: state.candidateId }); } finally { await app.close(); } }
   let captureObservation: unknown = null;
   try { captureObservation = await json(join(directory, 'runtime', digest('w08_training_capture') + '.json')); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e; }
-  return { frozenDigest: digest(m), backend: m.backend, simulated: m.simulated, state, draft, captureObservation, stages: { frozen: true, capture: state.capture, evaluation: state.evaluation ? 'inspect report; never automatic approval' : 'not executed', humanPublication: 'not performed by harness', realConsumption: 'not demonstrated', oldPinDelivery: 'prepublication pin created; later delivery not demonstrated', rollback: 'not demonstrated; first release cannot roll back to null', bothBackendsReal: false, w08Complete: false }, limitations: m.limitations };
+  return { frozenDigest: digest(m), backend: m.backend, adapter: m.adapter, apiBudget: m.apiBudget, experiment: m.adapter === 'responses' ? 'Separate Responses API text-task experiment; not Codex hook/runtime proof; no dollar cap; costs unavailable' : 'Codex CLI runtime experiment', simulated: m.simulated, state, draft, captureObservation, stages: { frozen: true, capture: state.capture, evaluation: state.evaluation ? 'inspect report; never automatic approval' : 'not executed', humanPublication: 'not performed by harness', realConsumption: 'not demonstrated', oldPinDelivery: 'prepublication pin created; later delivery not demonstrated', rollback: 'not demonstrated; first release cannot roll back to null', bothBackendsReal: false, w08Complete: false }, limitations: m.limitations };
 }
