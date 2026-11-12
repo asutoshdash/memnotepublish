@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": { "memnote": "dist/cli/main.js" },
+  "bin": {
+    "memnote": "dist/cli/main.js",
+    "memnote-http": "dist/http/main.js",
+    "memnote-mcp": "dist/mcp/main.js"
+  },
   "engines": {
     "node": "22.13.1",
     "npm": "11.13.0"
@@ -21,13 +25,19 @@
     "cli": "node dist/cli/main.js",
     "demo:cli": "npm run build && node scripts/cli-walkthrough.mjs",
     "verify": "npm run board:validate && npm run typecheck && npm run build && npm test && npm run test:integration",
-    "board:validate": "node scripts/orchestration.mjs validate"
+    "board:validate": "node scripts/orchestration.mjs validate",
+    "serve": "node dist/http/main.js",
+    "mcp": "node dist/mcp/main.js",
+    "test:transports": "npm run build && vitest run --config vitest.integration.config.ts tests/transports",
+    "demo:transports": "npm run build && node scripts/transport-walkthrough.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
     "better-sqlite3": "12.11.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "22.13.1",
     "typescript": "5.9.3",

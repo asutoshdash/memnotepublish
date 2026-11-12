@@ -2,7 +2,7 @@
 
 Local, human-governed agent memory with immutable Git and SQLite releases, comparative evaluation and rollback. See [PLAN.md](PLAN.md) for the product plan and [docs/progress.md](docs/progress.md) for the actual implementation state.
 
-The current implementation includes a local CLI, authenticated memory lifecycle, authoritative SQLite and Git stores, and a paired evaluation engine. HTTP/MCP service transports, the dashboard and the automatic Codex runner are still upcoming.
+The current implementation includes a local CLI, authenticated memory lifecycle, authoritative SQLite and Git stores, and a paired evaluation engine. Loopback HTTP and agent-only stdio MCP adapters share this domain. The dashboard and automatic Codex runner are still upcoming.
 
 ## Try the CLI
 
@@ -13,6 +13,10 @@ npm run demo:cli
 
 The walkthrough creates a new local workspace, exercises actual CLI commands, and verifies that agent credentials and simulated evidence cannot publish memory. Try Git storage with `npm run demo:cli -- --backend git`. For manual use, run `npm run build` and `npm run cli -- --help`. The [CLI walkthrough](docs/cli-walkthrough.md) covers drafts, evaluation intake, review, publication, pinned retrieval and rollback.
 
+## Try HTTP and MCP
+
+Run `npm run demo:transports` (or add `-- --backend git`) to pass an actual note through CLI, HTTP and MCP and print its saved contents. See the [transport guide](docs/transports.md) for server commands, credentials and tool names.
+
 ## Development
 
 Use Node **22.13.1** (`nvm use`) and npm **11.13.0**. Then:
@@ -22,7 +26,7 @@ npm ci
 npm run verify
 ```
 
-`verify` runs board validation, typecheck, the library/CLI build, unit tests and integration tests (including the built CLI), stopping at the first failure. For focused checks, use `npm run test:storage`, `npm run test:evaluation` or `npm run test:cli`. See the [testing guide](docs/testing.md) for expected results, limitations and future acceptance gates.
+`verify` runs board validation, typecheck, the library/CLI build, unit tests and integration tests (including the built CLI), stopping at the first failure. For focused checks, use `npm run test:storage`, `npm run test:evaluation`, `npm run test:cli` or `npm run test:transports`. See the [testing guide](docs/testing.md) for expected results, limitations and future acceptance gates.
 
 `npm test` runs orchestration, contract, storage and evaluation tests. Storage tests use disposable databases and Git repositories, including local bare remotes. Integration tests exercise portable serialization, the native SQLite driver, shared backend semantics, backup/restore, and transfer between Git and SQLite. `npm run build` emits Node ESM plus declarations in `dist/`. These checks need no credentials or model calls and provide no evidence of model benefit.
 

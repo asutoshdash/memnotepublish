@@ -28,7 +28,8 @@
     "vitest.integration.config.ts",
     "scripts/e2e-not-ready.mjs",
     "docs/decisions/0001-foundation.md",
-    "tests/fixtures/"
+    "tests/fixtures/",
+    "src/transports/common.ts"
   ],
   "tasks": [
     {
@@ -202,11 +203,13 @@
     {
       "id": "W05",
       "milestone": 1,
-      "role": "service",
+      "role": "orchestrator",
       "title": "Expose HTTP and MCP interfaces alongside the W17 CLI",
       "depends_on": [
         "W04",
-        "W17"
+        "W17",
+        "W19",
+        "W20"
       ],
       "allowed_paths": [
         "src/http/",
@@ -596,6 +599,102 @@
       "base_revision": "9eb295fd611364cca7ed0e86df0920503434c042",
       "verified_revision": "4442eb71a2636aaecce2578600fc185de3aec179",
       "completed_at": "2026-11-12T06:31:11.178Z"
+    },
+    {
+      "id": "W19",
+      "title": "Implement loopback HTTP command transport",
+      "allowed_paths": [
+        "src/http/",
+        "tests/transports/http/"
+      ],
+      "acceptance": [
+        "Serve shared domain commands only on loopback with bearer credentials, strict Host/Origin validation, protected JSON mutations and bounded inputs.",
+        "Verify actual HTTP auth/project isolation, malformed inputs, unavailable storage and lifecycle parity on both backends."
+      ],
+      "milestone": 1,
+      "role": "service",
+      "depends_on": [
+        "W04",
+        "W17"
+      ],
+      "status": "review",
+      "attempt": 1,
+      "evidence": [
+        "Worker handoff frozen: 11 actual HTTP integration tests passed; build passed."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T08:46:34.538Z",
+      "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90",
+      "owner": "/root/http_transport"
+    },
+    {
+      "id": "W20",
+      "title": "Implement agent-only stdio MCP transport",
+      "allowed_paths": [
+        "src/mcp/",
+        "tests/transports/mcp/"
+      ],
+      "acceptance": [
+        "Use pinned official SDK with agent-only authenticated tools; keep stdout protocol-only and forbid publication/reviewer capabilities.",
+        "Test actual stdio initialization, tools, invalid inputs, credential separation and persistent lifecycle with an official SDK client."
+      ],
+      "milestone": 1,
+      "role": "service",
+      "depends_on": [
+        "W04",
+        "W17"
+      ],
+      "status": "review",
+      "attempt": 1,
+      "evidence": [
+        "Worker handoff frozen: 7 actual stdio MCP integration tests, build and typecheck passed."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T08:46:34.538Z",
+      "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90",
+      "owner": "/root/mcp_transport"
+    },
+    {
+      "id": "W21",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Independently review HTTP and agent-only MCP integration",
+      "depends_on": [
+        "W04",
+        "W17"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/http/",
+        "src/mcp/",
+        "src/transports/",
+        "tests/transports/",
+        "tests/contracts/transports.test.ts",
+        "scripts/transport-walkthrough.mjs",
+        "docs/transports.md",
+        "package.json",
+        "package-lock.json",
+        "vitest.config.ts",
+        "vitest.integration.config.ts"
+      ],
+      "review_targets": [
+        "W19",
+        "W20"
+      ],
+      "acceptance": [
+        "Independently verify transport security, credential isolation, input bounds, shutdown, schema parity and cross-interface acceptance; report material findings with evidence."
+      ],
+      "status": "review",
+      "owner": "/root/review_transports",
+      "attempt": 1,
+      "evidence": [
+        "Independent read-only review found no blocking findings in HTTP/MCP authorization, input boundaries, safe errors, lifecycle and parity.",
+        "npm run test:transports passed build and20/20 tests with approved subprocess/loopback access; git diff --check passed. No browser/model evaluation.",
+        "Independent follow-up approved30s default test deadline for real Git subprocesses; no assertion, test-selection or application deadline changes."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T08:56:10.987167+00:00",
+      "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90"
     }
   ]
 }

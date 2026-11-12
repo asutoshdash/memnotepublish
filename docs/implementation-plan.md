@@ -1,6 +1,6 @@
 # Implementation work packages
 
-The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W03 are complete. The user has authorized a usable CLI: W04 implements the authenticated domain and W17 delivers the CLI against its shared command contract. W05 retains the remaining HTTP/MCP work. See docs/progress.md for the tested checkpoint and limitations.
+The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W04 and W17 are complete. The user authorized the next ready work: W05 integrates HTTP/MCP against the existing shared domain, split into W19 HTTP and W20 MCP workers with independent review. See docs/progress.md for the tested checkpoint and limitations.
 
 Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchable work. The root alone updates the board. Task packets provide paths and acceptance criteria.
 
@@ -9,7 +9,7 @@ Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchab
 | Foundation | W00 scaffold and contracts | Root implementation; read-only specialist research may run alongside it |
 | Storage/evidence | W01 SQLite, W02 Git, W03 evaluation | Three independent writers after W00 is integrated |
 | Domain and CLI | W04 memory lifecycle, W17 CLI | Separate domain/CLI ownership against a frozen command contract; integrate and review together |
-| Remaining transports | W05 HTTP/MCP | Reuse the completed domain and preserve W17 CLI acceptance |
+| Remaining transports | W19 HTTP, W20 MCP, W05 integration | Disjoint transport workers; root cross-interface acceptance and independent review |
 | User/agent workflows | W06 dashboard, W07 Codex | Two independent writers; reserve a reviewer slot |
 | First acceptance | W08 | Root integrates and verifies milestone one |
 | Maintenance | W09 sleep processing, W10 weighting | Separate writers after W08 |
@@ -26,9 +26,9 @@ After installing the locked dependencies with `npm ci`, run `npm run verify` bef
 | --- | --- |
 | W01–W03 | Native storage/recovery tests, both-backend parity/import/export tests, synthetic evaluation gate tests; already runnable |
 | W04/W17 | Persistent authenticated lifecycle tests and actual CLI command processes on both backends; `npm run test:cli`; hands-on `npm run demo:cli` and `npm run demo:cli -- --backend git` |
-| W05 | Add HTTP/MCP transport tests while preserving the CLI tests |
+| W05/W19/W20 | `npm run test:transports`, `npm run demo:transports`, and `npm run demo:transports -- --backend git`; preserve CLI tests, test actual loopback/stdio processes and shared persistent notes |
 | W06 | Replace the explicit unavailable E2E script with real browser workflow tests and add `npm run test:e2e` to `verify` |
 | W07–W08 | Keep runner protocol tests synthetic; separately document and run an explicitly authorized real-model acceptance procedure with exact configuration and evidence artifacts |
 | W09–W12 | Add scheduler, weighting and governance regression tests; extend browser acceptance and demonstrate the applicable milestone story |
 
-`verify` verifies the implemented libraries, domain and CLI, not the future dashboard or demonstrated model benefit. Do not silently skip a required future gate to obtain a green result. Real model evaluations must remain separate from the default verification command. The [end-user CLI walkthrough](cli-walkthrough.md) is part of acceptance: it must remain runnable and must never turn synthetic examples into publication-eligible evidence. See [testing instructions](testing.md).
+`verify` verifies the implemented libraries, domain, CLI and transports, not the future dashboard or demonstrated model benefit. Do not silently skip a required future gate to obtain a green result. Real model evaluations must remain separate from the default verification command. The [end-user CLI walkthrough](cli-walkthrough.md) is part of acceptance: it must remain runnable and must never turn synthetic examples into publication-eligible evidence. See [testing instructions](testing.md).

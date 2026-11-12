@@ -1,0 +1,141 @@
+import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { openWorkspace } from '../domain/index.js';
+import { executeTransportCommand, httpStatusFor, MAX_TRANSPORT_BYTES, transportFailure } from '../transports/common.js';
+
+/** Canonical, explicit loopback origins only; no paths, credentials, or DNS suffixes. */
+export function validateOrigin(origin: string): string {
+  const parsed = new URL(origin);
+  if (parsed.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) || parsed.origin !== origin) {
+    throw new Error('Expected a canonical loopback HTTP origin');
+  }
+  return origin;
+}
+
+function single(request: IncomingMessage, name: string): string | undefined {
+  const values = request.headersDistinct[name];
+  if (values && values.length !== 1) throw new Error('Duplicate header');
+  return values?.[0];
+}
+
+function respond(response: ServerResponse, status: number, value: unknown): void {
+  if (response.destroyed || response.writableEnded) return;
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Connection: 'close' });
+  response.end(JSON.stringify(value));
+}
+
+function readBody(request: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const timeout = setTimeout(() => finish(new Error('Body timeout')), 10_000);
+    function finish(error?: Error) {
+      clearTimeout(timeout);
+      request.off('data', data);
+      request.off('end', end);
+      request.off('aborted', aborted);
+      request.off('error', failed);
+      if (error) { request.resume(); reject(error); }
+      else resolve(Buffer.concat(chunks).toString('utf8'));
+    }
+    function data(chunk: Buffer) {
+      size += chunk.length;
+      if (size > MAX_TRANSPORT_BYTES) finish(new Error('Body exceeds limit'));
+      else chunks.push(chunk);
+    }
+    function end() { finish(); }
+    function aborted() { finish(new Error('Request aborted')); }
+    function failed(error: Error) { finish(error); }
+    request.on('data', data).once('end', end).once('aborted', aborted).once('error', failed);
+  });
+}
+
+export async function startHttpServer(options: { workspace: string; port?: number; allowedOrigins?: string[] }): Promise<{ url: string; close(): Promise<void> }> {
+  const port = options.port ?? 43123;
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
+  const origins = new Set((options.allowedOrigins ?? []).map(validateOrigin));
+  const application = await openWorkspace(options.workspace);
+  let authority = '';
+  let closing = false;
+  const pending = new Set<Promise<void>>();
+  const server = createServer({ maxHeaderSize: 16_384, connectionsCheckingInterval: 1_000 }, (request, response) => {
+    if (closing || pending.size >= 32) {
+      respond(response, 503, transportFailure('storage-unavailable', 'The local service is busy'));
+      request.resume();
+      return;
+    }
+    const operation = handle(request, response).finally(() => { pending.delete(operation); });
+    pending.add(operation);
+  });
+  server.headersTimeout = 5_000;
+  server.requestTimeout = 15_000;
+  server.maxConnections = 64;
+  server.maxRequestsPerSocket = 32;
+  server.keepAliveTimeout = 1_000;
+  server.setTimeout(20_000);
+  server.on('timeout', socket => socket.destroy());
+  // Node's parser rejects invalid framing before the application sees it.
+  server.on('clientError', (_error, socket) => {
+    socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+  });
+
+  async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    try {
+      if (single(request, 'host') !== authority) throw new Error('Invalid Host');
+      const origin = single(request, 'origin');
+      if (origin !== undefined && !origins.has(origin)) throw new Error('Invalid Origin');
+      if (single(request, 'cookie') !== undefined) throw new Error('Cookies are unsupported');
+      if (origin) { response.setHeader('Access-Control-Allow-Origin', origin); response.setHeader('Vary', 'Origin'); }
+      if (request.method === 'GET' && request.url === '/health') {
+        respond(response, 200, { ok: true }); return;
+      }
+      if (request.url !== '/v1/commands') {
+        respond(response, 404, transportFailure('not-found', 'Route not found')); return;
+      }
+      if (request.method === 'OPTIONS') {
+        const headers = single(request, 'access-control-request-headers')?.toLowerCase().split(',').map(value => value.trim());
+        if (!origin || single(request, 'access-control-request-method') !== 'POST' || !headers || headers.length !== 3 || new Set(headers).size !== 3 || !headers.every(value => ['authorization', 'content-type', 'x-memnote-request'].includes(value))) throw new Error('Invalid preflight');
+        response.setHeader('Access-Control-Allow-Methods', 'POST');
+        response.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Memnote-Request');
+        response.writeHead(204, { 'Cache-Control': 'no-store', Connection: 'close' }); response.end(); return;
+      }
+      if (request.method !== 'POST') throw new Error('Invalid method');
+      const credential = single(request, 'authorization');
+      if (!credential || !/^Bearer [A-Za-z0-9_-]+$/.test(credential)) {
+        respond(response, 401, transportFailure('unauthenticated', 'A bearer credential is required')); return;
+      }
+      if (single(request, 'x-memnote-request') !== '1' || !/^application\/json(?:;\s*charset=utf-8)?$/i.test(single(request, 'content-type') ?? '') || single(request, 'content-encoding') !== undefined) throw new Error('Invalid request headers');
+      const length = single(request, 'content-length');
+      if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > MAX_TRANSPORT_BYTES)) throw new Error('Invalid body size');
+      const body: unknown = JSON.parse(await readBody(request));
+      const result = await executeTransportCommand(application, credential.slice(7), body);
+      respond(response, result.ok ? 200 : httpStatusFor(result.error.code), result);
+    } catch {
+      respond(response, 400, transportFailure('invalid-input', 'Invalid HTTP request'));
+    } finally { request.resume(); }
+  }
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, '127.0.0.1', () => { server.off('error', reject); resolve(); });
+    });
+  } catch (error) { await application.close(); throw error; }
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('HTTP address unavailable');
+  authority = `127.0.0.1:${address.port}`;
+  const url = `http://${authority}`;
+  origins.add(url);
+  let closePromise: Promise<void> | undefined;
+  return { url, close() {
+    closePromise ??= (async () => {
+      closing = true;
+      const closed = new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      await Promise.allSettled([...pending]);
+      server.closeAllConnections();
+      await closed;
+      await application.close();
+    })();
+    return closePromise;
+  } };
+}

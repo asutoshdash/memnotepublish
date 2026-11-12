@@ -8,9 +8,12 @@
 - Both stores implement immutable publication, generation CAS, original receipt replay, rollback activation, archival import/export, backup/restore and derived indexing. Cross-backend tests cover portable history transfer and matching lifecycle semantics.
 - Evaluation freezes candidate/suite/policy/runner identity, validates the complete measurement matrix, computes conservative paired task-level uncertainty and separate quality/critical/cost gates, and provides bounded runner orchestration. Simulated evidence cannot permit approval.
 - Public ESM exports expose both stores and the evaluation engine. The pinned runtime and dependencies are unchanged.
-- The user subsequently requested a usable CLI. W04 authenticated domain workflows and W17 CLI are implemented, verified and independently reviewed by W18 with no blocking findings; HTTP/MCP, dashboard and the automatic Codex runner remain upcoming. The CLI intake of real measurements relies on explicit reviewer attestation, not verified runtime execution.
+- The user subsequently requested a usable CLI. W04 authenticated domain workflows and W17 CLI are implemented, verified and independently reviewed by W18 with no blocking findings; W05 HTTP/MCP is now implemented and independently reviewed; dashboard and the automatic Codex runner remain upcoming. The CLI intake of real measurements relies on explicit reviewer attestation, not verified runtime execution.
 
 ## Verification
+
+- W05/W19/W20: clean `npm ci --offline --no-audit` succeeded. `npm run verify` passed with 15 orchestration checks, 95 unit tests and 35 integration tests, plus board validation, typecheck and build. `npm run demo:transports` and `npm run demo:transports -- --backend git` both passed and printed actual saved synthetic notes. W21 independently passed all 20 transport tests and reported no blocking findings.
+- The sandboxed integration run stalled on process/socket restrictions; final verification used approved execution. Earlier loaded-host runs hit the old five-second deadline in existing Git lifecycle tests. Both test configs now allow a bounded 30 seconds; assertions and application deadlines are unchanged. Independent review accepted this adjustment.
 
 - Demo visibility follow-up: the walkthrough now prints the full sample, reads back and compares saved/edited notes through the CLI, displays evaluation/error/review/session/retrieval/trace details, and supplies draft inspection commands. Both `npm run demo:cli` and `npm run demo:cli -- --backend git` passed after this script-only change, including their builds. Samples remain explicitly synthetic and in ignored workspaces.
 - W04/W17 verified implementation revision: `4442eb71a2636aaecce2578600fc185de3aec179`. The following bookkeeping commit changes completion records only.
@@ -32,8 +35,12 @@ Git uses administrator-owned dedicated refs, confirmed history and a durable jou
 
 The fixed 95% Hoeffding task interval is conservative and assumes independent representative tasks; extra repeats cannot inflate the independent task count. Cost limits apply to total measured candidate-condition cost, with all raw conditions retained for experiment accounting. Missing costs remain unavailable. Synthetic numerical tests are not evidence of model improvement.
 
-The CLI increment uses an exact `utf8-byte-v1` budget over canonical retrieval payloads, not a model-specific BPE count. It requires exact scope/prerequisite context and preserves exceptions. Operational workspace backup/restore, credential rotation and retirement commands remain future work; do not treat a storage-only backup as a complete CLI workspace backup. HTTP/MCP, browser UI and automatic model execution remain unimplemented.
+The CLI increment uses an exact `utf8-byte-v1` budget over canonical retrieval payloads, not a model-specific BPE count. It requires exact scope/prerequisite context and preserves exceptions. Operational workspace backup/restore, credential rotation and retirement commands remain future work; do not treat a storage-only backup as a complete CLI workspace backup. Browser UI and automatic model execution remain unimplemented. HTTP/MCP share the authenticated domain. HTTP is loopback-only with protected bearer JSON requests; MCP accepts only agent credentials. SDK validation errors use native sanitized MCP errors; domain errors use the common transport envelope. See [transport instructions](transports.md).
+
+## Latest increment
+
+W05 integrates W19 loopback HTTP and W20 agent-only stdio MCP. Root added safe error mapping, pinned official SDK dependencies, cross-interface acceptance and a retained demo that prints the actual saved note. W21 independently reviewed the integrated changes with no blocking findings. No real model calls, hosted deployment or user-memory publication ran. Synthetic test fixtures published only into disposable stores to check protocol behavior.
 
 ## Next task
 
-W05 HTTP/MCP adapters, reusing the domain and preserving CLI acceptance. The user authorized the CLI implementation; W05, browser UI and real model runs have not been started. No implementation workers or background jobs remain active. Before milestone-one completion, the root must also assign follow-ups for complete operational workspace backup and retirement rather than treating storage-only capabilities as complete application features.
+W06 dashboard and W07 Codex adapter are next. No implementation workers or background jobs remain active. Before milestone-one completion, the root must also assign follow-ups for complete operational workspace backup and retirement rather than treating storage-only capabilities as complete application features.
