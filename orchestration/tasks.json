@@ -94,13 +94,18 @@
         "Meet the shared storage contract with immutable revisions and transactional publication.",
         "Verify project isolation, concurrent edits, restart recovery, backup and restore."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w01",
       "attempt": 1,
-      "evidence": [],
+      "evidence": [
+        "12 native SQLite tests passed: publication/CAS, project isolation, lock contention, killed writer, restart, archive eligibility, backup/restore integrity and index rebuilding.",
+        "Independent W15 review passed. Shared backend integration tests and final typecheck/build passed."
+      ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T05:39:11.220Z",
-      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe",
+      "verified_revision": "8c2e5fbead93a0c2168be41189db04e3b47ebac2",
+      "completed_at": "2026-11-12T05:55:58.316Z"
     },
     {
       "id": "W02",
@@ -119,13 +124,18 @@
         "Verify changed remote heads, failed push, dirty tree and idempotent recovery with disposable remotes.",
         "Rebuild the search index from approved manifests; exclude ordinary commits."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w02",
       "attempt": 1,
-      "evidence": [],
+      "evidence": [
+        "24 disposable Git tests passed: dirty checkout preservation, push rejection/retry, four crash boundaries, accepted descendants, concurrency, journal integrity, backup/restore corruption and checked-out guards.",
+        "W16 restore defect fixed and independently re-reviewed; no remaining blocking findings. Shared backend integration tests and final typecheck/build passed."
+      ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T05:39:11.223Z",
-      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe",
+      "verified_revision": "8c2e5fbead93a0c2168be41189db04e3b47ebac2",
+      "completed_at": "2026-11-12T05:55:58.316Z"
     },
     {
       "id": "W03",
@@ -144,13 +154,18 @@
         "Report critical regressions, paired task-level uncertainty and unknown costs honestly.",
         "Separate fake-runner protocol tests from real behavioral evidence."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w03",
       "attempt": 1,
-      "evidence": [],
+      "evidence": [
+        "24 synthetic evaluation tests passed: frozen plans/matrix identities, task-level interval, separate critical/cost gates, missing/simulated evidence, invocation budget/cancellation/timeout.",
+        "Independent W15 review passed. No real model calls or demonstrated behavior improvements claimed."
+      ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T05:39:11.225Z",
-      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe",
+      "verified_revision": "8c2e5fbead93a0c2168be41189db04e3b47ebac2",
+      "completed_at": "2026-11-12T05:55:58.316Z"
     },
     {
       "id": "W04",
@@ -450,7 +465,7 @@
       "acceptance": [
         "Review publication integrity, recovery, evaluation gates and meaningful regression tests; report concrete issues."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/review_w01_w03",
       "attempt": 1,
       "evidence": [
@@ -459,7 +474,9 @@
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T05:44:36.005Z",
-      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe",
+      "verified_revision": "8c2e5fbead93a0c2168be41189db04e3b47ebac2",
+      "completed_at": "2026-11-12T05:55:58.316Z"
     },
     {
       "id": "W16",
@@ -483,7 +500,7 @@
       "acceptance": [
         "Review Git publication confirmation, concurrency, recovery, backup/restore and exclusion of unapproved content."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/review_w02",
       "attempt": 2,
       "evidence": [
@@ -493,7 +510,9 @@
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T05:48:00.658Z",
-      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe"
+      "base_revision": "059ea31360794cb4d2dfc715d247ee5b5fbe1bfe",
+      "verified_revision": "8c2e5fbead93a0c2168be41189db04e3b47ebac2",
+      "completed_at": "2026-11-12T05:55:58.316Z"
     }
   ]
 }

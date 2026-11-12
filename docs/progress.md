@@ -4,6 +4,7 @@
 
 - W00 foundation remains complete at `6fc39f543e6094a01e941045fd52a20c39c251ad`.
 - W01 SQLite storage, W02 Git storage and W03 paired evaluation are implemented and independently reviewed. W15 found no blocking issues in W01/W03. W16 reproduced a Git restore-integrity defect; the fix and eight additional regressions passed independent re-review with no remaining blocking findings.
+- Verified implementation revision: `8c2e5fbead93a0c2168be41189db04e3b47ebac2`. The subsequent bookkeeping commit records completion against this revision; no source or test changes followed verification.
 - Both stores implement immutable publication, generation CAS, original receipt replay, rollback activation, archival import/export, backup/restore and derived indexing. Cross-backend tests cover portable history transfer and matching lifecycle semantics.
 - Evaluation freezes candidate/suite/policy/runner identity, validates the complete measurement matrix, computes conservative paired task-level uncertainty and separate quality/critical/cost gates, and provides bounded runner orchestration. Simulated evidence cannot permit approval.
 - Public ESM exports expose both stores and the evaluation engine. The pinned runtime and dependencies are unchanged.
