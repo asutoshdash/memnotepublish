@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { openWorkspace } from '../domain/index.js';
 import { executeTransportCommand, httpStatusFor, MAX_TRANSPORT_BYTES, transportFailure } from '../transports/common.js';
+import { dashboardHeaders, loadDashboard } from './assets.js';
 
 /** Canonical, explicit loopback origins only; no paths, credentials, or DNS suffixes. */
 export function validateOrigin(origin: string): string {
@@ -50,10 +51,11 @@ function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-export async function startHttpServer(options: { workspace: string; port?: number; allowedOrigins?: string[] }): Promise<{ url: string; close(): Promise<void> }> {
+export async function startHttpServer(options: { workspace: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string }): Promise<{ url: string; close(): Promise<void> }> {
   const port = options.port ?? 43123;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
   const origins = new Set((options.allowedOrigins ?? []).map(validateOrigin));
+  const dashboard = options.dashboardDirectory ? await loadDashboard(options.dashboardDirectory) : undefined;
   const application = await openWorkspace(options.workspace);
   let authority = '';
   let closing = false;
@@ -86,6 +88,12 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
       if (origin !== undefined && !origins.has(origin)) throw new Error('Invalid Origin');
       if (single(request, 'cookie') !== undefined) throw new Error('Cookies are unsupported');
       if (origin) { response.setHeader('Access-Control-Allow-Origin', origin); response.setHeader('Vary', 'Origin'); }
+      const asset = dashboard?.get(request.url ?? '');
+      if ((request.method === 'GET' || request.method === 'HEAD') && asset) {
+        response.writeHead(200, { ...dashboardHeaders, 'Content-Type': asset.contentType, 'Content-Length': asset.body.byteLength, Connection: 'close' });
+        response.end(request.method === 'HEAD' ? undefined : asset.body);
+        return;
+      }
       if (request.method === 'GET' && request.url === '/health') {
         respond(response, 200, { ok: true }); return;
       }

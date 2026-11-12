@@ -1,6 +1,6 @@
 # Implementation work packages
 
-The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W04 and W17 are complete. The user authorized the next ready work: W05 integrates HTTP/MCP against the existing shared domain, split into W19 HTTP and W20 MCP workers with independent review. See docs/progress.md for the tested checkpoint and limitations.
+The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W07 and W17 are implemented with independent review. W19/W20 decomposed transports, W22 integrated dashboard serving/builds/demos, and W23 reviewed W06/W07/W22. W08 still requires real-loop evidence and remaining workspace-administration work; synthetic checks do not demonstrate model benefit. See docs/progress.md for the tested checkpoint and limitations.
 
 Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchable work. The root alone updates the board. Task packets provide paths and acceptance criteria.
 
@@ -27,8 +27,9 @@ After installing the locked dependencies with `npm ci`, run `npm run verify` bef
 | W01–W03 | Native storage/recovery tests, both-backend parity/import/export tests, synthetic evaluation gate tests; already runnable |
 | W04/W17 | Persistent authenticated lifecycle tests and actual CLI command processes on both backends; `npm run test:cli`; hands-on `npm run demo:cli` and `npm run demo:cli -- --backend git` |
 | W05/W19/W20 | `npm run test:transports`, `npm run demo:transports`, and `npm run demo:transports -- --backend git`; preserve CLI tests, test actual loopback/stdio processes and shared persistent notes |
-| W06 | Replace the explicit unavailable E2E script with real browser workflow tests and add `npm run test:e2e` to `verify` |
-| W07–W08 | Keep runner protocol tests synthetic; separately document and run an explicitly authorized real-model acceptance procedure with exact configuration and evidence artifacts |
+| W06/W22 | `npm run test:e2e` included in `verify`; `npm run demo:dashboard:check` on both backends; static asset isolation tests |
+| W07 | `npm run test:codex`, `npm run demo:codex` on both backends; documented hook trust, isolation and missing runtime-model metadata limits |
+| W08 | Separately authorize and record a real-model acceptance procedure with exact configuration and evidence artifacts; missing runtime identity prevents publication-grade measurements |
 | W09–W12 | Add scheduler, weighting and governance regression tests; extend browser acceptance and demonstrate the applicable milestone story |
 
-`verify` verifies the implemented libraries, domain, CLI and transports, not the future dashboard or demonstrated model benefit. Do not silently skip a required future gate to obtain a green result. Real model evaluations must remain separate from the default verification command. The [end-user CLI walkthrough](cli-walkthrough.md) is part of acceptance: it must remain runnable and must never turn synthetic examples into publication-eligible evidence. See [testing instructions](testing.md).
+`verify` verifies the implemented libraries, domain, CLI, transports, dashboard and synthetic adapter protocols, not demonstrated model benefit. Do not silently skip a required future gate to obtain a green result. Real model evaluations must remain separate from the default verification command. The [end-user CLI walkthrough](cli-walkthrough.md) is part of acceptance: it must remain runnable and must never turn synthetic examples into publication-eligible evidence. See [testing instructions](testing.md).

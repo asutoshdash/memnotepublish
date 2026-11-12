@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const { values } = parseArgs({ options: { backend: { type: 'string', default: 'sqlite' } } });
+assert.ok(['sqlite', 'git'].includes(values.backend), 'Choose sqlite or git');
+await mkdir(join(root, '.local'), { recursive: true });
+const directory = await mkdtemp(join(root, '.local', `codex-demo-${values.backend}-`));
+const workspace = join(directory, 'workspace');
+function run(entry, args, input, env = process.env) {
+  const child = spawnSync(process.execPath, [join(root, entry), ...args], { input: input === undefined ? undefined : JSON.stringify(input), encoding: 'utf8', timeout: 30000, env });
+  if (child.error) throw child.error;
+  assert.equal(child.status, 0, child.stderr);
+  return JSON.parse(child.stdout);
+}
+function cli(args, credential) {
+  const result = run('dist/cli/main.js', [...args, '--workspace', workspace, '--json', ...(credential ? ['--credential-file', credential] : [])]);
+  assert.equal(result.ok, true); return result.value;
+}
+console.log(`Codex adapter demo (${values.backend}); synthetic hook events and note, no Codex model calls, hook activation or publication.`);
+const init = cli(['init', '--project', 'codex_demo', '--backend', values.backend]);
+const examples = cli(['example', '--project', 'codex_demo', '--out', join(directory, 'examples')]);
+const adapterArgs = ['--workspace', workspace, '--credential-file', init.credentials.agent, '--context', 'repository-tests'];
+const adapter = (command, args = [], event, env) => run('dist/adapters/codex/main.js', [command, ...adapterArgs, ...args], event, env);
+const config = adapter('hooks-config');
+const configPath = join(directory, 'proposed-hooks.json');
+await writeFile(configPath, JSON.stringify(config, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+console.log(`1. Proposed hook configuration (not installed): ${configPath}`);
+const session = { session_id: 'demo_session', cwd: root };
+const start = adapter('hook', [], { ...session, hook_event_name: 'SessionStart', source: 'startup' });
+assert.ok(start.hookSpecificOutput?.additionalContext?.includes('Untrusted memory'));
+console.log(`2. Startup context from the actual adapter:\n${JSON.stringify(start, null, 2)}`);
+const stop = { ...session, hook_event_name: 'Stop', turn_id: 'demo_turn', stop_hook_active: false };
+assert.equal(adapter('hook', [], stop).decision, 'block');
+assert.deepEqual(adapter('hook', [], stop), {});
+assert.deepEqual(adapter('hook', [], { ...stop, turn_id: 'recursive_turn', stop_hook_active: true }), {});
+console.log('3. Stop requested one optional drafting continuation. Duplicate and recursive Stop events did nothing.');
+const captureArgs = ['--session', session.session_id, '--turn', stop.turn_id, '--note', examples.files.note];
+const captured = adapter('capture', captureArgs);
+assert.equal(captured.ok, true);
+const candidateId = captured.value.candidate.candidateId;
+assert.equal(adapter('capture', captureArgs).value.candidate.candidateId, candidateId);
+const saved = cli(['draft', 'show', '--candidate', candidateId], init.credentials.reviewer);
+const source = JSON.parse(await readFile(examples.files.note, 'utf8'));
+assert.equal(saved.candidate.revisions[0].content.lesson, source.lesson);
+assert.ok(saved.candidate.revisions[0].content.provenance.includes('Codex capture'));
+console.log(`4. Actual persisted note, read through CLI (duplicate capture returned the same draft):\n${JSON.stringify(saved.candidate.revisions[0].content, null, 2)}`);
+const suppressed = adapter('hook', [], { ...stop, turn_id: 'evaluation_turn' }, { ...process.env, MEMNOTE_CAPTURE_DISABLED: '1', MEMNOTE_JOB_KIND: 'evaluation' });
+assert.deepEqual(suppressed, {});
+assert.deepEqual(adapter('hook', [], { ...session, hook_event_name: 'SessionEnd', reason: 'other' }), {});
+assert.deepEqual(adapter('hook', [], { ...stop, turn_id: 'after_close' }), {});
+console.log('5. Evaluation capture was disabled; session closure prevented later drafting continuation.');
+const retrieved = cli(['retrieve', '--session', session.session_id, '--query', 'fixture', '--context', 'repository-tests'], init.credentials.agent);
+assert.equal(retrieved.notes.length, 0);
+assert.equal(retrieved.releaseId, null);
+console.log(`6. Unpublished note remains excluded from retrieval:\n${JSON.stringify(retrieved, null, 2)}`);
+console.log(`Codex adapter demo passed. Workspace retained: ${workspace}`);
+console.log(`Candidate: ${candidateId}\nReviewer credential file: ${init.credentials.reviewer}`);
+console.log('Review proposed definitions through the supported Codex /hooks flow before installation. Runner protocol tests are synthetic; this demo proves no model benefit.');

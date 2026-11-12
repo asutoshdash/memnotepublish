@@ -6,7 +6,8 @@
   "bin": {
     "memnote": "dist/cli/main.js",
     "memnote-http": "dist/http/main.js",
-    "memnote-mcp": "dist/mcp/main.js"
+    "memnote-mcp": "dist/mcp/main.js",
+    "memnote-codex": "dist/adapters/codex/main.js"
   },
   "engines": {
     "node": "22.13.1",
@@ -20,26 +21,39 @@
     "test:storage": "vitest run tests/storage",
     "test:evaluation": "vitest run tests/evaluation",
     "test:cli": "npm run build && vitest run --config vitest.integration.config.ts tests/cli",
-    "test:e2e": "node scripts/e2e-not-ready.mjs",
-    "build": "tsc -p tsconfig.build.json",
+    "test:e2e": "playwright test",
+    "build": "npm run build:service && npm run build:dashboard",
     "cli": "node dist/cli/main.js",
     "demo:cli": "npm run build && node scripts/cli-walkthrough.mjs",
-    "verify": "npm run board:validate && npm run typecheck && npm run build && npm test && npm run test:integration",
+    "verify": "npm run board:validate && npm run typecheck && npm run build && npm test && npm run test:integration && npm run test:e2e",
     "board:validate": "node scripts/orchestration.mjs validate",
     "serve": "node dist/http/main.js",
     "mcp": "node dist/mcp/main.js",
     "test:transports": "npm run build && vitest run --config vitest.integration.config.ts tests/transports",
-    "demo:transports": "npm run build && node scripts/transport-walkthrough.mjs"
+    "demo:transports": "npm run build && node scripts/transport-walkthrough.mjs",
+    "build:service": "tsc -p tsconfig.build.json",
+    "build:dashboard": "vite build",
+    "dev:dashboard": "vite",
+    "dashboard": "node dist/http/main.js --dashboard dist/dashboard",
+    "demo:dashboard": "npm run build && node scripts/dashboard-walkthrough.mjs",
+    "demo:dashboard:check": "npm run build && node scripts/dashboard-walkthrough.mjs --check",
+    "test:codex": "npm run build:service && vitest run --config vitest.integration.config.ts tests/adapters/codex",
+    "demo:codex": "npm run build:service && node scripts/codex-walkthrough.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
     "better-sqlite3": "12.11.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",
+    "@playwright/test": "1.65.0",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "22.13.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "typescript": "5.9.3",
     "vite": "8.3.8",
     "vitest": "5.1.0"

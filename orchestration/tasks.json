@@ -253,10 +253,15 @@
         "Support editing, evidence inspection, evaluate/approve/reject/rollback using actual APIs.",
         "Validate keyboard, responsive, stale-review, error and insufficient-evidence states."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root/dashboard_next",
+      "attempt": 1,
+      "evidence": [
+        "Worker production build/typecheck and4/4 real Playwright tests passed both backends; desktop/mobile screenshots inspected."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:05:17.155942+00:00",
+      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb"
     },
     {
       "id": "W07",
@@ -276,10 +281,17 @@
         "Guard Stop continuation and disable capture in evaluation/consolidation runs.",
         "Record actual runner/model identity and distinguish simulated from real runs."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root/codex_next",
+      "attempt": 1,
+      "evidence": [
+        "Worker12/12 synthetic Codex adapter integration tests and service build passed; exact final handoff follows.",
+        "Independent review found resume-closure guard and mutable runner identity defects; corrections and regressions required.",
+        "Resume lifecycle, immutable runner identity and explicit synthetic executable fixes refrozen;14/14 adapter integration tests, build/typecheck passed."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:05:17.155942+00:00",
+      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb"
     },
     {
       "id": "W08",
@@ -712,6 +724,83 @@
       "base_revision": "928ad9555be36b0c9a6b6771f8d3485357800d90",
       "verified_revision": "0e4f0ae28de8e77e60b6e4b39e370b149cb8a796",
       "completed_at": "2026-11-12T09:03:44.741547+00:00"
+    },
+    {
+      "id": "W22",
+      "milestone": 1,
+      "role": "orchestrator",
+      "title": "Integrate dashboard serving, builds, browser acceptance and adapter demos",
+      "depends_on": [
+        "W05"
+      ],
+      "allowed_paths": [
+        "src/http/",
+        "tests/transports/assets/",
+        "scripts/dashboard-walkthrough.mjs",
+        "scripts/codex-walkthrough.mjs"
+      ],
+      "acceptance": [
+        "Serve only built dashboard assets on protected loopback HTTP with no workspace file exposure.",
+        "Integrate frontend build and real browser tests into verify; run old and new demos and tests."
+      ],
+      "status": "review",
+      "owner": "/root",
+      "attempt": 1,
+      "evidence": [
+        "Static HTTP asset tests2/2 passed; Codex demos both backends passed; SQLite browser demo passed; final integrated gate pending."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:08:23.730126+00:00",
+      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb"
+    },
+    {
+      "id": "W23",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review Codex adapter and dashboard integration",
+      "depends_on": [
+        "W05"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/adapters/codex/",
+        "tests/adapters/codex/",
+        "scripts/codex-walkthrough.mjs",
+        "src/http/",
+        "tests/transports/assets/",
+        "package.json",
+        "playwright.config.ts",
+        "vite.config.ts",
+        "tsconfig.json",
+        "tsconfig.build.json",
+        "src/dashboard/",
+        "tests/dashboard/",
+        "scripts/dashboard-walkthrough.mjs",
+        "docs/dashboard-walkthrough.md",
+        "docs/testing.md",
+        "README.md"
+      ],
+      "review_targets": [
+        "W06",
+        "W07",
+        "W22"
+      ],
+      "acceptance": [
+        "Independently inspect hook trust/recursion/identity/isolation and synthetic test accuracy; extend to frozen dashboard integration before completion.",
+        "Verify real human browser flows, credential/stale-state safeguards, static serving isolation, production build, meaningful demos and browser evidence."
+      ],
+      "status": "review",
+      "owner": "/root/review_next",
+      "attempt": 1,
+      "evidence": [
+        "Initial W07 review reproduced resume suppressing future Stop and identity mutation mislabelling model; author correction pending.",
+        "Independent dashboard4/4 Playwright tests passed; corrected adapter re-review pending.",
+        "Independent re-review found no remaining blocking findings after resume/identity/synthetic-runtime fixes;14/14 Codex integration and4/4 browser tests passed.",
+        "Readiness follow-up reviewed: browser tests wait for both servers and fixture metadata, not the first health endpoint."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T09:15:24.839993+00:00",
+      "base_revision": "5ffa260c7fe1fbd85184807338fa573accfbb9bb"
     }
   ]
 }
