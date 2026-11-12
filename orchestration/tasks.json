@@ -328,12 +328,13 @@
         "2026-11-13:73 real Responses calls completed (capture+72 cells), exact response model gpt-6.1-sol; both conditions6/36 frozen exact scores, critical regressions0, interval\u00b10.7841002756996854,costnull. W34 audited bindings and report; no publication. See docs/acceptance-status.md.",
         "Conservative v2: gpt-4.1-mini-2025-04-14 response identity matched; capture blocked after1call,216input/141outputtokens,$0.000312estimated; no retry/evaluation/publication.",
         "Fresh structured mini captureREADY; frozenade3f5457788f4f70dea0ae8f4687a8aa18362a581ad77ccec123d7ff1fd8ef2;73requestmax512output;matrixrunning. Priorartifactsunchanged.",
-        "Structured run completed all 73 requests, no execution failures. W38 verified full schema-inclusive request/evidence bindings and report. Estimated API spend $0.0126164; actual cost remains null. No publication."
+        "Structured run completed all 73 requests, no execution failures. W38 verified full schema-inclusive request/evidence bindings and report. Estimated API spend $0.0126164; actual cost remains null. No publication.",
+        "Fresh filesystem run completed73calls,zeroexecutionfailures,zero criticalregressions. Estimatedspend$.01317. No publication or additional calls. See docs/acceptance-status.md."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T18:43:21.276425+00:00",
       "base_revision": "86e3c6ae7c52434180d763f2e800093f5152d169",
-      "blocker": "Structured-output mini run complete but ineligible: both conditions 6/36, interval spans zero. Candidate fixture answers use parent-directory paths versus frozen target; benchmark needs explicit filesystem semantics before a new experiment. Human publication, later consumption, rollback and real Git acceptance remain incomplete."
+      "blocker": "Explicit filesystem suite v3 completed: observed scores 6/36 versus32/36 but paired interval[-0.061878053477463224,1] does not establish frozen zero-quality-loss bound. Exploratory correlated tasks; approval ineligible. Human publication, later consumption, rollback and real Git acceptance remain incomplete."
     },
     {
       "id": "W09",
@@ -1316,6 +1317,71 @@
       ],
       "verified_revision": "824a962ed64246dc5eb047c750955725e821b58f",
       "completed_at": "2026-11-12T19:10:15.166112+00:00"
+    },
+    {
+      "id": "W39",
+      "milestone": 1,
+      "role": "evaluation",
+      "title": "Define explicit fixture layout and executable path grading",
+      "depends_on": [
+        "W35",
+        "W37",
+        "W38"
+      ],
+      "allowed_paths": [
+        "src/acceptance/",
+        "tests/acceptance/"
+      ],
+      "acceptance": [
+        "Explicit training-only directory tree and module-base semantics; held-out filenames not leaked into training or output schemas.",
+        "Grade fixture answers using isolated real filesystem checks with bounded validated paths, retaining critical controls and existing policy.",
+        "Version and fingerprint new layout/grader; test correct module-relative access across runner directories and reject parent/cwd/wrongfile paths."
+      ],
+      "status": "review",
+      "owner": "/root/w08_acceptance",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T19:11:53.392815+00:00",
+      "base_revision": "b9adfe54a1a2825beb03a529e7ce97cb402e8278",
+      "evidence": [
+        "npm run test:acceptance passed22tests and servicebuild; typecheck passed.",
+        "npm run verify passed222checks/tests (15orchestration,95unit,108integration,4browser),typecheck andbuild. BothCUJ demos43stagespassed. W40review no blockers.",
+        "Fresh suitev3 realcaptureREADY;73requestmax/512outputtokencap; matrixactive, no publication.",
+        "Reviewed uncommitted working-tree executable digest6c1a7e9a4ccb08eb0726dd6105cb0f6b1ad58252efd987964ba04f92b3038d79. Realrun73calls completed; baseline6/36,candidate32/36,critical0,interval[-.061878,1],ineligible. Exact implementation commit pending."
+      ]
+    },
+    {
+      "id": "W40",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Audit filesystem benchmark and real evaluation",
+      "depends_on": [
+        "W38"
+      ],
+      "review_targets": [
+        "W39"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/acceptance/",
+        "tests/acceptance/",
+        ".local/w08-responses-mini-filesystem-20261113/"
+      ],
+      "acceptance": [
+        "Review isolated executable fixture grader, leakage and frozen bindings before live execution; independently audit final evidence."
+      ],
+      "status": "review",
+      "owner": "/root/review_next",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-12T19:14:27.641482+00:00",
+      "base_revision": "b9adfe54a1a2825beb03a529e7ce97cb402e8278",
+      "evidence": [
+        "Pre-execution review found no blockers: real isolated reads under two cwd roots, strict containment/target/content checks, infrastructure error propagation and cleanup; no answer leakage, unchanged policy.",
+        "Final independent audit verified73accepted responses/attempts,72schema-inclusive request digests and measurement bindings; reran filesystemgrader and exactly reproduced report. No evidence-integrity findings.",
+        "Baseline6/36,candidate32/36,criticalregressions0,interval[-0.061878053477463224,1],approvalineligible. Four misses omit_samples directory. Total28521input/1101outputtokens,$0.01317estimated;reportcostnull. No publication.",
+        "Reviewed uncommitted code digest6c1a7e9a4ccb08eb0726dd6105cb0f6b1ad58252efd987964ba04f92b3038d79; exact implementation commit pending. No reviewer edits, credential reads or API calls."
+      ]
     }
   ]
 }

@@ -2,6 +2,8 @@
 
 ## Current state
 
+- Latest filesystem experiment: all 73 real GPT-4.1 mini calls completed; observed scores 6/36 without memory and 32/36 with memory, zero critical regressions. The unchanged interval [-0.061878, 1] leaves approval ineligible; no publication. Estimated spend $0.01317. W39 explicit training layout and isolated filesystem grader passed 222 checks/tests and both CUJ demos; source remains uncommitted. See [latest evidence](acceptance-status.md#explicit-filesystem-run--2026-11-13).
+
 - Latest structured-output run completed 73 real GPT-4.1 mini requests with zero execution failures. Both conditions scored 6/36; all 30 candidate fixture paths used `../_samples` versus the frozen `./_samples` expectation. Evidence remains insufficient; no publication. Estimated API spend: $0.0126164. W37 strict JSON/schema binding passed 217 checks/tests and both 43-stage CUJ demos; W38 independent audit found no evidence-integrity mismatch. Implementation committed at `824a962ed64246dc5eb047c750955725e821b58f`. See [latest evidence](acceptance-status.md#structured-output-real-run--2026-11-13).
 
 - Conservative v2 follow-up: exact output schema and bounded path equivalence implemented; 207 verification checks/tests and both CUJ demos passed. Pinned GPT-4.1 mini capture stopped after one real call because it returned Markdown-fenced JSON; no candidate or evaluation was created, no retries. Estimated call cost $0.000312. This earlier experiment used the reviewed working tree; executable digest and full evidence are in [acceptance status](acceptance-status.md#conservative-v2-attempt--2026-11-13).

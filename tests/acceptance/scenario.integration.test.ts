@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { fixtures, scenarioDigest, suite, tasks } from '../../src/acceptance/scenario.js';
 
 const task = (id: string) => tasks().find(value => value.taskId === id)!;
-describe('v2 fixture output contract', () => {
+describe('v3 fixture output contract', () => {
   it('specifies exact path keys and string values without exposing project answers', () => {
-    expect(suite('2026-11-12T00:00:00.000Z').suiteId).toBe('w08_fixture_paths_v2');
+    expect(suite('2026-11-12T00:00:00.000Z').suiteId).toBe('w08_fixture_paths_v3');
     expect(tasks()).toHaveLength(12);
     for (const fixture of fixtures.filter(value => value.taskId.startsWith('fixture_'))) {
       expect(fixture.prompt).toContain('exactly two keys, "base" and "path", both string values');
