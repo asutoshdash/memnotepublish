@@ -1,8 +1,8 @@
-# Memnote — trusted memory for coding agents
+# Memnote — trusted memory for AI agents
 
-Coding agents often rediscover the same repository rules, repeat an earlier mistake, or lose a useful correction when a session ends. Saving every transcript does not solve that problem: a future agent still cannot tell which lesson is correct, where it applies, or whether following it actually helps.
+AI agents often lose useful corrections when a session ends, rediscover established knowledge, or repeat an earlier mistake. Saving every transcript does not solve that problem: a future agent still cannot tell which lesson is correct, where it applies, or whether following it actually helps.
 
-Memnote turns experience into **reviewed, versioned project memory**. Agents can propose lessons and consume approved releases. Humans decide what is published. Comparative evaluation, immutable history, delivery traces, and rollback make published memory changes inspectable and reversible.
+Memnote is a provider-independent system that turns experience into **reviewed, versioned memory for AI agents**. Agents can propose lessons and consume approved releases. Humans decide what is published. Comparative evaluation, immutable history, delivery traces, and rollback make published memory changes inspectable and reversible. The first supported use case is coding agents working repeatedly on a software repository.
 
 The governing question is:
 
