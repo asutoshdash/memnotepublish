@@ -1,49 +1,101 @@
-# Trusted Agent Memory
+# Memnote — trusted memory for coding agents
 
-Local, human-governed agent memory with immutable Git and SQLite releases, comparative evaluation and rollback. See [PLAN.md](PLAN.md) for the product plan and [docs/progress.md](docs/progress.md) for the actual implementation state.
+Coding agents often rediscover the same repository rules, repeat an earlier mistake, or lose a useful correction when a session ends. Saving every transcript does not solve that problem: a future agent still cannot tell which lesson is correct, where it applies, or whether following it actually helps.
 
-The current implementation includes a local CLI, authenticated memory lifecycle, authoritative SQLite and Git stores, and a paired evaluation engine. Loopback HTTP and agent-only stdio MCP adapters share this domain. A React review dashboard and guarded Codex adapter extend these interfaces. Actual model execution remains an explicit separate step; see the adapter’s model-identity limitation.
+Memnote turns experience into **reviewed, versioned project memory**. Agents can propose lessons and consume approved releases. Humans decide what is published. Comparative evaluation, immutable history, delivery traces, and rollback make published memory changes inspectable and reversible.
 
-## Use your own repository
+The governing question is:
 
-Follow the [real-project guide](docs/real-project-guide.md) for persistent setup, manual lesson capture, Codex hook review, repository-specific evaluation, and human publication. `memnote project init` connects a Git repository; `memnote note add` creates a draft without hand-written note JSON. `memnote project evaluate prepare/run/inspect` runs declarative JSON checks against explicitly selected tracked files and the existing candidate. Preparation makes no model calls; execution requires explicit input and budget confirmation. This text-task workflow does not execute model-generated patches or arbitrary shell commands.
+> What did the agent learn, why should I trust it, where does it apply, and did it help?
 
-## Try the CLI
+## The learning loop
+
+1. **Capture an experience.** An agent records what happened, the lesson, its source, scope, prerequisites, and exceptions.
+2. **Evaluate the candidate.** The same frozen tasks run without the candidate and with it while the agent configuration stays fixed.
+3. **Review the evidence.** A human sees correctness, regressions, cost, uncertainty, provenance, and the exact proposed text.
+4. **Publish an immutable release.** Only reviewer credentials can approve and publish. Agent credentials cannot.
+5. **Deliver the right memory.** Later sessions retrieve applicable notes from an exact pinned release within a token budget.
+6. **Observe and reverse.** Delivery, reported use, and demonstrated benefit remain separate. A reviewer can roll back without erasing history.
+
+Memnote treats retrieved notes as untrusted reference data. Memory never outranks the user's request, repository instructions, permissions, or system policy.
+
+## What works today
+
+The repository contains a local TypeScript implementation with:
+
+- authoritative **SQLite and Git** memory backends with immutable revisions and releases;
+- an authenticated domain for drafting, evaluation, review, publication, retrieval, tracing, and rollback;
+- a CLI, loopback HTTP service, agent-only stdio MCP server, and guarded Codex hook adapter;
+- a React review dashboard with SQLite and Git browser acceptance coverage;
+- frozen paired evaluations, a separately gated Responses API runner, and explicit cost/input consent;
+- persistent onboarding for a real Git repository, including project diagnostics and hook proposals.
+
+The important limitation is equally concrete: the first complete real learning loop is **not yet accepted**. In the latest exploratory filesystem benchmark, candidate memory improved observed correctness from **6/36 to 32/36** with no new critical regressions, but the conservative task-level interval still included quality loss. Memnote correctly kept the candidate unpublished. This is exploratory evidence, not proof of general benefit.
+
+Operational workspace backup/restore, credential rotation, note retirement, automated sleep-time consolidation, and agent-configuration governance remain planned work. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
+
+## See the whole journey locally
+
+Use the pinned Node **22.13.1** and npm **11.13.0** versions, then run:
 
 ```sh
 npm ci
-npm run demo:cli
+npm run demo:cuj
 ```
 
-The walkthrough creates a new local workspace, exercises actual CLI commands, and verifies that agent credentials and simulated evidence cannot publish memory. Try Git storage with `npm run demo:cli -- --backend git`. For manual use, run `npm run build` and `npm run cli -- --help`. The [CLI walkthrough](docs/cli-walkthrough.md) covers drafts, evaluation intake, review, publication, pinned retrieval and rollback.
+Add `-- --backend git` to exercise Git instead of SQLite. The demo runs one isolated journey from capture through review, publication, later delivery, revision, refresh, and rollback. It uses synthetic evidence in a disposable private workspace, makes no model calls, installs no hooks, and does not prove memory benefit.
 
-## Simulate the complete user journey
-
-Run `npm run demo:cuj` (or `npm run demo:cuj -- --backend git`) for one continuous, isolated protocol fixture: capture a note, inspect it, exercise evaluation/review/publication, deliver it to a later session, publish a revision, refresh and roll back. It prints the saved note and retains a machine-readable report. See the [CUJ walkthrough](docs/cuj-walkthrough.md).
-
-This command automates reviewer actions only inside a newly created synthetic test workspace. Positive publication uses artificial reviewer-intake fixtures, as the integration tests do; ordinary simulated evidence is still rejected. It makes no model calls and does not establish real memory benefit or complete W08.
-
-## Try HTTP and MCP
-
-Run `npm run demo:transports` (or add `-- --backend git`) to pass an actual note through CLI, HTTP and MCP and print its saved contents. See the [transport guide](docs/transports.md) for server commands, credentials and tool names.
-
-The [W08 acceptance harness](docs/acceptance/W08.md) provides the separate constructed benchmark used during development. Its [recorded experiments](docs/acceptance-status.md) include both the historical Codex identity failure and completed Responses evaluations. Full end-to-end acceptance remains incomplete. Run `npm run test:acceptance` for its synthetic checks; use the real-project guide for your own repository.
-
-A separate [Responses API runner](src/adapters/responses/README.md) uses API response model metadata and does not fix or replace the Codex CLI runner. Real calls require an API credential, explicit real-execution opt-in and confirmation of the frozen request/output-token limits. Bounded development experiments are recorded in acceptance status; installing or testing the product starts no paid calls. `npm run test:responses` verifies the protocol with synthetic responses, and `npm run test:project` covers repository onboarding and evaluation.
-
-## Try the dashboard and Codex adapter
+To explore the review UI:
 
 ```sh
 npm exec -- playwright install chromium
 npm run demo:dashboard
-npm run demo:codex
 ```
 
-The dashboard demo prints a localhost URL and credential file to select. Use `npm run demo:dashboard:check` for an automated browser smoke check that closes when finished. The Codex demo uses synthetic hook events, prints the actual captured note and checks recursion guards without calling a model or installing hooks. Both accept `-- --backend git`. See the [dashboard walkthrough](docs/dashboard-walkthrough.md) and [Codex adapter guide](src/adapters/codex/README.md).
+For a shorter command-line tour, use `npm run demo:cli`. To see one note pass through the CLI, HTTP API, and MCP server, use `npm run demo:transports`.
 
-## Development
+## Use Memnote with your repository
 
-Use Node **22.13.1** (`nvm use`) and npm **11.13.0**. Then:
+The real workflow is intentionally different from the synthetic demos:
+
+```sh
+npm ci
+npm run build
+npm link
+
+MEMNOTE_WORKSPACE="$HOME/.local/share/memnote/my-repo"
+memnote project init --repo /absolute/path/to/my-repo \
+  --workspace "$MEMNOTE_WORKSPACE" \
+  --project my-repo \
+  --backend sqlite \
+  --context repository-policy
+
+memnote project doctor --workspace "$MEMNOTE_WORKSPACE" \
+  --credential-file "$MEMNOTE_WORKSPACE/credentials/agent.token"
+```
+
+Initialization creates a private workspace, separate agent/reviewer/admin credentials, a Codex hook proposal, and an empty evaluation template. It does not scan repository contents, install trusted hooks, make model calls, or publish memory.
+
+Continue with the [real-project guide](docs/real-project-guide.md) to:
+
+- submit a lesson without hand-writing internal JSON;
+- inspect and explicitly trust proposed Codex hooks;
+- define repository-specific checks over selected tracked files;
+- freeze and inspect model inputs before any paid call;
+- evaluate, review, publish, retrieve, and roll back a release.
+
+## Why the design is cautious
+
+- **Agents propose; humans publish.** The backend enforces role and project boundaries.
+- **Evidence binds to exact content.** Editing a candidate invalidates approval and affected evaluation evidence.
+- **Published history is immutable.** Releases use deterministic identities and retain provenance.
+- **Git publication is not an ordinary commit.** Approved manifests define memory; configured pushes must succeed before publication succeeds.
+- **Inconclusive means no change.** Missing costs remain unavailable, thresholds are fixed before results, and synthetic runs are never reported as model benefit.
+- **Sessions consume exact releases.** Refreshes are explicit, retrieval is budgeted, and delivery is traced separately from use or causal benefit.
+
+The full product rationale, threat boundaries, evaluation policy, and delivery sequence live in [PLAN.md](PLAN.md).
+
+## Development and verification
 
 ```sh
 npm ci
@@ -51,12 +103,18 @@ npm exec -- playwright install chromium
 npm run verify
 ```
 
-`verify` runs board validation, typecheck, service/frontend builds, unit/integration tests and actual browser acceptance, stopping at the first failure. For focused checks, use `npm run test:storage`, `npm run test:evaluation`, `npm run test:cli` or `npm run test:transports`. See the [testing guide](docs/testing.md) for expected results, limitations and future acceptance gates.
+`verify` validates orchestration state, type-checks, builds the service and dashboard, runs unit and integration suites, and exercises the production dashboard in a real browser. These checks prove implementation behavior; they do not make model calls or establish that memory improves agent performance.
 
-`npm test` runs orchestration, contract, storage and evaluation tests. Storage tests use disposable databases and Git repositories, including local bare remotes. Integration tests exercise portable serialization, the native SQLite driver, shared backend semantics, backup/restore, and transfer between Git and SQLite. `npm run build` emits Node ESM plus declarations in `dist/`. These checks need no credentials or model calls and provide no evidence of model benefit.
+Focused commands include:
 
-`npm run test:e2e` runs the production dashboard against disposable workspaces through Playwright. Build first when running it alone. Synthetic test credentials are generated locally; no model calls run in verification.
+```sh
+npm run test:storage
+npm run test:evaluation
+npm run test:cli
+npm run test:transports
+npm run test:project
+```
 
-Read [foundation decisions](docs/decisions/0001-foundation.md) and [storage/evaluation boundaries](docs/decisions/0002-storage-and-evaluation.md) before integrating these libraries. The storage interfaces remain trusted internal capabilities; use the domain layer for credential checks and approval/evaluation binding. Real measurement import requires a reviewer attestation and does not verify an external runner's honesty. Keep real transcripts, private notes, credentials, SQLite files and model outputs out of Git.
+Read the [testing guide](docs/testing.md) for exact coverage and environment requirements. Architecture-specific details are documented for the [domain](src/domain/README.md), [SQLite backend](src/storage/sqlite/README.md), [Git backend](src/storage/git/README.md), [evaluation engine](src/evaluation/README.md), [Codex adapter](src/adapters/codex/README.md), and [Responses runner](src/adapters/responses/README.md).
 
-Implementation details and API boundaries: [SQLite](src/storage/sqlite/README.md), [Git](src/storage/git/README.md), [evaluation](src/evaluation/README.md).
+Keep real transcripts, private memory, credentials, SQLite files, and evaluation outputs out of source control.
