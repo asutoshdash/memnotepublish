@@ -93,7 +93,12 @@ Continue with the [real-project guide](docs/real-project-guide.md) to:
 - **Inconclusive means no change.** Missing costs remain unavailable, thresholds are fixed before results, and synthetic runs are never reported as model benefit.
 - **Sessions consume exact releases.** Refreshes are explicit, retrieval is budgeted, and delivery is traced separately from use or causal benefit.
 
-The full product rationale, threat boundaries, evaluation policy, and delivery sequence live in [PLAN.md](PLAN.md).
+## Research foundations
+
+- Anthropic's [The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory) informed the distinction between raw experience, reviewed notes, organized memory, and context delivered to an agent.
+- Anthropic's [Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) motivates selective retrieval within a measured context budget instead of treating more history as inherently better.
+
+These sources motivate Memnote's design hypotheses; they are not evidence that Memnote improves Codex or AI agents generally. The full product rationale, additional foundations, threat boundaries, evaluation policy, and delivery sequence live in [PLAN.md](PLAN.md).
 
 ## Development and verification
 
