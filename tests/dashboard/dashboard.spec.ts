@@ -91,6 +91,25 @@ test('stale reviews preserve edits; text stays inert; narrow keyboard flow and c
   await page.getByLabel('Credential file').setInputFiles({ name: 'invalid.token', mimeType: 'text/plain', buffer: Buffer.from('invalid-credential') }); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.getByRole('alert')).toContainText('unauthenticated');
 });
 
+test('memory library searches, filters by status, and opens proposal details with keyboard', async ({ page }) => {
+  const config = fixture('sqlite'); await connect(page, config);
+  await createNote(page, 'library_alpha', 'A searchable alpha note');
+  await page.getByRole('button', { name: 'Memory', exact: true }).click();
+  await page.getByLabel('Search notes').fill('library_alpha');
+  await expect(page.getByText(/^Showing 1 of \d+ proposals$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /A searchable alpha note/ })).toBeVisible();
+  await page.getByLabel('Filter by status').selectOption('published');
+  await expect(page.getByText('No proposals match these search and status filters.')).toBeVisible();
+  await page.getByLabel('Filter by status').selectOption('all');
+  await page.getByLabel('Search notes').fill('scope_that_does_not_exist');
+  await expect(page.getByText('No proposals match these search and status filters.')).toBeVisible();
+  await page.getByLabel('Search notes').fill('alpha');
+  const row = page.getByRole('button', { name: /A searchable alpha note/ }); await row.focus(); await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'A searchable alpha note' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open full review' }).click();
+  await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
+});
+
 test('agent credential cannot review and network errors are visible', async ({ page }) => {
   const config = fixture('sqlite');
   await api(config, { command: 'draft.submit', content: { noteId: 'agent_only', projectId: 'browser_fixture', kind: 'lesson', title: 'Agent boundary proposal', experience: 'Synthetic browser fixture.', lesson: 'Humans review proposals.', evidence: [{ source: 'synthetic:browser', digest: null, verification: 'unverified', observedAt: '2026-01-01T00:00:00.000Z' }], applicability: { scope: 'repository-tests', prerequisites: [], exceptions: [] }, expiresAt: null, provenance: 'Synthetic protocol test.' } }, 'agent');

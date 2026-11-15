@@ -1490,6 +1490,36 @@
       ],
       "verified_revision": "15cee0af155cc9dd33650e1565b4ab7efbcf5706",
       "completed_at": "2026-11-12T19:51:17.311697+00:00"
+    },
+    {
+      "id": "W44",
+      "role": "dashboard",
+      "title": "Improve note information architecture and navigation",
+      "depends_on": [
+        "W06"
+      ],
+      "allowed_paths": [
+        "src/dashboard/",
+        "tests/dashboard/"
+      ],
+      "owner": "/root",
+      "acceptance": [
+        "Present notes in a clear library with search, meaningful filters, status counts and scannable note metadata.",
+        "Provide an accessible list-detail navigation model that preserves review, editing, publication and rollback workflows.",
+        "Validate keyboard navigation, narrow responsive behavior, empty/error states and both storage backends in real browser tests."
+      ],
+      "milestone": 1,
+      "status": "done",
+      "attempt": 1,
+      "evidence": [
+        "Notes library supports search across title, lesson, note ID, kind and applicability scope; status filters show counts and cards expose note kind, version, lesson, scope and evidence state.",
+        "Selection opens an inline detail state; full review continues through the existing Review workflow, preserving edit, evaluation, approval, publication and rollback controls.",
+        "npm run typecheck, npm run build, npm test and npm run test:integration passed; Playwright passed all 5 tests, including SQLite/Git end-to-end workflows and narrow keyboard behavior."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-14T14:50:02+05:30",
+      "base_revision": "763a1a33e818d038e9c583969c3dd05ab1c9a3df",
+      "verified_revision": "763a1a33e818d038e9c583969c3dd05ab1c9a3df"
     }
   ]
 }

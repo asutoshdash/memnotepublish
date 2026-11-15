@@ -100,3 +100,9 @@ W43 re-review cleared both findings. The real repository pilot additionally expo
 Final frozen-source `npm run verify` passed: board validation, typecheck, service/dashboard builds, 15 orchestration checks, 95 unit tests, 142 integration tests and 4 Playwright browser tests (256 total). Both previously recorded CUJ demos passed all 43 stages. W43 has no remaining source blockers. The user subsequently authorized commit/push; verify personal account/remote and stage only this increment. Repository commits invalidate the prepared pilot HEAD binding; prepare a fresh private experiment after the final source/bookkeeping commits before any paid execution.
 
 W41/W42/W43 verified implementation revision: `15cee0af155cc9dd33650e1565b4ab7efbcf5706`. Completion bookkeeping changes records only. The persistent pilot is refreshed after the final commit in `.local/memnote-project/evaluation-002/`; the earlier experiment remains historical and is not resumable after the HEAD change. W08 remains incomplete.
+
+## W44 notes library and proposal navigation
+
+The Memory view now presents searchable, status-filtered proposal cards with note kind, version, lesson excerpt, applicability scope and evidence state. Selecting a card opens an inline detail panel; the full review action retains existing editing, evaluation, approval, publication and rollback workflows. Search covers title, lesson, note ID, kind and scope. Status filters include counts and useful empty states. The layout collapses to one column on narrow screens.
+
+Verification: `npm run typecheck`, `npm run build`, `npm test` (15 orchestration checks and 95 unit tests), `npm run test:integration` (142 tests), and `npm run test:e2e` (5 browser tests) passed. Browser acceptance covered SQLite and Git review flows, narrow keyboard navigation, library search/filter/detail, agent authorization and visible network errors. W44 is complete; no memory was published.
