@@ -30,7 +30,11 @@ The repository contains a local TypeScript implementation with:
 - frozen paired evaluations, a separately gated Responses API runner, and explicit cost/input consent;
 - persistent onboarding for a real Git repository, including project diagnostics and hook proposals.
 
-The important limitation is equally concrete: the first complete real learning loop is **not yet accepted**. In the latest exploratory filesystem benchmark, candidate memory improved observed correctness from **6/36 to 32/36** with no new critical regressions, but the conservative task-level interval still included quality loss. Memnote correctly kept the candidate unpublished. This is exploratory evidence, not proof of general benefit.
+## Try Memnote on a real project
+
+The local workflow is ready to explore: capture project knowledge, review it, evaluate it, publish an approved release, and retrieve it in a later session. Start with the demo below to see how the workflow fits together, then connect a low-risk repository and decide which lessons are useful for your team.
+
+An early exploratory filesystem benchmark showed higher observed correctness with candidate memory (**32/36**, compared with **6/36** without memory) and no new critical regressions. Its conservative task-level interval still included possible quality loss, so this is encouraging early evidence—not proof that memory benefits every task or repository. Memnote keeps uncertain candidates unpublished.
 
 Operational workspace backup/restore, credential rotation, note retirement, automated sleep-time consolidation, and agent-configuration governance remain planned work. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
 
