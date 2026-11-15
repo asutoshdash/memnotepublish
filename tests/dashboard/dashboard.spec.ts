@@ -15,7 +15,7 @@ async function connect(page: Page, config: Fixture, role: 'reviewer' | 'agent' =
   await page.goto(config.url); await page.getByLabel('Credential file').setInputFiles(config.credentials[role]); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.getByText('Connected as')).toBeVisible();
 }
 async function createNote(page: Page, noteId: string, title: string) {
-  await page.getByRole('button', { name: 'Memory', exact: true }).click(); await page.getByRole('button', { name: 'Create draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Memory', exact: true }).click(); await page.getByRole('button', { name: 'Add a human note', exact: true }).click();
   const form = page.getByRole('form', { name: 'Create note' });
   await form.getByLabel('Note ID *', { exact: true }).fill(noteId); await form.getByLabel('Title *', { exact: true }).fill(title);
   await form.getByLabel('Experience *', { exact: true }).fill('A synthetic fixture path was resolved from the wrong directory.');
@@ -93,6 +93,11 @@ test('stale reviews preserve edits; text stays inert; narrow keyboard flow and c
 
 test('memory library searches, filters by status, and opens proposal details with keyboard', async ({ page }) => {
   const config = fixture('sqlite'); await connect(page, config);
+  await page.getByRole('button', { name: 'Memory', exact: true }).click();
+  await expect(page.getByText(/Human-authored notes enter the same review queue/)).toBeVisible();
+  await page.getByRole('button', { name: 'Add a human note', exact: true }).click();
+  await expect(page.getByText(/This note will be saved as a draft/)).toBeVisible();
+  await page.getByRole('button', { name: 'Close note editor' }).click();
   await createNote(page, 'library_alpha', 'A searchable alpha note');
   await page.getByRole('button', { name: 'Memory', exact: true }).click();
   await page.getByLabel('Search notes').fill('library_alpha');
