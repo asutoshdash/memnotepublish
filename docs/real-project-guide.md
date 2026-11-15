@@ -1,5 +1,7 @@
 # Use Memnote on your repository
 
+To try the setup without preparing a repository yourself, run `npm run demo:project` from the Memnote checkout. It creates a disposable `demoformemnote` Git repository and initializes its SQLite workspace under an ignored `.local/` directory. The command prints the reviewer credential path for the dashboard. It makes no model calls and creates no evaluation results or published memory. The demo folder is retained for inspection and can be removed when finished.
+
 This guide uses a persistent workspace and your own lessons. It does not run the synthetic demo, fabricate evaluation evidence, or publish anything automatically. The current evaluation runner answers repository-specific questions with and without memory. You define JSON checks; you do not write a custom runner. It does not generate patches or execute repository shell commands.
 
 ## Install and connect once

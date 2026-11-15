@@ -60,6 +60,8 @@ For a shorter command-line tour, use `npm run demo:cli`. To see one note pass th
 
 ## Use Memnote with your repository
 
+Want to explore onboarding without preparing your own repository? Run `npm run demo:project`. It creates a disposable Git project with a sample `package.json`, initializes a private SQLite workspace, and prints the reviewer-token path for the dashboard. It makes no model calls and does not create evaluation evidence or publish memory.
+
 The real workflow is intentionally different from the synthetic demos:
 
 ```sh
