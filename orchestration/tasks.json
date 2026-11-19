@@ -845,7 +845,7 @@
         "Use official documented runtime metadata to bind actual execution model/config; fail closed for unavailable or mismatched identity.",
         "Test runtime protocol changes and provide root bounded real probe instructions; no model calls by worker."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w24_usage_attestation",
       "attempt": 7,
       "evidence": [
@@ -864,7 +864,9 @@
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-19T18:00:00Z",
-      "base_revision": "b219ffec9bf091b313837a2e4647111b719d1844"
+      "base_revision": "b219ffec9bf091b313837a2e4647111b719d1844",
+      "verified_revision": "776d86d691cf8c28e5302b1da8b16813602f66ee",
+      "completed_at": "2026-11-19T18:43:15Z"
     },
     {
       "id": "W25",
@@ -1640,7 +1642,7 @@
         "Run focused regressions without model calls and report blockers before W24 review completion."
       ],
       "milestone": 1,
-      "status": "review",
+      "status": "done",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-19T18:00:00Z",
@@ -1657,7 +1659,9 @@
         "tests/adapters/codex/codex.integration.test.ts",
         "docs/acceptance/W08.md",
         "docs/acceptance-status.md"
-      ]
+      ],
+      "verified_revision": "776d86d691cf8c28e5302b1da8b16813602f66ee",
+      "completed_at": "2026-11-19T18:43:15Z"
     }
   ]
 }
