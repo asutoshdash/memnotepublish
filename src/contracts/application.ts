@@ -14,6 +14,7 @@ export const ApplicationCommand = z.discriminatedUnion('command', [
   z.strictObject({ command: z.literal('draft.show'), candidateId: Id }),
   z.strictObject({ command: z.literal('draft.submit'), content: NoteContent }),
   z.strictObject({ command: z.literal('draft.edit'), ...candidateVersion, content: NoteContent }),
+  z.strictObject({ command: z.literal('draft.retire'), retiredNoteIds: z.array(Id).min(1).max(100) }),
   z.strictObject({ command: z.literal('draft.reject'), ...candidateVersion, reason }),
   z.strictObject({ command: z.literal('evaluation.plan'), ...candidateVersion, suite: EvaluationSuite, runner: RunnerIdentity, simulated: z.boolean() }),
   z.strictObject({ command: z.literal('evaluation.record'), ...candidateVersion, planDigest: Digest, measurements: z.array(Measurement), attestation: reason.optional() }),

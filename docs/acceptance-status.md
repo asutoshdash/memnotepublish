@@ -1,5 +1,13 @@
 # W08 real memory-loop acceptance
 
+## Lifecycle v4 readiness — 2026-11-19
+
+The lifecycle implementation is complete, but Codex CLI 0.169 app-server v2 does not expose per-turn executed-model identity, so it is **not** ready for an eligible real Codex run. The adapter binds resolved model configuration, provider, service tier, reasoning effort, controls and ordered instruction-source path/content digests, while explicitly recording execution identity as unattested and refusing a real measurement. A no-turn configuration probe resolved `gpt-6.1-sol`, `openai`, null tier, medium effort and one global instruction source; this was configuration evidence only and did not start inference.
+
+Lifecycle v4 freezes 12 Stage A tasks and 8 different Stage B tasks. Per backend it permits two capture turns, 72 Stage A cells, one later-session application and 72 Stage B cells: 147 turns maximum. Independent SQLite and Git execution therefore permits at most 294 turns. State is administrator-HMAC authenticated. Stage B and completion re-query authoritative pins, delivery traces, releases and active head; exact candidate/suite/policy/runner/simulation/matrix binding is checked before any cell. Human review/publication remains required after each eligible stage report. Inconclusive or ineligible evidence must stop without publication.
+
+The pre-review working tree passed `npm run verify` with 289 checks/tests. Fresh review then found and fixed fail-closed runtime-event, backup-authentication and symlink-ordering defects, and increased bounded integration-test timeouts for the persistence-heavy 72-cell fixtures. Final `npm run verify` passed typecheck, both production builds, 15 orchestration checks, 100 unit tests, 175 integration tests and five browser tests (295 total). Focused Codex, administration and acceptance suites passed 35/35, 8/8 and 27/27. No real model turn or non-test publication occurred in this increment.
+
 W08 remains incomplete. The first real Responses API evaluation is now complete but ineligible for approval (see latest result below). The following opening gates describe the historical Codex attempt.  The user authorized a bounded real scenario after the synthetic service/browser acceptance passed. The first run is limited to 80 model calls, including readiness, training capture, paired evaluation and later consumption. No automatic retries, threshold changes or automatic publication are permitted.
 
 The primary real run uses SQLite. Git has separate synthetic lifecycle coverage; real measurements cannot be rebound to a different backend's independently generated candidate digest. A separate real Git run is required before claiming real-model acceptance on both backends.

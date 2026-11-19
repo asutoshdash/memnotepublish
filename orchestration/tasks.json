@@ -334,7 +334,7 @@
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T18:43:21.276425+00:00",
       "base_revision": "86e3c6ae7c52434180d763f2e800093f5152d169",
-      "blocker": "Explicit filesystem suite v3 completed: observed scores 6/36 versus32/36 but paired interval[-0.061878053477463224,1] does not establish frozen zero-quality-loss bound. Exploratory correlated tasks; approval ineligible. Human publication, later consumption, rollback and real Git acceptance remain incomplete."
+      "blocker": "Lifecycle v4 source and independent review are complete, but Codex CLI0.169 app-server exposes configured model state rather than per-turn executed-model attestation, so real measurements fail closed. Completion requires a supported execution identity source, separately authorized independent SQLite/Git runs (147 turns each maximum), eligible StageA/B evidence, exact human approval/publication at four gates, later-session application and verified rollback."
     },
     {
       "id": "W09",
@@ -845,20 +845,25 @@
         "Use official documented runtime metadata to bind actual execution model/config; fail closed for unavailable or mismatched identity.",
         "Test runtime protocol changes and provide root bounded real probe instructions; no model calls by worker."
       ],
-      "status": "blocked",
-      "owner": "/root/w08_runtime",
-      "attempt": 2,
+      "status": "review",
+      "owner": "/root/w24_runtime",
+      "attempt": 5,
       "evidence": [
         "See docs/acceptance-status.md and docs/acceptance/W08.md.",
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings.",
         "Exactly one live capture: requested gpt-6.1-sol, observedModel null; no evaluation calls or retries.",
-        "Attempt2 fresh0.167.1 schemas unchanged; local mock response model differed while telemetry retained requested model. No real calls; see docs/acceptance-status.md."
+        "Attempt2 fresh0.167.1 schemas unchanged; local mock response model differed while telemetry retained requested model. No real calls; see docs/acceptance-status.md.",
+        "Attempt3 Codex0.169 app-server v2 implementation: typecheck passed; test:codex18/18 passed; no real calls. Integrated review pending.",
+        "Attempt4 addressed W45 protocol/config binding findings; typecheck and test:codex29/29 passed; no real calls. Re-review pending.",
+        "No-turn real app-server probe resolved gpt-6.1-sol/openai/null-tier/medium and one global instruction source; no inference. Attempt5 binds exact instruction-source path/digest.",
+        "Attempt5 typecheck passed; Codex integration31/31 passed. Exact ordered source path/digest is bound into agentConfigDigest and revalidated before every cell. No real calls.",
+        "Attempt6 independent review confirmed Codex0.169 thread model is configured/persisted state, not per-turn execution telemetry. Runner now records configuredModel separately, observedModel null, executionIdentityAttested false, and refuses all non-simulated measurements. Settings drift and incomplete/hostile item lifecycles fail closed; test:codex35/35 passed.",
+        "Final integrated npm run verify passed typecheck/build,15 orchestration,100 unit,175 integration and5 browser tests (295 total). No real calls or publication."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
-      "started_at": "2026-11-12T15:21:35.414633+00:00",
-      "base_revision": "42576b7bf250df110c8c121638292699e09abf4e",
-      "blocker": "Installed0.167.1 has no universal execution-model metadata; mock response model differs while telemetry repeats requested model."
+      "started_at": "2026-11-18T18:06:56Z",
+      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63"
     },
     {
       "id": "W25",
@@ -878,19 +883,22 @@
         "Freeze scenario, tasks, graders, policy and run budget before real outputs; preserve separate simulated and real artifacts.",
         "Trace experience/capture/evaluation/review/consumption/rollback with human publication gates on both backends and honest inconclusive results."
       ],
-      "status": "blocked",
-      "owner": "/root/w08_acceptance",
-      "attempt": 1,
+      "status": "review",
+      "owner": "/root/w25_acceptance",
+      "attempt": 3,
       "evidence": [
         "See docs/acceptance-status.md and docs/acceptance/W08.md.",
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings.",
-        "Nine synthetic acceptance tests passed, including both 72-cell backend matrices; not evidence of model benefit."
+        "Nine synthetic acceptance tests passed, including both 72-cell backend matrices; not evidence of model benefit.",
+        "Attempt2 added fail-closed review-step and later-session consume; focused acceptance9/9 and typecheck passed. No model calls or publication.",
+        "Attempt3 added versioned two-stage lifecycle: StageA12 tasks/72 cells, StageB8 tasks/72 cells, later application, two approvals/publications and rollback; test:acceptance25/25 passed on frozen source. No real calls or publication.",
+        "W46 reproduced mutable-completion and partial-plan bypasses. Root fixes derive completion from authoritative domain evidence and validate the exact complete plan before cells; hostile regressions added. Typecheck and acceptance27/27 passed.",
+        "Final integrated npm run verify passed295 checks/tests; W46 current-tree review found no lifecycle security/publication blocker and cleared bounded timeout reliability after focused follow-up. No model calls or publication."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
-      "started_at": "2026-11-12T09:34:02.499692+00:00",
-      "base_revision": "6f9552aecf883fe91bb5a40254f60b0a5f5a209f",
-      "blocker": "Full real evaluation, publication, consumption and rollback remain unverified. CLI identity blocked; separate Responses path awaits explicit credentials/model/budget confirmation."
+      "started_at": "2026-11-18T18:06:56Z",
+      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63"
     },
     {
       "id": "W26",
@@ -907,10 +915,18 @@
       "acceptance": [
         "Include operational records,credentials,authoritative store and hook guards; quiesced authenticated backup/restore verified on both backends."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root/w26_workspace_admin",
+      "attempt": 1,
+      "evidence": [
+        "Focused workspace administration6/6 and domain administration5/5 passed. HMAC inventory, rotated credentials, safe modes and symlink rejection added.",
+        "W45 independent re-review found no blocking findings. Integrated npm run verify passed 289 checks/tests plus typecheck/build.",
+        "Fresh review found the manifest HMAC key inside the archive and application.sqlite validation after open. Fix excludes the administrator secret from backup, reconstructs it from the independently supplied restore credential, and validates before SQLite side effects. Focused administration8/8 and typecheck passed; W45 re-review cleared both findings.",
+        "Final integrated npm run verify passed295 checks/tests; no model calls or publication."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-18T18:06:56Z",
+      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63"
     },
     {
       "id": "W27",
@@ -928,10 +944,16 @@
       "acceptance": [
         "Retirement produces an evaluated reviewable candidate preserving history; rotate credentials without granting agent reviewer rights."
       ],
-      "status": "todo",
-      "owner": null,
-      "attempt": 0,
-      "evidence": []
+      "status": "review",
+      "owner": "/root/w27_retire_rotate",
+      "attempt": 1,
+      "evidence": [
+        "Focused domain administration5/5 and workspace administration6/6 passed; application/CLI integration covers reviewer-only retirement and rotation.",
+        "W45 independent re-review found no blocking findings. Integrated npm run verify passed 289 checks/tests plus typecheck/build."
+      ],
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-18T18:06:56Z",
+      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63"
     },
     {
       "id": "W28",
@@ -1520,6 +1542,86 @@
       "started_at": "2026-11-14T14:50:02+05:30",
       "base_revision": "763a1a33e818d038e9c583969c3dd05ab1c9a3df",
       "verified_revision": "976f0f51e18c0f4792115fc57d06f862d7ff5145"
+    },
+    {
+      "id": "W45",
+      "role": "reviewer",
+      "title": "Review runtime identity and workspace administration",
+      "depends_on": [
+        "W07"
+      ],
+      "allowed_paths": [],
+      "owner": "/root/w45_review",
+      "acceptance": [
+        "Independently review W24 app-server identity controls and W26/W27 authorization, immutability, backup/restore, rotation and retirement integration.",
+        "Run focused regressions without model calls and report blocking findings before completion."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 2,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-18T18:06:56Z",
+      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63",
+      "evidence": [
+        "Attempt1 reproduced six blockers: unbound resolved Codex config, incomplete tool/request and early-turn validation, unauthenticated backup inventory/modes, symlinked credential escape, and missing credential durability/error typing. No model calls or edits.",
+        "Attempt2 cleared W24/W26/W27 after fixes. Final W25 follow-up cleared HMAC, authoritative consumption/rollback evidence, exact plan and instruction-source binding. No model calls.",
+        "Fresh current-tree review found four issues: configured model overstated as observed identity, unhandled settings/item lifecycle drift, backup HMAC secret included in archive, and SQLite symlink validation after open. Re-review cleared all source findings after fail-closed runtime and backup fixes; Codex execution telemetry remains an external W24/W08 blocker. Codex35/35, administration8/8 and domain17/17 focused checks passed."
+      ],
+      "review_targets": [
+        "W24",
+        "W26",
+        "W27"
+      ],
+      "read_paths": [
+        "src/adapters/codex/",
+        "src/administration/",
+        "src/domain/",
+        "src/contracts/application.ts",
+        "src/cli/main.ts",
+        "src/index.ts",
+        "tests/adapters/codex/",
+        "tests/administration/",
+        "tests/domain/administration/"
+      ]
+    },
+    {
+      "id": "W46",
+      "role": "reviewer",
+      "title": "Review complete W08 two-stage lifecycle harness",
+      "depends_on": [
+        "W06",
+        "W07"
+      ],
+      "allowed_paths": [],
+      "owner": "/root/w46_review",
+      "acceptance": [
+        "Independently verify v4 source/task independence, freeze and budgets, Stage A/B runner bindings, explicit human gates, later-session evidence distinctions, both-backend isolation and rollback.",
+        "Ensure test-only real-shaped evidence cannot be invoked by production CLI or reported as model benefit; no real model calls."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 2,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-19T00:01:00Z",
+      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63",
+      "evidence": [
+        "Attempt1 reproduced mutable completion and partial-plan bypasses; both were fixed with hostile regressions.",
+        "Final focused re-review found no blockers: lifecycle state is administrator-HMAC authenticated; Stage B and completion query authoritative pins/traces/releases/head; exact plan and instruction-source bindings remain intact.",
+        "Typecheck, lifecycle-v4 5/5, acceptance27/27 and integrated verify289 passed. No real model calls or non-test publication.",
+        "Fresh review found no lifecycle security/publication blocker. Persistence-heavy acceptance cases exceeded old30s/60s test limits without assertion failures; bounded120s limits were added. Follow-up cleared the reliability finding; no production behavior or model budget changed."
+      ],
+      "review_targets": [
+        "W25"
+      ],
+      "read_paths": [
+        "src/acceptance/",
+        "tests/acceptance/",
+        "docs/acceptance/",
+        "src/adapters/codex/runner.ts",
+        "src/evaluation/",
+        "src/domain/",
+        "package.json"
+      ]
     }
   ]
 }

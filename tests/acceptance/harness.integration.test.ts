@@ -2,7 +2,7 @@ import { mkdtemp, rm, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { capture, inspect, prepare, run, type RunnerFactory } from '../../src/acceptance/index.js';
+import { capture, consume, inspect, prepare, reviewStep, run, type RunnerFactory } from '../../src/acceptance/index.js';
 import { digest, Measurement } from '../../src/contracts/index.js';
 import { fixtures, training } from '../../src/acceptance/scenario.js';
 import { openWorkspace, type DraftRecord } from '../../src/domain/index.js';
@@ -38,6 +38,8 @@ describe('W08 synthetic protocol acceptance, never model-benefit evidence', () =
     expect(evaluation.report.measurements).toHaveLength(72);
     expect(evaluation.report.eligibleForApproval).toBe(false);
     expect(result.stages.w08Complete).toBe(false);
+    await expect(reviewStep(dir, join(dir, 'workspace/credentials/reviewer.token'), 'test', 'synthetic_publish')).rejects.toThrow('Synthetic evidence');
+    await expect(consume(dir)).rejects.toThrow('Publish an eligible release');
     await run(dir, join(dir, 'workspace/credentials/reviewer.token'), false, runner.factory);
     expect(runner.calls).toHaveLength(73);
   });

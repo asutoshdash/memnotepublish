@@ -1,6 +1,6 @@
 # Implementation work packages
 
-The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W07 and W17 are implemented with independent review. W19/W20 decomposed transports, W22 integrated dashboard serving/builds/demos, and W23 reviewed W06/W07/W22. W08 still requires real-loop evidence and remaining workspace-administration work; synthetic checks do not demonstrate model benefit. See docs/progress.md for the tested checkpoint and limitations.
+The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W07 and W17 are implemented with independent review. W19/W20 decomposed transports, W22 integrated dashboard serving/builds/demos, and W23 reviewed W06/W07/W22. The current working tree implements the remaining workspace administration and complete W08 v4 harness. W08 remains blocked because installed Codex app-server metadata attests configured state, not the per-turn executed model; eligible real-loop evidence and human publication/rollback gates therefore remain outstanding. Synthetic checks do not demonstrate model benefit. See docs/progress.md for the tested checkpoint and limitations.
 
 Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchable work. The root alone updates the board. Task packets provide paths and acceptance criteria.
 
@@ -31,7 +31,7 @@ After installing the locked dependencies with `npm ci`, run `npm run verify` bef
 | W07 | `npm run test:codex`, `npm run demo:codex` on both backends; documented hook trust, isolation and missing runtime-model metadata limits |
 | W31/W32 | `test:responses` and acceptance integration cover the separate API path, frozen request/token budgets and explicit runtime gates; no API calls without separately confirmed credentials and budget |
 | W29 | `npm run demo:cuj` on SQLite and Git; continuous synthetic protocol fixture with report/readback, plus `test:cuj` included in integration; does not satisfy W08 real-model acceptance |
-| W08 | Separately authorize and record a real-model acceptance procedure with exact configuration and evidence artifacts; missing runtime identity prevents publication-grade measurements |
+| W08 | Separately authorize and record independent SQLite/Git lifecycle-v4 runs (147 turns each maximum) with exact app-server configuration and instruction-source binding; inspect and explicitly approve each eligible stage before publication and rollback |
 | W09–W12 | Add scheduler, weighting and governance regression tests; extend browser acceptance and demonstrate the applicable milestone story |
 
 `verify` verifies the implemented libraries, domain, CLI, transports, dashboard and synthetic adapter protocols, not demonstrated model benefit. Do not silently skip a required future gate to obtain a green result. Real model evaluations must remain separate from the default verification command. The [end-user CLI walkthrough](cli-walkthrough.md) is part of acceptance: it must remain runnable and must never turn synthetic examples into publication-eligible evidence. See [testing instructions](testing.md).

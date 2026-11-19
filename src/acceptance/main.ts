@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { acceptanceArguments } from './arguments.js';
-import { capture, inspect, prepare, run } from './index.js';
+import { capture, consume, inspect, prepare, reviewStep, run } from './index.js';
+import { captureLifecycleStage, consumeLifecycleStageA, inspectLifecycle, prepareLifecycle, reviewLifecycleStage, rollbackLifecycle, runLifecycleStage } from './lifecycle.js';
 try {
   const { values, positionals } = acceptanceArguments(process.argv.slice(2));
   if (!values.directory) throw new Error('--directory is required');
@@ -15,8 +16,20 @@ try {
       result = await run(values.directory, values['reviewer-file'], values['allow-real'] ?? false, undefined, { budgetConfirmed: values['confirm-budget'] ?? false }); break;
     case 'inspect': result = await inspect(values.directory); break;
     case 'review-step':
-    case 'consume': throw new Error('This acceptance increment stops before publication and consumption. Inspect exact candidate/report first; human approval and qualified real evidence are prerequisites. W08 remains incomplete.');
-    default: throw new Error('Commands: prepare, capture, run, inspect, review-step, consume');
+      if (!values['reviewer-file'] || !values.reason || !values.request) throw new Error('review-step requires --reviewer-file, --reason and --request after human inspection');
+      result = await reviewStep(values.directory, values['reviewer-file'], values.reason, values.request); break;
+    case 'consume': result = await consume(values.directory); break;
+    case 'lifecycle-prepare': result = await prepareLifecycle({ directory: values.directory, backend: (values.backend ?? 'sqlite') as 'sqlite'|'git', model: values.model!, modelProvider: values['model-provider']!, serviceTier: values['service-tier'] === 'none' ? null : values['service-tier']!, reasoningEffort: values['reasoning-effort']!, instructionSourcePaths: values['instruction-source']! }); break;
+    case 'lifecycle-capture-a': result = await captureLifecycleStage(values.directory, 'a', values['allow-real'] ?? false); break;
+    case 'lifecycle-run-a': if (!values['reviewer-file']) throw new Error('lifecycle-run-a requires --reviewer-file'); result = await runLifecycleStage(values.directory, 'a', values['reviewer-file'], values['allow-real'] ?? false); break;
+    case 'lifecycle-review-a': if (!values['reviewer-file'] || !values.reason || !values.request) throw new Error('lifecycle-review-a requires --reviewer-file, --reason and --request'); result = await reviewLifecycleStage(values.directory, 'a', values['reviewer-file'], values.reason, values.request); break;
+    case 'lifecycle-consume-a': result = await consumeLifecycleStageA(values.directory, values['allow-real'] ?? false); break;
+    case 'lifecycle-capture-b': result = await captureLifecycleStage(values.directory, 'b', values['allow-real'] ?? false); break;
+    case 'lifecycle-run-b': if (!values['reviewer-file']) throw new Error('lifecycle-run-b requires --reviewer-file'); result = await runLifecycleStage(values.directory, 'b', values['reviewer-file'], values['allow-real'] ?? false); break;
+    case 'lifecycle-review-b': if (!values['reviewer-file'] || !values.reason || !values.request) throw new Error('lifecycle-review-b requires --reviewer-file, --reason and --request'); result = await reviewLifecycleStage(values.directory, 'b', values['reviewer-file'], values.reason, values.request); break;
+    case 'lifecycle-rollback': if (!values['reviewer-file'] || !values.reason || !values.request) throw new Error('lifecycle-rollback requires --reviewer-file, --reason and --request'); result = await rollbackLifecycle(values.directory, values['reviewer-file'], values.request, values.reason); break;
+    case 'lifecycle-inspect': result = await inspectLifecycle(values.directory); break;
+    default: throw new Error('Unknown acceptance command');
   }
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
 } catch (error) { process.stderr.write((error instanceof Error ? error.message : 'Acceptance command failed') + '\n'); process.exitCode = 1; }

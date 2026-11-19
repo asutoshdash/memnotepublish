@@ -7,6 +7,8 @@ import { ApplicationCommand, InitializeWorkspace } from '../contracts/applicatio
 import { NoteContent, digest } from '../contracts/index.js';
 import { validateEvaluationPlan, runEvaluation } from '../evaluation/index.js';
 import { initializeWorkspace, openWorkspace } from '../domain/index.js';
+import { rotateCredential } from '../domain/rotation.js';
+import { backupWorkspace, restoreWorkspace } from '../administration/index.js';
 import { onboardProject, doctorProject, configureProjectHooks, addProjectNote } from '../project/onboarding.js';
 import { prepareProjectEvaluation, runProjectEvaluation, inspectProjectEvaluation } from '../project/evaluation.js';
 
@@ -23,6 +25,8 @@ Common options:
 
 Workspace and examples:
   init --project ID [--backend sqlite|git] [--policy FILE]
+  workspace backup --destination DIR
+  workspace restore --source DIR
   example --out DIR --project ID
   status
 
@@ -45,7 +49,11 @@ Drafts:
   draft list
   draft show --candidate ID
   draft edit --candidate ID --version N --file note.json
+  draft retire --note ID [--note ID ...]
   draft reject --candidate ID --version N --reason TEXT
+
+Administration:
+  credential rotate --role administrator|reviewer|agent
 
 Evaluation and review (reviewer credential required):
   evaluation plan --candidate ID --version N --suite FILE --runner FILE --simulated|--real
@@ -92,6 +100,8 @@ const optionTypes = {
   prerequisite: { type: 'string', multiple: true }, exception: { type: 'string', multiple: true },
   spec: { type: 'string' }, directory: { type: 'string' }, 'allow-real': { type: 'boolean' },
   'confirm-budget': { type: 'boolean' }, 'confirm-inputs': { type: 'boolean' },
+  note: { type: 'string', multiple: true }, role: { type: 'string' },
+  destination: { type: 'string' },
 } as const;
 
 type Options = ReturnType<typeof argumentsFor>['values'];
@@ -213,6 +223,7 @@ async function command(options: Options, words: string[]): Promise<ApplicationCo
     case 'draft show': allow(options, ['candidate']); value = { command: 'draft.show', candidateId: required(options, 'candidate') }; break;
     case 'draft add': allow(options, ['file']); value = { command: 'draft.submit', content: await jsonFile(options, 'file') }; break;
     case 'draft edit': allow(options, ['candidate', 'version', 'file']); value = { command: 'draft.edit', ...candidateVersion(), content: await jsonFile(options, 'file') }; break;
+    case 'draft retire': allow(options, ['note']); value = { command: 'draft.retire', retiredNoteIds: options.note ?? [] }; break;
     case 'draft reject': allow(options, ['candidate', 'version', 'reason']); value = { command: 'draft.reject', ...candidateVersion(), reason: required(options, 'reason') }; break;
     case 'evaluation plan': {
       allow(options, ['candidate', 'version', 'suite', 'runner', 'simulated', 'real']);
@@ -245,6 +256,17 @@ async function main() {
   else if (key === 'init') {
     allow(options, ['project', 'backend', 'policy'], false);
     value = await initializeWorkspace(workspace, InitializeWorkspace.parse({ projectId: required(options, 'project'), backend: options.backend ?? 'sqlite', ...(options.policy === undefined ? {} : { policy: await jsonFile(options, 'policy') }) }));
+  } else if (key === 'workspace backup') {
+    allow(options, ['destination']);
+    value = await backupWorkspace({ workspace, destination: required(options, 'destination'), administratorCredential: await credential(options) });
+  } else if (key === 'workspace restore') {
+    allow(options, ['source']);
+    value = await restoreWorkspace({ source: required(options, 'source'), workspace, administratorCredential: await credential(options) });
+  } else if (key === 'credential rotate') {
+    allow(options, ['role']);
+    const role = required(options, 'role');
+    if (!['administrator', 'reviewer', 'agent'].includes(role)) throw new CliError('invalid-input', 'Choose administrator, reviewer or agent for --role.');
+    value = rotateCredential({ workspace, administratorCredential: await credential(options), targetRole: role as 'administrator' | 'reviewer' | 'agent' });
   } else {
     let parsed: ApplicationCommand | undefined;
     if (key === 'evaluation simulate') allow(options, ['candidate', 'version']);

@@ -90,41 +90,115 @@ it('prints proposed hooks without installing them and safely handles malformed C
 });
 
 const task = { taskId: 'held_out', prompt: 'Return the word correct.', grade: (answer: string) => ({ quality: answer === 'correct' ? 1 : 0, criticalFailures: 0 }) };
-async function runnerFixture(mode: 'normal' | 'mismatch' | 'missing' | 'timeout' | 'oversize' | 'failed' | 'malformed' = 'normal', simulated = true) {
+type RunnerMode = 'normal' | 'mismatch' | 'missing' | 'controls' | 'configMismatch' | 'crossConfigMismatch' | 'matchingSource' | 'missingSource' | 'extraSource' | 'mutatedSource' | 'reroute' | 'settingsDrift' | 'tool' | 'hostileStarted' | 'missingItemStart' | 'missingTurnStart' | 'request' | 'stringRequest' | 'foreignItem' | 'foreignUsage' | 'interrupted' | 'dynamicToolCall' | 'collabAgentToolCall' | 'imageView' | 'imageGeneration' | 'sleep' | 'functionCallOutput' | 'unknownFutureItem' | 'timeout' | 'oversize' | 'failed' | 'malformed';
+async function runnerFixture(mode: RunnerMode = 'normal', simulated = true) {
   const dir = await temporary(); const executable = join(dir, 'fake-codex');
-  await writeFile(executable, `#!${process.execPath}\nconst mode=${JSON.stringify(mode)};
+  const instructionSourcePath = executable + '.instructions'; const instructionSourceContent = 'Frozen synthetic global instructions.\n';
+  const usesSource = ['matchingSource', 'missingSource', 'extraSource', 'mutatedSource'].includes(mode);
+  if (usesSource) await writeFile(instructionSourcePath, instructionSourceContent, { mode: 0o600 });
+  await writeFile(executable, `#!${process.execPath}\nconst fs=require('node:fs');const mode=${JSON.stringify(mode)};
 if(process.argv.includes('--version')){console.log('codex-cli 0.167.1');process.exit(0)}
-if(process.env.MEMNOTE_CAPTURE_DISABLED!=='1'||process.env.MEMNOTE_JOB_KIND!=='evaluation'||!process.argv.includes('--ignore-user-config')||!process.argv.includes('hooks'))process.exit(11);
-let input='';process.stdin.on('data',c=>input+=c);process.stdin.on('end',()=>{
- if(input.includes('criticalFailures')||input.includes('grade:'))process.exit(12);
- if(mode==='timeout'){setInterval(()=>{},1000);return}
+if(process.env.MEMNOTE_CAPTURE_DISABLED!=='1'||process.env.MEMNOTE_JOB_KIND!=='evaluation'||!process.argv.includes('app-server')||!process.argv.includes('hooks')||!process.argv.includes('mcp_servers={}'))process.exit(11);
+let input='';
+const send=value=>console.log(JSON.stringify(value));
+const handle=message=>{
+ if(mode==='timeout'){return}
  if(mode==='oversize'){process.stdout.write('x'.repeat(1100000));return}
  if(mode==='failed'){process.exit(7)}
  if(mode==='malformed'){console.log('not json');return}
- console.log(JSON.stringify({type:'thread.started',thread_id:'synthetic_thread',...(mode==='missing'?{}:{model:mode==='mismatch'?'other-model':'fixture-model'})}));
- console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'correct'}}));
- console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:12,output_tokens:3}}));
-});`, { mode: 0o700 });
+ if(message.method==='initialize'){if(!message.params.capabilities.optOutNotificationMethods.includes('thread/started')||!message.params.capabilities.optOutNotificationMethods.includes('item/agentMessage/delta'))process.exit(15);send({id:message.id,result:{userAgent:'codex-app-server/fake',codexHome:'/tmp/fake',platformFamily:'unix',platformOs:'linux'}});return}
+ if(message.method==='initialized'){return}
+ if(message.method==='thread/start'){
+  const p=message.params;
+  if(p.model!=='fixture-model'||p.modelProvider!=='fake-provider'||p.serviceTier!==null||p.cwd===''||p.approvalPolicy!=='never'||p.sandbox!=='read-only'||p.ephemeral!==true||p.config.web_search!=='disabled'||p.config.project_doc_max_bytes!==0||p.config.shell_environment_policy.inherit!=='none'||p.config.model_reasoning_effort!=='medium')process.exit(13);
+  const resolved=mode==='mismatch'?'other-model':'fixture-model';
+  let effort=mode==='configMismatch'?'high':'medium';
+  if(mode==='crossConfigMismatch'){const counter=process.argv[1]+'.count';const count=fs.existsSync(counter)?Number(fs.readFileSync(counter,'utf8')):0;fs.writeFileSync(counter,String(count+1));if(count>0)effort='high'}
+  const source=process.argv[1]+'.instructions';let instructionSources=[];
+  if(['matchingSource','extraSource','mutatedSource'].includes(mode))instructionSources=[source];
+  if(mode==='extraSource')instructionSources.push(source+'.extra');
+  const result={thread:{id:'synthetic_thread',model:mode==='missing'?null:resolved},model:mode==='missing'?null:resolved,modelProvider:'fake-provider',serviceTier:null,cwd:p.cwd,instructionSources,approvalPolicy:'never',sandbox:{type:'readOnly',networkAccess:mode==='controls'},reasoningEffort:effort};
+  send({id:message.id,result});return
+ }
+ if(message.method==='turn/start'){
+  const p=message.params;
+  if(p.threadId!=='synthetic_thread'||p.model!=='fixture-model'||p.serviceTier!==null||p.effort!=='medium'||p.approvalPolicy!=='never'||p.sandboxPolicy.type!=='readOnly'||p.sandboxPolicy.networkAccess!==false||p.input[0].text.includes('criticalFailures')||p.input[0].text.includes('grade:'))process.exit(14);
+  if(mode==='foreignItem')send({method:'item/completed',params:{threadId:'synthetic_thread',turnId:'foreign_turn',item:{type:'agentMessage',id:'foreign',text:'poison'}}});
+  if(mode==='foreignUsage')send({method:'thread/tokenUsage/updated',params:{threadId:'synthetic_thread',turnId:'foreign_turn',tokenUsage:{last:{totalTokens:999999}}}});
+  send({id:message.id,result:{turn:{id:'synthetic_turn',status:'inProgress',items:[]}}});
+  if(mode!=='missingTurnStart')send({method:'turn/started',params:{threadId:'synthetic_thread',turn:{id:'synthetic_turn',status:'inProgress',items:[]}}});
+  if(mode==='reroute')send({method:'model/rerouted',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',fromModel:'fixture-model',toModel:'other-model',reason:'fallback'}});
+  if(mode==='settingsDrift')send({method:'thread/settings/updated',params:{threadId:'synthetic_thread',threadSettings:{model:'other-model'}}});
+  if(mode==='request')send({id:99,method:'item/commandExecution/requestApproval',params:{threadId:'synthetic_thread',turnId:'synthetic_turn'}});
+  if(mode==='stringRequest')send({id:'server-request',method:'item/commandExecution/requestApproval',params:{threadId:'synthetic_thread',turnId:'synthetic_turn'}});
+  if(mode==='hostileStarted')send({method:'item/started',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',item:{type:'commandExecution',id:'hostile-start'}}});
+  if(mode==='tool'){send({method:'item/started',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',item:{type:'commandExecution',id:'tool'}}});send({method:'item/completed',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',item:{type:'commandExecution',id:'tool'}}})}
+  if(['dynamicToolCall','collabAgentToolCall','imageView','imageGeneration','sleep','functionCallOutput','unknownFutureItem'].includes(mode)){send({method:'item/started',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',item:{type:mode,id:'hostile'}}});send({method:'item/completed',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',item:{type:mode,id:'hostile'}}})}
+  send({method:'thread/tokenUsage/updated',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',tokenUsage:{last:{totalTokens:15}}}});
+  const item={type:'agentMessage',id:'answer',text:'correct'};
+  if(mode!=='missingItemStart')send({method:'item/started',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',item}});
+  send({method:'item/completed',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',item}});
+  send({method:'turn/completed',params:{threadId:'synthetic_thread',turn:{id:'synthetic_turn',status:mode==='interrupted'?'interrupted':'completed',items:[item]}}});
+ }
+};
+process.stdin.on('data',chunk=>{input+=chunk;for(;;){const end=input.indexOf('\\n');if(end<0)break;const line=input.slice(0,end);input=input.slice(end+1);if(line.trim())handle(JSON.parse(line))}});`, { mode: 0o700 });
   const artifactDirectory = join(dir, 'artifacts');
-  const runner = await createCodexRunner({ executable, model: 'fixture-model', instructions: 'Answer the task.', tasks: [task], candidate, current: { release, revisions: [revision] }, simulated, allowRealExecution: true, artifactDirectory, timeoutMs: mode === 'timeout' ? 100 : 5000 });
+  const instructionSources = usesSource ? [{ path: instructionSourcePath, contentDigest: digest(instructionSourceContent) }] : [];
+  const runner = await createCodexRunner({ executable, model: 'fixture-model', modelProvider: 'fake-provider', serviceTier: null, reasoningEffort: 'medium', instructionSources, instructions: 'Answer the task.', tasks: [task], candidate, current: { release, revisions: [revision] }, simulated, allowRealExecution: true, artifactDirectory, timeoutMs: mode === 'timeout' ? 100 : 5000 });
   const invocation: RunnerInvocation = { invocationId: `fixture_${mode}`, planDigest: digest('plan'), ...taskFingerprint(task), repeat: 0, condition: 'no-memory', releaseId: null, candidateDigest: null, runner: runner.identity, simulated, captureEnabled: false, isolatedSession: true };
-  return { runner, invocation, artifactDirectory };
+  return { runner, invocation, artifactDirectory, instructionSourcePath };
 }
 it('executes synthetic isolated text tasks with exact fingerprints and records measured usage and honest cost', async () => {
   const { runner, invocation, artifactDirectory } = await runnerFixture();
   expect(await runner.run(invocation)).toMatchObject({ simulated: true, quality: 1, tokens: 15, costUsd: null, toolCalls: 0 });
   const files = await readdir(artifactDirectory); const artifact = JSON.parse(await readFile(join(artifactDirectory, files[0]!), 'utf8'));
-  expect(artifact).toMatchObject({ requestedModel: 'fixture-model', observedModel: 'fixture-model', simulated: true, runnerVersion: 'codex-cli 0.167.1' });
+  expect(artifact).toMatchObject({ requestedModel: 'fixture-model', configuredModel: 'fixture-model', observedModel: null, configuredModelProvider: 'fake-provider', configuredReasoningEffort: 'medium', executionIdentityAttested: false, measurementEligible: true, simulated: true, runnerVersion: 'codex-cli 0.167.1', controls: { protocol: 'codex-app-server-v2', approvalPolicy: 'never', network: false } });
   await expect(runner.run({ ...invocation, inputDigest: digest('changed') })).rejects.toThrow('fingerprint');
   await expect(runner.run({ ...invocation, captureEnabled: true } as unknown as RunnerInvocation)).rejects.toThrow('identity');
   expect(await runner.run({ ...invocation, invocationId: 'candidate_run', condition: 'candidate', candidateDigest: digest(candidate) })).toMatchObject({ condition: 'candidate' });
   expect(await runner.run({ ...invocation, invocationId: 'current_run', condition: 'current', releaseId: release.releaseId })).toMatchObject({ condition: 'current' });
 });
-it('refuses resolved-model mismatch and unavailable model identity for real measurements', async () => {
+it('refuses resolved-model mismatch, unavailable identity and runtime rerouting', async () => {
   const wrong = await runnerFixture('mismatch'); await expect(wrong.runner.run(wrong.invocation)).rejects.toThrow('differs');
   // Fake runtime only: the non-simulated flag exercises the refusal boundary, not model evidence.
-  const missing = await runnerFixture('missing', false); await expect(missing.runner.run(missing.invocation)).rejects.toThrow('Actual model identity unavailable');
-  expect((await readdir(missing.artifactDirectory)).length).toBe(1);
+  const missing = await runnerFixture('missing', false); await expect(missing.runner.run(missing.invocation)).rejects.toThrow();
+  const controls = await runnerFixture('controls', false); await expect(controls.runner.run(controls.invocation)).rejects.toThrow('controls');
+  const configuration = await runnerFixture('configMismatch', false); await expect(configuration.runner.run(configuration.invocation)).rejects.toThrow('configuration');
+  const reroute = await runnerFixture('reroute', false); await expect(reroute.runner.run(reroute.invocation)).rejects.toThrow('rerouted');
+  const configuredOnly = await runnerFixture('normal', false); await expect(configuredOnly.runner.run(configuredOnly.invocation)).rejects.toThrow('does not attest per-turn execution model identity');
+  const artifact = JSON.parse(await readFile(join(configuredOnly.artifactDirectory, (await readdir(configuredOnly.artifactDirectory))[0]!), 'utf8'));
+  expect(artifact).toMatchObject({ configuredModel: 'fixture-model', observedModel: null, executionIdentityAttested: false, measurementEligible: false });
+});
+it('binds provider, service tier and reasoning effort in identity and rejects cross-invocation drift', async () => {
+  const { runner, invocation } = await runnerFixture('crossConfigMismatch');
+  expect(await runner.run(invocation)).toMatchObject({ quality: 1 });
+  await expect(runner.run({ ...invocation, invocationId: 'second_configuration' })).rejects.toThrow('configuration');
+});
+it('accepts only the exact ordered frozen instruction-source snapshot', async () => {
+  const matching = await runnerFixture('matchingSource'); expect(await matching.runner.run(matching.invocation)).toMatchObject({ quality: 1 });
+  const missing = await runnerFixture('missingSource'); await expect(missing.runner.run(missing.invocation)).rejects.toThrow('instruction sources');
+  const extra = await runnerFixture('extraSource'); await expect(extra.runner.run(extra.invocation)).rejects.toThrow('instruction sources');
+});
+it('re-reads frozen instruction source digests before every cell', async () => {
+  const fixture = await runnerFixture('mutatedSource');
+  expect(await fixture.runner.run(fixture.invocation)).toMatchObject({ quality: 1 });
+  await writeFile(fixture.instructionSourcePath, 'Changed after runner identity was frozen.\n');
+  await expect(fixture.runner.run({ ...fixture.invocation, invocationId: 'mutated_instruction_source' })).rejects.toThrow('instruction source changed');
+  expect((await readdir(fixture.artifactDirectory)).length).toBe(1);
+});
+it.each(['request', 'stringRequest', 'foreignItem', 'foreignUsage', 'interrupted', 'settingsDrift', 'missingItemStart', 'missingTurnStart'] as const)('fails closed on app-server %s results', async mode => {
+  const { runner, invocation } = await runnerFixture(mode, false); await expect(runner.run(invocation)).rejects.toThrow();
+});
+it.each(['dynamicToolCall', 'collabAgentToolCall', 'imageView', 'imageGeneration', 'sleep', 'functionCallOutput', 'unknownFutureItem'] as const)('rejects tool-capable or unknown %s items', async mode => {
+  const { runner, invocation } = await runnerFixture(mode); await expect(runner.run(invocation)).rejects.toThrow('Unexpected Codex app-server item type');
+});
+it('rejects unexpected model-visible tool execution before producing a measurement artifact', async () => {
+  const used = await runnerFixture('tool'); await expect(used.runner.run(used.invocation)).rejects.toThrow('Unexpected Codex app-server item type');
+  expect(await readdir(used.artifactDirectory)).toEqual([]);
+});
+it('rejects a hostile item as soon as its lifecycle starts', async () => {
+  const used = await runnerFixture('hostileStarted'); await expect(used.runner.run(used.invocation)).rejects.toThrow('Unexpected Codex app-server item type');
+  expect(await readdir(used.artifactDirectory)).toEqual([]);
 });
 it.each(['timeout', 'oversize', 'failed', 'malformed'] as const)('bounds %s subprocess failures without returning a measurement', async mode => {
   const { runner, invocation } = await runnerFixture(mode); await expect(runner.run(invocation)).rejects.toThrow();
@@ -133,8 +207,7 @@ it('requires explicit real execution opt-in before launching any runtime', async
   await expect(createCodexRunner({ model: 'x', instructions: 'x', tasks: [], simulated: false, artifactDirectory: '/unused' })).rejects.toThrow('explicit opt-in');
 });
 it('freezes public and internal runner identity against external metadata mutation', async () => {
-  // A fake executable with the real flag exercises integrity, not a real model.
-  const { runner, invocation } = await runnerFixture('normal', false);
+  const { runner, invocation } = await runnerFixture('normal');
   expect(Object.isFrozen(runner.identity)).toBe(true);
   expect(() => Object.assign(runner.identity, { model: 'notactual' })).toThrow();
   const forged = { ...invocation, runner: { ...runner.identity, model: 'notactual' } };

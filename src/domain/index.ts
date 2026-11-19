@@ -12,6 +12,7 @@ import { createEvaluationPlan, evaluateMeasurements, validateEvaluationPlan } fr
 import type { EvaluationPlan, Report } from '../evaluation/index.js';
 import { SQLiteMemoryStore } from '../storage/sqlite/index.js';
 import { GitMemoryStore } from '../storage/git/index.js';
+import { createRetirementDraft } from './retirement.js';
 
 export class DomainError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = 'DomainError'; }
@@ -205,6 +206,16 @@ class Application implements WorkspaceApplication {
         this.require(principal, ['agent', 'reviewer']); const draft = this.editable(command.candidateId, command.expectedVersion); const revision = this.revision(command.content, principal);
         draft.candidate.revisions = draft.candidate.revisions.filter(r => r.content.noteId !== revision.content.noteId); draft.candidate.revisions.push(revision); draft.candidate.version++;
         this.invalidate(draft); this.db.transaction(() => { this.saveDraft(draft); this.audit(principal, command.command, { candidateId: command.candidateId, version: draft.candidate.version }); }).immediate(); return draft;
+      }
+      case 'draft.retire': {
+        this.require(principal, ['reviewer']);
+        const baseHead = await this.head();
+        if (baseHead.releaseId === null) return fail('conflict', 'Retirement requires an approved active release');
+        const release = await this.approvedRelease(baseHead.releaseId);
+        const revisions = await this.currentClosure(baseHead);
+        const draft = createRetirementDraft({ projectId: this.config.projectId, principal, baseHead, release, revisions, retiredNoteIds: command.retiredNoteIds });
+        this.db.transaction(() => { this.saveDraft(draft); this.audit(principal, command.command, { candidateId: draft.candidate.candidateId, retiredNoteIds: draft.candidate.retiredNoteIds }); }).immediate();
+        return draft;
       }
       case 'draft.reject': {
         this.require(principal, ['reviewer']); const draft = this.editable(command.candidateId, command.expectedVersion);

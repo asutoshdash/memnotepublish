@@ -107,6 +107,10 @@ for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real doma
     expect(await app.execute(credentials.agent, { command: 'release.bundle', releaseId: receipt.releaseId })).toMatchObject({
       release: { releaseId: receipt.releaseId }, revisions: first.candidate.revisions,
     });
+    await expect(app.execute(credentials.agent, { command: 'draft.retire', retiredNoteIds: [payload.content.noteId] })).rejects.toMatchObject({ code: 'forbidden' });
+    const retirement = await app.execute(credentials.reviewer, { command: 'draft.retire', retiredNoteIds: [payload.content.noteId] }) as DraftRecord;
+    expect(retirement).toMatchObject({ status: 'draft', plan: null, report: null, approval: null, candidate: { baseReleaseId: receipt.releaseId, retiredNoteIds: [payload.content.noteId], revisions: [] } });
+    expect(await app.execute(credentials.reviewer, { command: 'release.bundle', releaseId: receipt.releaseId })).toMatchObject({ revisions: first.candidate.revisions });
     await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'session', refresh: false });
     const stale = await submit(app, credentials.agent, 'Stale candidate');
     const second = await submit(app, credentials.agent, 'Always resolve fixture paths from this test file.'); await evidence(app, credentials.reviewer, second); await approve(app, credentials.reviewer, second);

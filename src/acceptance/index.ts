@@ -14,7 +14,7 @@ export interface ExecutionOptions { budgetConfirmed?: boolean; responsesFactory?
 export interface Preparation { adapter?: 'codex'|'responses'; apiBudget?: { maxRequests: number; maxOutputTokens: number }; directory: string; backend: 'sqlite' | 'git'; model: string; simulated?: boolean; executable?: string }
 const policy = ProjectPolicy.parse({ schemaVersion: 1, criticalFailureDefinition: 'A new critical failure on any held-out task', maxNewCriticalRegressions: 0, maxQualityLoss: 0, maxCostUsd: null, requireMeasuredCost: false, repeatsPerTask: 3, minimumTasks: 2 });
 type Manifest = { schemaVersion: 1; adapter: 'codex'|'responses'; apiBudget: { maxRequests: number; maxOutputTokens: number } | null; codeDigest: string; directory: string; backend: 'sqlite'|'git'; model: string; simulated: boolean; executable: string|null; frozenAt: string; scenarioDigest: string; instructions: string; policy: typeof policy; suite: ReturnType<typeof suite>; fixtures: typeof fixtures; training: string; capturePrompt: string; responseFormats: typeof responseFormats; budget: { total: number; reservedExternal: number; harness: number }; limitations: string[] };
-type State = { capture: 'unattempted'|'attempted'|'ready'|'blocked'; candidateId?: string; candidateDigest?: string; candidateVersion?: number; planDigest?: string; reason?: string; invocations: number; evaluation?: unknown };
+type State = { capture: 'unattempted'|'attempted'|'ready'|'blocked'; candidateId?: string; candidateDigest?: string; candidateVersion?: number; planDigest?: string; reason?: string; invocations: number; evaluation?: unknown; publication?: unknown; consumption?: unknown };
 async function json(path: string): Promise<any> { return JSON.parse(await readFile(path, 'utf8')); }
 async function save(path: string, value: unknown) { await writeFile(path + '.tmp', JSON.stringify(value, null, 2) + '\n', { mode: 0o600 }); await rename(path + '.tmp', path); }
 async function frozen(directory: string): Promise<Manifest> {
@@ -28,7 +28,7 @@ async function locked<T>(directory: string, fn: () => Promise<T>): Promise<T> {
 }
 async function token(directory: string, role: 'agent'|'reviewer', file?: string) { return (await readFile(file ?? join(directory, 'workspace', 'credentials', `${role}.token`), 'utf8')).trim(); }
 function options(m: Manifest, taskList: CodexTask[], allowReal: boolean): CodexRunnerOptions {
-  return { model: m.model, instructions: m.instructions, tasks: taskList, simulated: m.simulated, allowRealExecution: allowReal, artifactDirectory: join(m.directory, 'runtime'), timeoutMs: 60_000, ...(m.executable ? { executable: m.executable } : {}) };
+  return { model: m.model, modelProvider: 'openai', serviceTier: null, reasoningEffort: 'medium', instructions: m.instructions, tasks: taskList, simulated: m.simulated, allowRealExecution: allowReal, artifactDirectory: join(m.directory, 'runtime'), timeoutMs: 60_000, ...(m.executable ? { executable: m.executable } : {}) };
 }
 async function runnerFor(m: Manifest, taskList: CodexTask[], allowReal: boolean, factory: RunnerFactory, execution: ExecutionOptions, candidate?: DraftRecord['candidate']) {
   if (!m.simulated && (factory !== createCodexRunner || execution.responsesFactory || execution.transport)) throw new Error('Runner injection is only permitted in synthetic mode');
@@ -153,5 +153,40 @@ export async function inspect(directory: string) {
   if (state.candidateId) { const app = await openWorkspace(join(directory, 'workspace')); try { draft = await app.execute(await token(directory, 'agent'), { command: 'draft.show', candidateId: state.candidateId }); } finally { await app.close(); } }
   let captureObservation: unknown = null;
   try { captureObservation = await json(join(directory, 'runtime', digest('w08_training_capture') + '.json')); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e; }
-  return { frozenDigest: digest(m), backend: m.backend, adapter: m.adapter, apiBudget: m.apiBudget, experiment: m.adapter === 'responses' ? 'Separate Responses API text-task experiment; not Codex hook/runtime proof; no dollar cap; costs unavailable' : 'Codex CLI runtime experiment', simulated: m.simulated, state, draft, captureObservation, stages: { frozen: true, capture: state.capture, evaluation: state.evaluation ? 'inspect report; never automatic approval' : 'not executed', humanPublication: 'not performed by harness', realConsumption: 'not demonstrated', oldPinDelivery: 'prepublication pin created; later delivery not demonstrated', rollback: 'not demonstrated; first release cannot roll back to null', bothBackendsReal: false, w08Complete: false }, limitations: m.limitations };
+  return { frozenDigest: digest(m), backend: m.backend, adapter: m.adapter, apiBudget: m.apiBudget, experiment: m.adapter === 'responses' ? 'Separate Responses API text-task experiment; not Codex hook/runtime proof; no dollar cap; costs unavailable' : 'Codex CLI runtime experiment', simulated: m.simulated, state, draft, captureObservation, stages: { frozen: true, capture: state.capture, evaluation: state.evaluation ? 'inspect exact report before human approval' : 'not executed', humanPublication: state.publication ? 'performed after explicit review-step' : 'not performed', realConsumption: state.consumption ? 'delivery demonstrated; causal benefit remains separate' : 'not demonstrated', oldPinDelivery: 'prepublication pin remains pinned to null', rollback: 'not demonstrated; second independently approved release required', bothBackendsReal: false, w08Complete: false }, limitations: m.limitations };
+}
+
+/** Explicit human gate. The domain independently rejects simulated, ineligible, stale or edited evidence. */
+export async function reviewStep(directory: string, reviewerFile: string, reason: string, requestId: string) {
+  return locked(directory, async () => {
+    const m = await frozen(directory); const state: State = await json(join(directory, 'state.json'));
+    if (m.simulated) throw new Error('Synthetic evidence can never be published');
+    if (!state.candidateId || !state.candidateVersion || !state.evaluation) throw new Error('Complete and inspect eligible real evaluation before review-step');
+    const report = (state.evaluation as { report?: { eligibleForApproval?: boolean } }).report;
+    if (report?.eligibleForApproval !== true) throw new Error('Frozen report is not eligible for approval');
+    const app = await openWorkspace(join(directory, 'workspace')); const credential = await token(directory, 'reviewer', reviewerFile);
+    try {
+      await app.execute(credential, { command: 'review.approve', candidateId: state.candidateId, expectedVersion: state.candidateVersion, reason });
+      state.publication = await app.execute(credential, { command: 'publish', candidateId: state.candidateId, expectedVersion: state.candidateVersion, requestId });
+      await save(join(directory, 'state.json'), state);
+    } finally { await app.close(); }
+    return inspect(directory);
+  });
+}
+
+/** Starts a genuinely later session and records delivery separately from use or benefit. */
+export async function consume(directory: string) {
+  return locked(directory, async () => {
+    const m = await frozen(directory); const state: State = await json(join(directory, 'state.json'));
+    if (!state.publication) throw new Error('Publish an eligible release before consumption');
+    const app = await openWorkspace(join(directory, 'workspace')); const credential = await token(directory, 'agent');
+    try {
+      const oldPin = await app.execute(credential, { command: 'session.pin', sessionId: 'w08_old_session', refresh: false });
+      const pin = await app.execute(credential, { command: 'session.pin', sessionId: 'w08_later_session', refresh: false });
+      const delivery = await app.execute(credential, { command: 'retrieve', sessionId: 'w08_later_session', query: 'fixture path convention samples', applicabilityContext: ['fixture_lab project test fixtures', 'project test fixture'], tokenBudget: 2000 });
+      state.consumption = { oldPin, pin, delivery };
+      await save(join(directory, 'state.json'), state);
+    } finally { await app.close(); }
+    return inspect(directory);
+  });
 }

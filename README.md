@@ -36,7 +36,7 @@ The local workflow is ready to explore: capture project knowledge, review it, ev
 
 An early exploratory filesystem benchmark showed higher observed correctness with candidate memory (**32/36**, compared with **6/36** without memory) and no new critical regressions. Its conservative task-level interval still included possible quality loss, so this is encouraging early evidence—not proof that memory benefits every task or repository. Memnote keeps uncertain candidates unpublished.
 
-Operational workspace backup/restore, credential rotation, note retirement, automated sleep-time consolidation, and agent-configuration governance remain planned work. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
+Operational workspace backup/restore, credential rotation, and reviewed note retirement are implemented. Automated sleep-time consolidation, explainable outcome feedback, and agent-configuration governance remain planned work. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
 
 ## See the whole journey locally
 
@@ -60,7 +60,7 @@ For a shorter command-line tour, use `npm run demo:cli`. To see one note pass th
 
 ## Use Memnote with your repository
 
-Want to explore onboarding without preparing your own repository? Run `npm run demo:project`. It creates a disposable Git project with a sample `package.json`, initializes a private SQLite workspace, seeds an explicitly synthetic draft and checks, and starts the dashboard. It makes no model calls and does not publish memory. See the [step-by-step demo guide](docs/project-demo.md) for prerequisites, success checks, and recovery steps.
+Start with the [step-by-step tryout guide](docs/real-project-guide.md). Its first path runs `npm run demo:project`, which creates a disposable Git project, initializes a private SQLite workspace, seeds an explicitly synthetic draft and checks, and starts the dashboard. It makes no model calls and publishes nothing. The guide then covers the complete synthetic lifecycle and an optional real-repository workflow.
 
 The real workflow is intentionally different from the synthetic demos:
 
@@ -82,7 +82,7 @@ memnote project doctor --workspace "$MEMNOTE_WORKSPACE" \
 
 Initialization creates a private workspace, separate agent/reviewer/admin credentials, a Codex hook proposal, and an empty evaluation template. It does not scan repository contents, install trusted hooks, make model calls, or publish memory.
 
-Continue with the [real-project guide](docs/real-project-guide.md) to:
+Continue in the same [step-by-step guide](docs/real-project-guide.md) to:
 
 - submit a lesson without hand-writing internal JSON;
 - inspect and explicitly trust proposed Codex hooks;
