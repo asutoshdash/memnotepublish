@@ -27,6 +27,10 @@ function fake(failTask?: string) {
   return { factory, calls };
 }
 describe('W08 synthetic protocol acceptance, never model-benefit evidence', () => {
+  it('never freezes a custom executable as a real Codex runtime', async () => {
+    const dir = await directory();
+    await expect(prepare({ directory: dir, backend: 'sqlite', model: 'fixture-model', executable: '/tmp/fake-codex' })).rejects.toThrow('do not accept a custom executable');
+  });
   for (const backend of ['sqlite', 'git'] as const) it(`${backend}: freezes, captures, evaluates 72 cells and refuses synthetic promotion`, async () => {
     const dir = await directory(); const runner = fake();
     await prepare({ directory: dir, backend, model: 'fixture-model', simulated: true, executable: '/synthetic-test-fixture' });

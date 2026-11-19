@@ -334,7 +334,7 @@
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T18:43:21.276425+00:00",
       "base_revision": "86e3c6ae7c52434180d763f2e800093f5152d169",
-      "blocker": "Lifecycle v4 source and independent review are complete, but Codex CLI0.169 app-server exposes configured model state rather than per-turn executed-model attestation, so real measurements fail closed. Completion requires a supported execution identity source, separately authorized independent SQLite/Git runs (147 turns each maximum), eligible StageA/B evidence, exact human approval/publication at four gates, later-session application and verified rollback."
+      "blocker": "Lifecycle v4 and the exact Codex0.169 thread-usage attestation path are source-ready and independently reviewed, but no real v4 turn has exercised that evidence source. Completion requires separately authorized independent SQLite/Git runs (147 turns each maximum), inspection of the resolved runtime and first usage artifact, eligible StageA/B evidence, exact human approval/publication at four gates, later-session application and verified rollback."
     },
     {
       "id": "W09",
@@ -846,8 +846,8 @@
         "Test runtime protocol changes and provide root bounded real probe instructions; no model calls by worker."
       ],
       "status": "review",
-      "owner": "/root/w24_runtime",
-      "attempt": 5,
+      "owner": "/root/w24_usage_attestation",
+      "attempt": 7,
       "evidence": [
         "See docs/acceptance-status.md and docs/acceptance/W08.md.",
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
@@ -859,11 +859,12 @@
         "No-turn real app-server probe resolved gpt-6.1-sol/openai/null-tier/medium and one global instruction source; no inference. Attempt5 binds exact instruction-source path/digest.",
         "Attempt5 typecheck passed; Codex integration31/31 passed. Exact ordered source path/digest is bound into agentConfigDigest and revalidated before every cell. No real calls.",
         "Attempt6 independent review confirmed Codex0.169 thread model is configured/persisted state, not per-turn execution telemetry. Runner now records configuredModel separately, observedModel null, executionIdentityAttested false, and refuses all non-simulated measurements. Settings drift and incomplete/hostile item lifecycles fail closed; test:codex35/35 passed.",
-        "Final integrated npm run verify passed typecheck/build,15 orchestration,100 unit,175 integration and5 browser tests (295 total). No real calls or publication."
+        "Final integrated npm run verify passed typecheck/build,15 orchestration,100 unit,175 integration and5 browser tests (295 total). No real calls or publication.",
+        "Attempt7 implements exact Codex0.169 thread-usage attestation with bounded lag, model/config/token correlation, strict executable/version gates and ineligible failure artifacts. W47 found no source blocker. Root npm run verify passed typecheck/build,15 orchestration,100 unit,192 integration and5 browser tests (312 total); focused Codex51/51 and acceptance28/28 passed. No real calls or publication."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
-      "started_at": "2026-11-18T18:06:56Z",
-      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63"
+      "started_at": "2026-11-19T18:00:00Z",
+      "base_revision": "b219ffec9bf091b313837a2e4647111b719d1844"
     },
     {
       "id": "W25",
@@ -1546,7 +1547,7 @@
     {
       "id": "W45",
       "role": "reviewer",
-      "title": "Review runtime identity and workspace administration",
+      "title": "Review workspace administration and prior runtime controls",
       "depends_on": [
         "W07"
       ],
@@ -1557,7 +1558,7 @@
         "Run focused regressions without model calls and report blocking findings before completion."
       ],
       "milestone": 1,
-      "status": "review",
+      "status": "done",
       "attempt": 2,
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-18T18:06:56Z",
@@ -1568,7 +1569,6 @@
         "Fresh current-tree review found four issues: configured model overstated as observed identity, unhandled settings/item lifecycle drift, backup HMAC secret included in archive, and SQLite symlink validation after open. Re-review cleared all source findings after fail-closed runtime and backup fixes; Codex execution telemetry remains an external W24/W08 blocker. Codex35/35, administration8/8 and domain17/17 focused checks passed."
       ],
       "review_targets": [
-        "W24",
         "W26",
         "W27"
       ],
@@ -1582,7 +1582,9 @@
         "tests/adapters/codex/",
         "tests/administration/",
         "tests/domain/administration/"
-      ]
+      ],
+      "verified_revision": "b219ffec9bf091b313837a2e4647111b719d1844",
+      "completed_at": "2026-11-19T18:00:00Z"
     },
     {
       "id": "W46",
@@ -1621,6 +1623,40 @@
         "src/evaluation/",
         "src/domain/",
         "package.json"
+      ]
+    },
+    {
+      "id": "W47",
+      "role": "reviewer",
+      "title": "Review Codex thread-usage execution attestation",
+      "depends_on": [
+        "W06",
+        "W07"
+      ],
+      "allowed_paths": [],
+      "owner": "/root/w47_review",
+      "acceptance": [
+        "Independently verify the Codex 0.169 thread-usage contract, exact thread/model/config binding, bounded lag handling and fail-closed evidence eligibility.",
+        "Run focused regressions without model calls and report blockers before W24 review completion."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-19T18:00:00Z",
+      "base_revision": "b219ffec9bf091b313837a2e4647111b719d1844",
+      "evidence": [
+        "Installed Codex0.169 generated schema confirms threadId-scoped account/usage/read with backend threadUsage model groups; public narrative documentation omits the newer extension.",
+        "Final review found no blocking source issue after custom-executable and failed-grader eligibility fixes. Typecheck, Codex51/51, focused harness10/10 and git diff --check passed; root integrated verify passed 312 checks/tests. No real model calls."
+      ],
+      "review_targets": [
+        "W24"
+      ],
+      "read_paths": [
+        "src/adapters/codex/runner.ts",
+        "tests/adapters/codex/codex.integration.test.ts",
+        "docs/acceptance/W08.md",
+        "docs/acceptance-status.md"
       ]
     }
   ]

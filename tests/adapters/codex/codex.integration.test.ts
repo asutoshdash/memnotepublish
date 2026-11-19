@@ -1,7 +1,7 @@
 import { execFile, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, it } from 'vitest';
 import { initializeWorkspace, openWorkspace } from '../../../src/domain/index.js';
@@ -11,7 +11,8 @@ import type { EvaluationPlan, RunnerInvocation } from '../../../src/evaluation/i
 import { candidate, payload, release, revision, runner as fixtureRunner } from '../../contracts/fixtures.js';
 
 const directories: string[] = [];
-afterEach(async () => { for (const directory of directories.splice(0)) await rm(directory, { recursive: true, force: true }); });
+const originalPath = process.env.PATH;
+afterEach(async () => { process.env.PATH = originalPath; for (const directory of directories.splice(0)) await rm(directory, { recursive: true, force: true }); });
 async function temporary() { const dir = await mkdtemp(join(tmpdir(), 'codex-adapter-test-')); directories.push(dir); return dir; }
 async function workspace(backend: 'sqlite' | 'git') { const dir = await temporary(); const init = await initializeWorkspace(join(dir, 'workspace'), { projectId: 'project_1', backend }); return { ...init, dir, credentialFile: init.credentials.agent }; }
 // Disposable artificial human-intake fixture; never evidence of actual model benefit.
@@ -90,16 +91,16 @@ it('prints proposed hooks without installing them and safely handles malformed C
 });
 
 const task = { taskId: 'held_out', prompt: 'Return the word correct.', grade: (answer: string) => ({ quality: answer === 'correct' ? 1 : 0, criticalFailures: 0 }) };
-type RunnerMode = 'normal' | 'mismatch' | 'missing' | 'controls' | 'configMismatch' | 'crossConfigMismatch' | 'matchingSource' | 'missingSource' | 'extraSource' | 'mutatedSource' | 'reroute' | 'settingsDrift' | 'tool' | 'hostileStarted' | 'missingItemStart' | 'missingTurnStart' | 'request' | 'stringRequest' | 'foreignItem' | 'foreignUsage' | 'interrupted' | 'dynamicToolCall' | 'collabAgentToolCall' | 'imageView' | 'imageGeneration' | 'sleep' | 'functionCallOutput' | 'unknownFutureItem' | 'timeout' | 'oversize' | 'failed' | 'malformed';
-async function runnerFixture(mode: RunnerMode = 'normal', simulated = true) {
-  const dir = await temporary(); const executable = join(dir, 'fake-codex');
+type RunnerMode = 'normal' | 'mismatch' | 'missing' | 'controls' | 'configMismatch' | 'crossConfigMismatch' | 'matchingSource' | 'missingSource' | 'extraSource' | 'mutatedSource' | 'reroute' | 'settingsDrift' | 'tool' | 'hostileStarted' | 'missingItemStart' | 'missingTurnStart' | 'request' | 'stringRequest' | 'foreignItem' | 'foreignUsage' | 'interrupted' | 'dynamicToolCall' | 'collabAgentToolCall' | 'imageView' | 'imageGeneration' | 'sleep' | 'functionCallOutput' | 'unknownFutureItem' | 'timeout' | 'oversize' | 'failed' | 'malformed' | 'unsupportedVersion' | 'usageMissing' | 'usageMismatch' | 'usageWrongThread' | 'usageZero' | 'usageNoModel' | 'usageNoTokens' | 'usageMalformed' | 'usageMissingSummary' | 'usageError' | 'usageMultiple' | 'usageEffortMismatch' | 'usageSpeedMismatch' | 'usageTokenMismatch' | 'usageDelayed';
+async function runnerFixture(mode: RunnerMode = 'normal', simulated = true, fixtureTask = task) {
+  const dir = await temporary(); const executable = join(dir, simulated ? 'fake-codex' : 'codex');
   const instructionSourcePath = executable + '.instructions'; const instructionSourceContent = 'Frozen synthetic global instructions.\n';
   const usesSource = ['matchingSource', 'missingSource', 'extraSource', 'mutatedSource'].includes(mode);
   if (usesSource) await writeFile(instructionSourcePath, instructionSourceContent, { mode: 0o600 });
   await writeFile(executable, `#!${process.execPath}\nconst fs=require('node:fs');const mode=${JSON.stringify(mode)};
-if(process.argv.includes('--version')){console.log('codex-cli 0.167.1');process.exit(0)}
+if(process.argv.includes('--version')){console.log(mode==='unsupportedVersion'?'codex-cli 0.170.0':'codex-cli 0.169.0');process.exit(0)}
 if(process.env.MEMNOTE_CAPTURE_DISABLED!=='1'||process.env.MEMNOTE_JOB_KIND!=='evaluation'||!process.argv.includes('app-server')||!process.argv.includes('hooks')||!process.argv.includes('mcp_servers={}'))process.exit(11);
-let input='';
+let input='';let usageReads=0;
 const send=value=>console.log(JSON.stringify(value));
 const handle=message=>{
  if(mode==='timeout'){return}
@@ -108,6 +109,24 @@ const handle=message=>{
  if(mode==='malformed'){console.log('not json');return}
  if(message.method==='initialize'){if(!message.params.capabilities.optOutNotificationMethods.includes('thread/started')||!message.params.capabilities.optOutNotificationMethods.includes('item/agentMessage/delta'))process.exit(15);send({id:message.id,result:{userAgent:'codex-app-server/fake',codexHome:'/tmp/fake',platformFamily:'unix',platformOs:'linux'}});return}
  if(message.method==='initialized'){return}
+ if(message.method==='account/usage/read'){
+  usageReads++;
+  if(message.params.threadId!=='synthetic_thread')process.exit(16);
+  if(mode==='usageError'){send({id:message.id,error:{code:-32000,message:'usage unavailable'}});return}
+  if(mode==='usageMalformed'){send({id:message.id,result:{threadUsage:{threadId:'synthetic_thread',groups:'invalid'}}});return}
+  if(mode==='usageMissing'||(mode==='usageDelayed'&&usageReads===1)){send({id:message.id,result:{summary:{},threadUsage:null}});return}
+  const model=mode==='usageMismatch'?'other-model':'fixture-model';
+  const threadId=mode==='usageWrongThread'?'other_thread':'synthetic_thread';
+  const reasoningEffort=mode==='usageEffortMismatch'?'high':'medium';
+  const tokens=mode==='usageZero'?0:mode==='usageTokenMismatch'?14:15;
+  const groups=[{model,reasoningEffort,speed:mode==='usageSpeedMismatch'?'fast':null,totalTokens:tokens,inputTokens:mode==='usageZero'?0:10,outputTokens:mode==='usageZero'?0:5,estimatedUsageCreditsMicros:1}];
+  if(mode==='usageNoModel')groups[0].model=null;
+  if(mode==='usageNoTokens'){delete groups[0].totalTokens;delete groups[0].inputTokens;delete groups[0].outputTokens}
+  if(mode==='usageMultiple')groups.push({model:'other-model',reasoningEffort:'medium',speed:null,totalTokens:1,inputTokens:1,outputTokens:0,estimatedUsageCreditsMicros:1});
+  const result={summary:{lifetimeTokens:123},dailyUsageBuckets:[{startDate:'2026-11-20',tokens:15}],threadUsage:{threadId,estimatedUsageCreditsMicros:1,groups}};
+  if(mode==='usageMissingSummary')delete result.summary;
+  send({id:message.id,result});return
+ }
  if(message.method==='thread/start'){
   const p=message.params;
   if(p.model!=='fixture-model'||p.modelProvider!=='fake-provider'||p.serviceTier!==null||p.cwd===''||p.approvalPolicy!=='never'||p.sandbox!=='read-only'||p.ephemeral!==true||p.config.web_search!=='disabled'||p.config.project_doc_max_bytes!==0||p.config.shell_environment_policy.inherit!=='none'||p.config.model_reasoning_effort!=='medium')process.exit(13);
@@ -144,15 +163,18 @@ const handle=message=>{
 process.stdin.on('data',chunk=>{input+=chunk;for(;;){const end=input.indexOf('\\n');if(end<0)break;const line=input.slice(0,end);input=input.slice(end+1);if(line.trim())handle(JSON.parse(line))}});`, { mode: 0o700 });
   const artifactDirectory = join(dir, 'artifacts');
   const instructionSources = usesSource ? [{ path: instructionSourcePath, contentDigest: digest(instructionSourceContent) }] : [];
-  const runner = await createCodexRunner({ executable, model: 'fixture-model', modelProvider: 'fake-provider', serviceTier: null, reasoningEffort: 'medium', instructionSources, instructions: 'Answer the task.', tasks: [task], candidate, current: { release, revisions: [revision] }, simulated, allowRealExecution: true, artifactDirectory, timeoutMs: mode === 'timeout' ? 100 : 5000 });
-  const invocation: RunnerInvocation = { invocationId: `fixture_${mode}`, planDigest: digest('plan'), ...taskFingerprint(task), repeat: 0, condition: 'no-memory', releaseId: null, candidateDigest: null, runner: runner.identity, simulated, captureEnabled: false, isolatedSession: true };
+  if (!simulated) process.env.PATH = `${dir}${delimiter}${originalPath ?? ''}`;
+  const runner = await createCodexRunner({ ...(simulated ? { executable } : {}), model: 'fixture-model', modelProvider: 'fake-provider', serviceTier: null, reasoningEffort: 'medium', instructionSources, instructions: 'Answer the task.', tasks: [fixtureTask], candidate, current: { release, revisions: [revision] }, simulated, allowRealExecution: true, artifactDirectory, timeoutMs: mode === 'timeout' ? 100 : 5000 });
+  const invocation: RunnerInvocation = { invocationId: `fixture_${mode}`, planDigest: digest('plan'), ...taskFingerprint(fixtureTask), repeat: 0, condition: 'no-memory', releaseId: null, candidateDigest: null, runner: runner.identity, simulated, captureEnabled: false, isolatedSession: true };
   return { runner, invocation, artifactDirectory, instructionSourcePath };
 }
 it('executes synthetic isolated text tasks with exact fingerprints and records measured usage and honest cost', async () => {
   const { runner, invocation, artifactDirectory } = await runnerFixture();
   expect(await runner.run(invocation)).toMatchObject({ simulated: true, quality: 1, tokens: 15, costUsd: null, toolCalls: 0 });
   const files = await readdir(artifactDirectory); const artifact = JSON.parse(await readFile(join(artifactDirectory, files[0]!), 'utf8'));
-  expect(artifact).toMatchObject({ requestedModel: 'fixture-model', configuredModel: 'fixture-model', observedModel: null, configuredModelProvider: 'fake-provider', configuredReasoningEffort: 'medium', executionIdentityAttested: false, measurementEligible: true, simulated: true, runnerVersion: 'codex-cli 0.167.1', controls: { protocol: 'codex-app-server-v2', approvalPolicy: 'never', network: false } });
+  expect(artifact).toMatchObject({ requestedModel: 'fixture-model', configuredModel: 'fixture-model', observedModel: 'fixture-model', configuredModelProvider: 'fake-provider', configuredReasoningEffort: 'medium', executionIdentityAttested: false, executionIdentitySource: null, executionIdentityFailure: null, measurementEligible: true, simulated: true, runnerVersion: 'codex-cli 0.169.0', controls: { protocol: 'codex-app-server-v2', approvalPolicy: 'never', network: false } });
+  expect(artifact.executionUsageEvidence).toMatchObject({ threadId: 'synthetic_thread', groups: [{ model: 'fixture-model', totalTokens: 15 }] });
+  expect(artifact.executionUsageDigest).toBe(digest(artifact.executionUsageEvidence));
   await expect(runner.run({ ...invocation, inputDigest: digest('changed') })).rejects.toThrow('fingerprint');
   await expect(runner.run({ ...invocation, captureEnabled: true } as unknown as RunnerInvocation)).rejects.toThrow('identity');
   expect(await runner.run({ ...invocation, invocationId: 'candidate_run', condition: 'candidate', candidateDigest: digest(candidate) })).toMatchObject({ condition: 'candidate' });
@@ -165,9 +187,26 @@ it('refuses resolved-model mismatch, unavailable identity and runtime rerouting'
   const controls = await runnerFixture('controls', false); await expect(controls.runner.run(controls.invocation)).rejects.toThrow('controls');
   const configuration = await runnerFixture('configMismatch', false); await expect(configuration.runner.run(configuration.invocation)).rejects.toThrow('configuration');
   const reroute = await runnerFixture('reroute', false); await expect(reroute.runner.run(reroute.invocation)).rejects.toThrow('rerouted');
-  const configuredOnly = await runnerFixture('normal', false); await expect(configuredOnly.runner.run(configuredOnly.invocation)).rejects.toThrow('does not attest per-turn execution model identity');
+  const configuredOnly = await runnerFixture('usageMissing', false); await expect(configuredOnly.runner.run(configuredOnly.invocation)).rejects.toThrow('usage is unavailable');
   const artifact = JSON.parse(await readFile(join(configuredOnly.artifactDirectory, (await readdir(configuredOnly.artifactDirectory))[0]!), 'utf8'));
   expect(artifact).toMatchObject({ configuredModel: 'fixture-model', observedModel: null, executionIdentityAttested: false, measurementEligible: false });
+});
+it('attests a real-shaped isolated turn only from exact backend thread usage', async () => {
+  const fixture = await runnerFixture('normal', false);
+  expect(await fixture.runner.run(fixture.invocation)).toMatchObject({ simulated: false, quality: 1, tokens: 15, toolCalls: 0 });
+  const artifact = JSON.parse(await readFile(join(fixture.artifactDirectory, (await readdir(fixture.artifactDirectory))[0]!), 'utf8'));
+  expect(artifact).toMatchObject({ observedModel: 'fixture-model', executionIdentityAttested: true, executionIdentitySource: 'codex-backend-thread-usage', executionIdentityFailure: null, measurementEligible: true });
+  expect(artifact.executionUsageDigest).toBe(digest(artifact.executionUsageEvidence));
+});
+it('allows bounded backend reporting lag without another model turn', async () => {
+  const fixture = await runnerFixture('usageDelayed', false);
+  expect(await fixture.runner.run(fixture.invocation)).toMatchObject({ simulated: false, quality: 1 });
+});
+it.each(['usageMismatch', 'usageWrongThread', 'usageZero', 'usageNoModel', 'usageNoTokens', 'usageMalformed', 'usageMissingSummary', 'usageError', 'usageMultiple', 'usageEffortMismatch', 'usageSpeedMismatch', 'usageTokenMismatch'] as const)('fails closed on %s backend attestation', async mode => {
+  const fixture = await runnerFixture(mode, false);
+  await expect(fixture.runner.run(fixture.invocation)).rejects.toThrow();
+  const artifact = JSON.parse(await readFile(join(fixture.artifactDirectory, (await readdir(fixture.artifactDirectory))[0]!), 'utf8'));
+  expect(artifact).toMatchObject({ executionIdentityAttested: false, measurementEligible: false });
 });
 it('binds provider, service tier and reasoning effort in identity and rejects cross-invocation drift', async () => {
   const { runner, invocation } = await runnerFixture('crossConfigMismatch');
@@ -205,6 +244,16 @@ it.each(['timeout', 'oversize', 'failed', 'malformed'] as const)('bounds %s subp
 });
 it('requires explicit real execution opt-in before launching any runtime', async () => {
   await expect(createCodexRunner({ model: 'x', instructions: 'x', tasks: [], simulated: false, artifactDirectory: '/unused' })).rejects.toThrow('explicit opt-in');
+});
+it('rejects executable overrides and unreviewed app-server versions for real execution', async () => {
+  await expect(createCodexRunner({ executable: '/tmp/fake-codex', model: 'x', instructions: 'x', tasks: [], simulated: false, allowRealExecution: true, artifactDirectory: '/unused' })).rejects.toThrow('does not accept an executable override');
+  await expect(runnerFixture('unsupportedVersion', false)).rejects.toThrow('not reviewed');
+});
+it('keeps artifacts ineligible when the local grader fails', async () => {
+  const fixture = await runnerFixture('normal', true, { ...task, grade: () => { throw new Error('grader failure'); } });
+  await expect(fixture.runner.run(fixture.invocation)).rejects.toThrow('grader failed');
+  const artifact = JSON.parse(await readFile(join(fixture.artifactDirectory, (await readdir(fixture.artifactDirectory))[0]!), 'utf8'));
+  expect(artifact).toMatchObject({ measurementEligible: false, graderFailure: 'Runner grader failed or returned an invalid result' });
 });
 it('freezes public and internal runner identity against external metadata mutation', async () => {
   const { runner, invocation } = await runnerFixture('normal');

@@ -53,6 +53,7 @@ export async function prepare(input: Preparation) {
     if (input.executable) throw new Error('Responses does not accept an executable');
     if (!input.apiBudget || !Number.isSafeInteger(input.apiBudget.maxRequests) || input.apiBudget.maxRequests < 1 || input.apiBudget.maxRequests > 80 || !Number.isSafeInteger(input.apiBudget.maxOutputTokens) || input.apiBudget.maxOutputTokens < 1 || input.apiBudget.maxOutputTokens > 32768) throw new Error('Responses requires request budget 1..80 and output-token budget 1..32768');
   } else if (input.apiBudget) throw new Error('API budgets require the Responses adapter');
+  if (adapter === 'codex' && !input.simulated && input.executable) throw new Error('Real Codex runs do not accept a custom executable');
   if (adapter === 'codex' && input.simulated && !input.executable) throw new Error('Synthetic runs require an explicit fixture executable');
   await mkdir(directory, { mode: 0o700 });
   const frozenAt = new Date().toISOString();

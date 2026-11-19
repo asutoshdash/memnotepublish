@@ -1,12 +1,12 @@
 # W08 real memory-loop acceptance
 
-## Lifecycle v4 readiness — 2026-11-19
+## Lifecycle v4 readiness — 2026-11-20
 
-The lifecycle implementation is complete, but Codex CLI 0.169 app-server v2 does not expose per-turn executed-model identity, so it is **not** ready for an eligible real Codex run. The adapter binds resolved model configuration, provider, service tier, reasoning effort, controls and ordered instruction-source path/content digests, while explicitly recording execution identity as unattested and refusing a real measurement. A no-turn configuration probe resolved `gpt-6.1-sol`, `openai`, null tier, medium effort and one global instruction source; this was configuration evidence only and did not start inference.
+The lifecycle implementation and a supported execution-identity path are now source-ready for a separately authorized probe. Codex CLI 0.169's generated app-server schema includes thread-scoped backend usage grouped by model, reasoning effort, speed and token totals. The adapter binds that evidence to the exact fresh ephemeral one-turn thread and requires one matching model group, exact frozen configuration and matching positive turn/group token totals. It polls only for bounded reporting lag and fails closed on absent, malformed, ambiguous or mismatched evidence. Real runs reject custom executables and require the exact reviewed `codex-cli 0.169.0`; failed protocol or grader results remain ineligible. A historical no-turn configuration probe resolved `gpt-6.1-sol`, `openai`, null tier, medium effort and one global instruction source, but no real turn tested the new attestation path.
 
 Lifecycle v4 freezes 12 Stage A tasks and 8 different Stage B tasks. Per backend it permits two capture turns, 72 Stage A cells, one later-session application and 72 Stage B cells: 147 turns maximum. Independent SQLite and Git execution therefore permits at most 294 turns. State is administrator-HMAC authenticated. Stage B and completion re-query authoritative pins, delivery traces, releases and active head; exact candidate/suite/policy/runner/simulation/matrix binding is checked before any cell. Human review/publication remains required after each eligible stage report. Inconclusive or ineligible evidence must stop without publication.
 
-The pre-review working tree passed `npm run verify` with 289 checks/tests. Fresh review then found and fixed fail-closed runtime-event, backup-authentication and symlink-ordering defects, and increased bounded integration-test timeouts for the persistence-heavy 72-cell fixtures. Final `npm run verify` passed typecheck, both production builds, 15 orchestration checks, 100 unit tests, 175 integration tests and five browser tests (295 total). Focused Codex, administration and acceptance suites passed 35/35, 8/8 and 27/27. No real model turn or non-test publication occurred in this increment.
+The latest integrated `npm run verify` passed typecheck, both production builds, 15 orchestration checks, 100 unit tests, 192 integration tests and five browser tests (312 total). Focused Codex and acceptance suites passed 51/51 and 28/28. W47 independently found no remaining source blocker after executable-provenance and failed-grader eligibility fixes. The host `PATH` remains a local trust boundary, so a future real probe must record and inspect the resolved runtime and first usage artifact. No real model turn or non-test publication occurred in this increment.
 
 W08 remains incomplete. The first real Responses API evaluation is now complete but ineligible for approval (see latest result below). The following opening gates describe the historical Codex attempt.  The user authorized a bounded real scenario after the synthetic service/browser acceptance passed. The first run is limited to 80 model calls, including readiness, training capture, paired evaluation and later consumption. No automatic retries, threshold changes or automatic publication are permitted.
 
@@ -19,7 +19,7 @@ Current prerequisites and gates:
 | Gate | Status |
 | --- | --- |
 | Existing synthetic Codex protocol regression tests | 14 passed during W24 investigation |
-| Supported execution-model identity source | Unresolved; configured/persisted thread model is not per-turn execution telemetry |
+| Supported execution-model identity source | Source-ready and independently reviewed for exact Codex 0.169 thread usage; live probe not run |
 | Frozen acceptance artifacts | Prepared before the live call; digest `673ba73218326cefa4104731f3bfd14def9b83646a235ecbb280f0c6cc52df4f` |
 | Actual bounded readiness/capture call | One real call completed; proposal retained, measurement refused because observed model is unavailable |
 | Paired real evaluation and report | Not run |
