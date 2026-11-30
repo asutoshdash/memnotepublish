@@ -30,6 +30,8 @@ The repository contains a local TypeScript implementation with:
 - frozen paired evaluations, a separately gated Responses API runner, and explicit cost/input consent;
 - persistent onboarding for a real Git repository, including project diagnostics and hook proposals.
 
+A live OpenAI Responses API run generated a lesson from a synthetic repository’s passing tests and failing build. Memnote saved the lesson as a SQLite draft, and the reviewer CLI read it back. Evaluation, publication, and later-session use are still pending for this draft. [Sandbox run record](docs/progress.md#current-state)
+
 ## Try Memnote on a real project
 
 The local workflow is ready to explore: capture project knowledge, review it, evaluate it, publish an approved release, and retrieve it in a later session. Start with the demo below to see how the workflow fits together, then connect a low-risk repository and decide which lessons are useful for your team.
@@ -129,3 +131,25 @@ npm run test:project
 Read the [testing guide](docs/testing.md) for exact coverage and environment requirements. Architecture-specific details are documented for the [domain](src/domain/README.md), [SQLite backend](src/storage/sqlite/README.md), [Git backend](src/storage/git/README.md), [evaluation engine](src/evaluation/README.md), [Codex adapter](src/adapters/codex/README.md), and [Responses runner](src/adapters/responses/README.md).
 
 Keep real transcripts, private memory, credentials, SQLite files, and evaluation outputs out of source control.
+
+### Run the SQLite acceptance environment in Docker
+
+From the repository root, build the image and prepare a new experiment once per fresh evidence volume. These commands create the SQLite workspace and freeze its evaluation inputs without submitting a model turn.
+
+```sh
+docker compose build
+docker compose run --rm memnote node dist/acceptance/main.js lifecycle-prepare \
+  --directory /data/sqlite-v4-retry-01 --backend sqlite --model gpt-6.1-sol \
+  --model-provider openai --service-tier default --reasoning-effort medium \
+  --instruction-source /home/node/.codex/AGENTS.md
+```
+
+To inspect the existing experiment from a new container, run:
+
+```sh
+docker compose run --rm memnote
+```
+
+The `evidence` volume holds the SQLite workspace, workspace credentials, frozen manifest and run evidence. The `codex-home` volume retains the container's Codex instructions and login across runs and rebuilds. Keep both volumes private. Removing volumes with `docker compose down -v` deletes this state.
+
+A future authorized live probe requires a container login. Use `docker compose run --rm memnote codex login --device-auth` and follow the sign-in prompt. Check the account and resolved model configuration before starting a live turn. [Codex headless sign-in](https://learn.chatgpt.com/docs/auth#login-on-headless-devices)

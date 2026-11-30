@@ -1,8 +1,14 @@
 # W08 real memory-loop acceptance
 
+## November 30 capture results
+
+The live Codex SQLite Stage A capture ended with unavailable backend thread usage after one invocation. A separate live Responses API request produced a SQLite draft that the reviewer CLI could read back. The draft awaits evaluation and human review. W08 remains open. [Run details](progress.md#current-state)
+
 ## Lifecycle v4 readiness — 2026-11-20
 
 The lifecycle implementation and a supported execution-identity path are now source-ready for a separately authorized probe. Codex CLI 0.169's generated app-server schema includes thread-scoped backend usage grouped by model, reasoning effort, speed and token totals. The adapter binds that evidence to the exact fresh ephemeral one-turn thread and requires one matching model group, exact frozen configuration and matching positive turn/group token totals. It polls only for bounded reporting lag and fails closed on absent, malformed, ambiguous or mismatched evidence. Real runs reject custom executables and require the exact reviewed `codex-cli 0.169.0`; failed protocol or grader results remain ineligible. A historical no-turn configuration probe resolved `gpt-6.1-sol`, `openai`, null tier, medium effort and one global instruction source, but no real turn tested the new attestation path.
+
+A fresh SQLite experiment is prepared at `.local/w08-lifecycle-v4-sqlite-20261120/` against revision `a167fe591c6b9dc2e8aae8c36335c0adc6b3720b`. Manifest digest: `0ef13409d9992e8d779d286b1a20476e03e7a5fad8f655499293bd7bd894d50a`. Its private preflight records the resolved Codex launcher and native-binary digests, exact runtime/configuration/instruction source, call accounting and withheld execution/publication authorizations. A no-turn catalog read confirmed `gpt-6.1-sol` and medium effort remain available. W48 independently verified both stages are unattempted with zero invocations and no runtime/cell artifacts. Preparation made no model call; the one-turn Stage A capture remains separately unauthorized.
 
 Lifecycle v4 freezes 12 Stage A tasks and 8 different Stage B tasks. Per backend it permits two capture turns, 72 Stage A cells, one later-session application and 72 Stage B cells: 147 turns maximum. Independent SQLite and Git execution therefore permits at most 294 turns. State is administrator-HMAC authenticated. Stage B and completion re-query authoritative pins, delivery traces, releases and active head; exact candidate/suite/policy/runner/simulation/matrix binding is checked before any cell. Human review/publication remains required after each eligible stage report. Inconclusive or ineligible evidence must stop without publication.
 

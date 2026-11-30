@@ -91,7 +91,7 @@ it('prints proposed hooks without installing them and safely handles malformed C
 });
 
 const task = { taskId: 'held_out', prompt: 'Return the word correct.', grade: (answer: string) => ({ quality: answer === 'correct' ? 1 : 0, criticalFailures: 0 }) };
-type RunnerMode = 'normal' | 'mismatch' | 'missing' | 'controls' | 'configMismatch' | 'crossConfigMismatch' | 'matchingSource' | 'missingSource' | 'extraSource' | 'mutatedSource' | 'reroute' | 'settingsDrift' | 'tool' | 'hostileStarted' | 'missingItemStart' | 'missingTurnStart' | 'request' | 'stringRequest' | 'foreignItem' | 'foreignUsage' | 'interrupted' | 'dynamicToolCall' | 'collabAgentToolCall' | 'imageView' | 'imageGeneration' | 'sleep' | 'functionCallOutput' | 'unknownFutureItem' | 'timeout' | 'oversize' | 'failed' | 'malformed' | 'unsupportedVersion' | 'usageMissing' | 'usageMismatch' | 'usageWrongThread' | 'usageZero' | 'usageNoModel' | 'usageNoTokens' | 'usageMalformed' | 'usageMissingSummary' | 'usageError' | 'usageMultiple' | 'usageEffortMismatch' | 'usageSpeedMismatch' | 'usageTokenMismatch' | 'usageDelayed';
+type RunnerMode = 'rateLimitError' | 'emptyMcpConfig' | 'pagedMcpInventory' | 'omittedMcpServer' | 'activeMcpServer' | 'mcpDiscoveryFailure' | 'foreignMcpServer' | 'advertisedMcpTool' | 'malformedMcpInventory' | 'remoteEnabled' | 'wrongEcho' | 'normal' | 'mismatch' | 'missing' | 'controls' | 'configMismatch' | 'crossConfigMismatch' | 'matchingSource' | 'missingSource' | 'extraSource' | 'mutatedSource' | 'reroute' | 'settingsDrift' | 'tool' | 'hostileStarted' | 'missingItemStart' | 'missingTurnStart' | 'request' | 'stringRequest' | 'foreignItem' | 'foreignUsage' | 'interrupted' | 'dynamicToolCall' | 'collabAgentToolCall' | 'imageView' | 'imageGeneration' | 'sleep' | 'functionCallOutput' | 'unknownFutureItem' | 'timeout' | 'oversize' | 'failed' | 'malformed' | 'unsupportedVersion' | 'usageMissing' | 'usageMismatch' | 'usageWrongThread' | 'usageZero' | 'usageNoModel' | 'usageNoTokens' | 'usageMalformed' | 'usageMissingSummary' | 'usageError' | 'usageMultiple' | 'usageEffortMismatch' | 'usageSpeedMismatch' | 'usageTokenMismatch' | 'usageDelayed';
 async function runnerFixture(mode: RunnerMode = 'normal', simulated = true, fixtureTask = task) {
   const dir = await temporary(); const executable = join(dir, simulated ? 'fake-codex' : 'codex');
   const instructionSourcePath = executable + '.instructions'; const instructionSourceContent = 'Frozen synthetic global instructions.\n';
@@ -100,15 +100,41 @@ async function runnerFixture(mode: RunnerMode = 'normal', simulated = true, fixt
   await writeFile(executable, `#!${process.execPath}\nconst fs=require('node:fs');const mode=${JSON.stringify(mode)};
 if(process.argv.includes('--version')){console.log(mode==='unsupportedVersion'?'codex-cli 0.170.0':'codex-cli 0.169.0');process.exit(0)}
 if(process.env.MEMNOTE_CAPTURE_DISABLED!=='1'||process.env.MEMNOTE_JOB_KIND!=='evaluation'||!process.argv.includes('app-server')||!process.argv.includes('hooks')||!process.argv.includes('mcp_servers={}'))process.exit(11);
-let input='';let usageReads=0;
+let input='';let usageReads=0;let inventoryRead=false;
 const send=value=>console.log(JSON.stringify(value));
 const handle=message=>{
  if(mode==='timeout'){return}
  if(mode==='oversize'){process.stdout.write('x'.repeat(1100000));return}
  if(mode==='failed'){process.exit(7)}
  if(mode==='malformed'){console.log('not json');return}
- if(message.method==='initialize'){if(!message.params.capabilities.optOutNotificationMethods.includes('thread/started')||!message.params.capabilities.optOutNotificationMethods.includes('item/agentMessage/delta'))process.exit(15);send({id:message.id,result:{userAgent:'codex-app-server/fake',codexHome:'/tmp/fake',platformFamily:'unix',platformOs:'linux'}});return}
- if(message.method==='initialized'){return}
+ if(message.method==='initialize'){
+  const optedOut=message.params.capabilities.optOutNotificationMethods;
+  if(!['thread/started','item/agentMessage/delta','account/updated','account/rateLimits/updated'].every(method=>optedOut.includes(method)))process.exit(15);
+  if(optedOut.includes('error')||optedOut.includes('turn/completed'))process.exit(20);
+  send({id:message.id,result:{userAgent:'codex-app-server/fake',codexHome:'/tmp/fake',platformFamily:'unix',platformOs:'linux'}});return
+ }
+ if(message.method==='initialized'){send({method:'remoteControl/status/changed',params:{installationId:'install',serverName:'local',status:mode==='remoteEnabled'?'connected':'disabled'}});return}
+ if(message.method==='config/read'){
+  const servers={'fixture-mcp':{command:'synthetic-mcp-server'}};
+  if(mode==='pagedMcpInventory')servers.second={command:'synthetic-second'};
+  const config=mode==='emptyMcpConfig'?{}:{mcp_servers:servers};
+  send({id:message.id,result:{config,origins:{},layers:null}});return
+ }
+ if(message.method==='mcpServerStatus/list'){
+  if(message.params.threadId!=='synthetic_thread')process.exit(17);
+  const more=mode==='pagedMcpInventory'&&message.params.cursor===null;
+  inventoryRead=!more;
+  const row={name:'fixture-mcp',runtimeStatus:'disabled',authStatus:'unknown',tools:{},toolsError:null,resources:[],resourceTemplates:[]};
+  if(mode==='activeMcpServer')row.runtimeStatus='connected';
+  if(mode==='mcpDiscoveryFailure')row.toolsError='discovery unavailable';
+  if(mode==='foreignMcpServer')row.name='unconfigured-mcp';
+  if(mode==='advertisedMcpTool')row.tools={unexpected:{name:'unexpected',inputSchema:{type:'object'}}};
+  if(mode==='malformedMcpInventory')delete row.tools;
+  fs.writeFileSync(process.argv[1]+'.inventory','read');
+  if(message.params.cursor==='next-page')row.name='second';
+  const data=['emptyMcpConfig','omittedMcpServer'].includes(mode)?[]:[row];
+  send({id:message.id,result:{data,nextCursor:more?'next-page':null}});return
+ }
  if(message.method==='account/usage/read'){
   usageReads++;
   if(message.params.threadId!=='synthetic_thread')process.exit(16);
@@ -129,6 +155,8 @@ const handle=message=>{
  }
  if(message.method==='thread/start'){
   const p=message.params;
+  const expectedNames=mode==='emptyMcpConfig'?[]:mode==='pagedMcpInventory'?['fixture-mcp','second']:['fixture-mcp'];
+  if(Object.keys(p.config.mcp_servers??{}).length!==expectedNames.length||expectedNames.some(name=>p.config.mcp_servers[name]?.enabled!==false))process.exit(18);
   if(p.model!=='fixture-model'||p.modelProvider!=='fake-provider'||p.serviceTier!==null||p.cwd===''||p.approvalPolicy!=='never'||p.sandbox!=='read-only'||p.ephemeral!==true||p.config.web_search!=='disabled'||p.config.project_doc_max_bytes!==0||p.config.shell_environment_policy.inherit!=='none'||p.config.model_reasoning_effort!=='medium')process.exit(13);
   const resolved=mode==='mismatch'?'other-model':'fixture-model';
   let effort=mode==='configMismatch'?'high':'medium';
@@ -140,12 +168,20 @@ const handle=message=>{
   send({id:message.id,result});return
  }
  if(message.method==='turn/start'){
+  fs.appendFileSync(process.argv[1]+'.turn-start','sent');
+  if(!inventoryRead)process.exit(19);
   const p=message.params;
   if(p.threadId!=='synthetic_thread'||p.model!=='fixture-model'||p.serviceTier!==null||p.effort!=='medium'||p.approvalPolicy!=='never'||p.sandboxPolicy.type!=='readOnly'||p.sandboxPolicy.networkAccess!==false||p.input[0].text.includes('criticalFailures')||p.input[0].text.includes('grade:'))process.exit(14);
   if(mode==='foreignItem')send({method:'item/completed',params:{threadId:'synthetic_thread',turnId:'foreign_turn',item:{type:'agentMessage',id:'foreign',text:'poison'}}});
   if(mode==='foreignUsage')send({method:'thread/tokenUsage/updated',params:{threadId:'synthetic_thread',turnId:'foreign_turn',tokenUsage:{last:{totalTokens:999999}}}});
   send({id:message.id,result:{turn:{id:'synthetic_turn',status:'inProgress',items:[]}}});
   if(mode!=='missingTurnStart')send({method:'turn/started',params:{threadId:'synthetic_thread',turn:{id:'synthetic_turn',status:'inProgress',items:[]}}});
+  if(mode==='rateLimitError'){
+   send({method:'error',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',willRetry:false,error:{message:'Synthetic rate limit exceeded',codexErrorInfo:'rateLimitExceeded'}}});
+   return
+  }
+  const echo={type:'userMessage',id:'prompt',content:[{type:'text',text:mode==='wrongEcho'?'changed':p.input[0].text,text_elements:[]}]};
+  for(const method of ['item/started','item/completed'])send({method,params:{threadId:'synthetic_thread',turnId:'synthetic_turn',item:echo}});
   if(mode==='reroute')send({method:'model/rerouted',params:{threadId:'synthetic_thread',turnId:'synthetic_turn',fromModel:'fixture-model',toModel:'other-model',reason:'fallback'}});
   if(mode==='settingsDrift')send({method:'thread/settings/updated',params:{threadId:'synthetic_thread',threadSettings:{model:'other-model'}}});
   if(mode==='request')send({id:99,method:'item/commandExecution/requestApproval',params:{threadId:'synthetic_thread',turnId:'synthetic_turn'}});
@@ -166,7 +202,7 @@ process.stdin.on('data',chunk=>{input+=chunk;for(;;){const end=input.indexOf('\\
   if (!simulated) process.env.PATH = `${dir}${delimiter}${originalPath ?? ''}`;
   const runner = await createCodexRunner({ ...(simulated ? { executable } : {}), model: 'fixture-model', modelProvider: 'fake-provider', serviceTier: null, reasoningEffort: 'medium', instructionSources, instructions: 'Answer the task.', tasks: [fixtureTask], candidate, current: { release, revisions: [revision] }, simulated, allowRealExecution: true, artifactDirectory, timeoutMs: mode === 'timeout' ? 100 : 5000 });
   const invocation: RunnerInvocation = { invocationId: `fixture_${mode}`, planDigest: digest('plan'), ...taskFingerprint(fixtureTask), repeat: 0, condition: 'no-memory', releaseId: null, candidateDigest: null, runner: runner.identity, simulated, captureEnabled: false, isolatedSession: true };
-  return { runner, invocation, artifactDirectory, instructionSourcePath };
+  return { runner, invocation, artifactDirectory, instructionSourcePath, executable };
 }
 it('executes synthetic isolated text tasks with exact fingerprints and records measured usage and honest cost', async () => {
   const { runner, invocation, artifactDirectory } = await runnerFixture();
@@ -179,6 +215,22 @@ it('executes synthetic isolated text tasks with exact fingerprints and records m
   await expect(runner.run({ ...invocation, captureEnabled: true } as unknown as RunnerInvocation)).rejects.toThrow('identity');
   expect(await runner.run({ ...invocation, invocationId: 'candidate_run', condition: 'candidate', candidateDigest: digest(candidate) })).toMatchObject({ condition: 'candidate' });
   expect(await runner.run({ ...invocation, invocationId: 'current_run', condition: 'current', releaseId: release.releaseId })).toMatchObject({ condition: 'current' });
+});
+it('stops on a rate-limit error after one turn request and records no measurement', async () => {
+  const { runner, invocation, executable, artifactDirectory } = await runnerFixture('rateLimitError');
+  await expect(runner.run(invocation)).rejects.toThrow('Codex app-server reported an error');
+  expect(await readFile(executable + '.turn-start', 'utf8')).toBe('sent');
+  expect(await readdir(artifactDirectory)).toEqual([]);
+});
+it.each(['emptyMcpConfig', 'pagedMcpInventory'] as const)('starts a verified tool-free turn with %s', async mode => {
+  const { runner, invocation } = await runnerFixture(mode);
+  expect(await runner.run(invocation)).toMatchObject({ quality: 1, toolCalls: 0 });
+});
+it.each(['omittedMcpServer', 'activeMcpServer', 'mcpDiscoveryFailure', 'foreignMcpServer', 'advertisedMcpTool', 'malformedMcpInventory'] as const)('blocks %s before sending the task to the model', async mode => {
+  const { runner, invocation, executable } = await runnerFixture(mode);
+  await expect(runner.run(invocation)).rejects.toThrow();
+  expect(await readFile(executable + '.inventory', 'utf8')).toBe('read');
+  await expect(readFile(executable + '.turn-start')).rejects.toMatchObject({ code: 'ENOENT' });
 });
 it('refuses resolved-model mismatch, unavailable identity and runtime rerouting', async () => {
   const wrong = await runnerFixture('mismatch'); await expect(wrong.runner.run(wrong.invocation)).rejects.toThrow('differs');
@@ -225,7 +277,7 @@ it('re-reads frozen instruction source digests before every cell', async () => {
   await expect(fixture.runner.run({ ...fixture.invocation, invocationId: 'mutated_instruction_source' })).rejects.toThrow('instruction source changed');
   expect((await readdir(fixture.artifactDirectory)).length).toBe(1);
 });
-it.each(['request', 'stringRequest', 'foreignItem', 'foreignUsage', 'interrupted', 'settingsDrift', 'missingItemStart', 'missingTurnStart'] as const)('fails closed on app-server %s results', async mode => {
+it.each(['wrongEcho', 'remoteEnabled', 'request', 'stringRequest', 'foreignItem', 'foreignUsage', 'interrupted', 'settingsDrift', 'missingItemStart', 'missingTurnStart'] as const)('fails closed on app-server %s results', async mode => {
   const { runner, invocation } = await runnerFixture(mode, false); await expect(runner.run(invocation)).rejects.toThrow();
 });
 it.each(['dynamicToolCall', 'collabAgentToolCall', 'imageView', 'imageGeneration', 'sleep', 'functionCallOutput', 'unknownFutureItem'] as const)('rejects tool-capable or unknown %s items', async mode => {

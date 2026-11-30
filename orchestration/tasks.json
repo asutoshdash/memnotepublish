@@ -325,16 +325,17 @@
         "See docs/acceptance-status.md and docs/acceptance/W08.md.",
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings.",
-        "2026-11-13:73 real Responses calls completed (capture+72 cells), exact response model gpt-6.1-sol; both conditions6/36 frozen exact scores, critical regressions0, interval\u00b10.7841002756996854,costnull. W34 audited bindings and report; no publication. See docs/acceptance-status.md.",
+        "2026-11-13:73 real Responses calls completed (capture+72 cells), exact response model gpt-6.1-sol; both conditions6/36 frozen exact scores, critical regressions0, interval±0.7841002756996854,costnull. W34 audited bindings and report; no publication. See docs/acceptance-status.md.",
         "Conservative v2: gpt-4.1-mini-2025-04-14 response identity matched; capture blocked after1call,216input/141outputtokens,$0.000312estimated; no retry/evaluation/publication.",
         "Fresh structured mini captureREADY; frozenade3f5457788f4f70dea0ae8f4687a8aa18362a581ad77ccec123d7ff1fd8ef2;73requestmax512output;matrixrunning. Priorartifactsunchanged.",
         "Structured run completed all 73 requests, no execution failures. W38 verified full schema-inclusive request/evidence bindings and report. Estimated API spend $0.0126164; actual cost remains null. No publication.",
-        "Fresh filesystem run completed73calls,zeroexecutionfailures,zero criticalregressions. Estimatedspend$.01317. No publication or additional calls. See docs/acceptance-status.md."
+        "Fresh filesystem run completed73calls,zeroexecutionfailures,zero criticalregressions. Estimatedspend$.01317. No publication or additional calls. See docs/acceptance-status.md.",
+        "Fresh SQLite lifecycle-v4 experiment .local/w08-lifecycle-v4-sqlite-20261120 prepared at revision a167fe5 with manifest0ef13409, exact Codex0.169 runtime/config/source bindings and zero attempts. W48 found no preflight blocker; no model turn or publication."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T18:43:21.276425+00:00",
       "base_revision": "86e3c6ae7c52434180d763f2e800093f5152d169",
-      "blocker": "Lifecycle v4 and the exact Codex0.169 thread-usage attestation path are source-ready and independently reviewed, but no real v4 turn has exercised that evidence source. Completion requires separately authorized independent SQLite/Git runs (147 turns each maximum), inspection of the resolved runtime and first usage artifact, eligible StageA/B evidence, exact human approval/publication at four gates, later-session application and verified rollback."
+      "blocker": "Both November 21 Docker SQLite experiments consumed their capture attempt without a verified result. On November 26 the pinned Codex sandbox still failed its offline namespace check in the default container. The same pinned runtime passed that check directly on the host. The host configuration and account-update startup blockers are resolved. The authorized Stage A capture at .local/w08-host-sqlite-account-optout recorded one invocation and stopped on mcpServer/startupStatus/updated. No draft or verified result was produced. No-turn diagnosis reproduced five inherited MCP servers and 51 advertised tools. Explicit disables at process and thread scope produced zero advertised tools in the probe. The runner now disables all discovered servers at thread startup and verifies the full inventory before turn/start. Host no-turn verification passed. The authorized .local/w08-host-sqlite-mcp-isolated Stage A capture recorded one invocation and blocked on account/rateLimits/updated without a verified result or draft. The updated runner opts out of quota snapshots while preserving rate-limit errors. The .local/w08-host-sqlite-rate-limit-optout Stage A capture recorded one invocation and stopped because Codex backend thread usage was unavailable. Stage B remains unattempted. A separate Responses API experiment generated a SQLite draft and verified reviewer readback. Completion requires independent SQLite/Git runs (147 turns each maximum), verified usage, eligible Stage A/B evidence, exact human approval/publication at four gates, later-session application and verified rollback."
     },
     {
       "id": "W09",
@@ -1336,7 +1337,7 @@
       "evidence": [
         "Independent pre-execution review: no blockers; schema maps snapshotted, bound to identity, answer neutral; wrapper planning estimate $0.4176768 is not a billing cap.",
         "Final audit verified all 73 accepted attempts/responses, 72 schema-inclusive request digests and cell/measurement/grade bindings, exact report recomputation. No evidence-integrity mismatch.",
-        "Both conditions 6/36, critical regressions 0, interval \u00b10.7841002756996854; candidate paths all ../_samples versus expected ./_samples. No publication. Total 26937 input /1151 output tokens, estimated $0.0126164; report cost null.",
+        "Both conditions 6/36, critical regressions 0, interval ±0.7841002756996854; candidate paths all ../_samples versus expected ./_samples. No publication. Total 26937 input /1151 output tokens, estimated $0.0126164; report cost null.",
         "Reviewed working-tree code digest 9b4e87c61faeab5539d855d78bcf8baac376ae68e43cfabcb9acd4b71543d36d; exact implementation commit pending. Reviewer made no edits, secret reads or model calls.",
         "Completion recorded at implementation revision 824a962ed64246dc5eb047c750955725e821b58f. W38 reviewed the integrated W35/W37 changes and final evidence; executable fingerprint unchanged from verified run. Historical W36 audit remains specific to its earlier frozen experiment."
       ],
@@ -1662,6 +1663,74 @@
       ],
       "verified_revision": "776d86d691cf8c28e5302b1da8b16813602f66ee",
       "completed_at": "2026-11-19T18:43:15Z"
+    },
+    {
+      "id": "W48",
+      "role": "reviewer",
+      "title": "Review fresh W08 SQLite lifecycle preflight",
+      "depends_on": [
+        "W24"
+      ],
+      "allowed_paths": [],
+      "owner": "/root/w08_preflight_review",
+      "acceptance": [
+        "Independently verify the fresh ignored SQLite lifecycle manifest, exact runtime/config/source bindings, zero-attempt state and bounded call accounting.",
+        "Confirm preparation and model catalog inspection made no turn and the next capture remains separately authorized."
+      ],
+      "milestone": 1,
+      "status": "done",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-19T18:47:59Z",
+      "base_revision": "a167fe591c6b9dc2e8aae8c36335c0adc6b3720b",
+      "evidence": [
+        "Manifest0ef13409, code67a219e5, lifecyclec9b7d513, revisiona167fe5, SQLite backend, exact Codex0.169 launcher/native digests, model/config and instruction source all matched.",
+        "Authenticated lifecycle inspection showed StageA/B unattempted with zero invocations and no runtime/cell directory; ignored/private permissions and 147-turn accounting passed. No model turn or publication."
+      ],
+      "review_targets": [
+        "W24"
+      ],
+      "read_paths": [
+        ".local/w08-lifecycle-v4-sqlite-20261120/lifecycle-v4.json",
+        ".local/w08-lifecycle-v4-sqlite-20261120/lifecycle-state.json",
+        ".local/w08-lifecycle-v4-sqlite-20261120/preflight.json",
+        "docs/acceptance/W08.md"
+      ],
+      "verified_revision": "a167fe591c6b9dc2e8aae8c36335c0adc6b3720b",
+      "completed_at": "2026-11-19T18:52:17Z"
+    },
+    {
+      "id": "W49",
+      "role": "reviewer",
+      "title": "Review Docker SQLite acceptance environment",
+      "depends_on": [
+        "W24"
+      ],
+      "allowed_paths": [],
+      "owner": "/root/docker_review",
+      "acceptance": [
+        "Inspect container preparation requirements, evidence binding and isolation. Report issues without model calls."
+      ],
+      "milestone": 1,
+      "status": "done",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-11-20T18:31:42.590Z",
+      "base_revision": "a167fe591c6b9dc2e8aae8c36335c0adc6b3720b",
+      "evidence": [
+        "Independent static review cleared build-context exclusions, non-root permissions and named-volume isolation. docker compose config --quiet and git diff --check passed. Root built the image and verified preparation, cross-container SQLite readback, HTTP health and no-turn Codex configuration.",
+        "Verified application revision is the source base. Docker packaging is uncommitted. Tested image sha256:1dd47163287a8a1c842cee20b3a2a45bd98a3545674ae6274b58e56b99daf3df."
+      ],
+      "review_targets": [
+        "W24"
+      ],
+      "read_paths": [
+        "Dockerfile",
+        "compose.yaml",
+        ".dockerignore"
+      ],
+      "completed_at": "2026-11-20T18:37:07.517Z",
+      "verified_revision": "a167fe591c6b9dc2e8aae8c36335c0adc6b3720b"
     }
   ]
 }

@@ -1,0 +1,10 @@
+services:
+  memnote:
+    build: .
+    init: true
+    volumes:
+      - evidence:/data
+      - codex-home:/home/node/.codex
+volumes:
+  evidence:
+  codex-home:
