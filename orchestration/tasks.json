@@ -335,7 +335,7 @@
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T18:43:21.276425+00:00",
       "base_revision": "86e3c6ae7c52434180d763f2e800093f5152d169",
-      "blocker": "Both November 21 Docker SQLite experiments consumed their capture attempt without a verified result. On November 26 the pinned Codex sandbox still failed its offline namespace check in the default container. The same pinned runtime passed that check directly on the host. The host configuration and account-update startup blockers are resolved. The authorized Stage A capture at .local/w08-host-sqlite-account-optout recorded one invocation and stopped on mcpServer/startupStatus/updated. No draft or verified result was produced. No-turn diagnosis reproduced five inherited MCP servers and 51 advertised tools. Explicit disables at process and thread scope produced zero advertised tools in the probe. The runner now disables all discovered servers at thread startup and verifies the full inventory before turn/start. Host no-turn verification passed. The authorized .local/w08-host-sqlite-mcp-isolated Stage A capture recorded one invocation and blocked on account/rateLimits/updated without a verified result or draft. The updated runner opts out of quota snapshots while preserving rate-limit errors. The .local/w08-host-sqlite-rate-limit-optout Stage A capture recorded one invocation and stopped because Codex backend thread usage was unavailable. Stage B remains unattempted. A separate Responses API experiment generated a SQLite draft and verified reviewer readback. Completion requires independent SQLite/Git runs (147 turns each maximum), verified usage, eligible Stage A/B evidence, exact human approval/publication at four gates, later-session application and verified rollback."
+      "blocker": "The live Codex acceptance attempt was retired on December 2. The Responses API experiment produced an unpublished SQLite draft. Paired evaluation, eligible human-reviewed releases, later-session use and rollback on both backends remain outstanding."
     },
     {
       "id": "W09",
@@ -1731,6 +1731,35 @@
       ],
       "completed_at": "2026-11-20T18:37:07.517Z",
       "verified_revision": "a167fe591c6b9dc2e8aae8c36335c0adc6b3720b"
+    },
+    {
+      "id": "W50",
+      "role": "reviewer",
+      "title": "Diagnose unavailable live thread usage for W08",
+      "depends_on": [
+        "W24"
+      ],
+      "allowed_paths": [],
+      "owner": "/root/usage_review",
+      "acceptance": [
+        "Identify supported execution evidence and causes for unavailable thread usage; inspect without model calls."
+      ],
+      "milestone": 1,
+      "status": "cancelled",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-02T07:39:13.179Z",
+      "base_revision": "f60560b3634fa6266d703bc9cfe46d5b08c6cbf0",
+      "evidence": [
+        "December 2: user retired the live Codex acceptance path. Historical thread-usage diagnosis is recorded in docs/progress.md."
+      ],
+      "review_targets": [
+        "W24"
+      ],
+      "read_paths": [
+        "src/adapters/codex/runner.ts",
+        "docs/acceptance/W08.md"
+      ]
     }
   ]
 }

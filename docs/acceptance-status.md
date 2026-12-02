@@ -1,5 +1,9 @@
 # W08 real memory-loop acceptance
 
+## December 2 decision
+
+The live Codex acceptance attempt is retired. Its records remain available for audit. The Responses API sandbox draft is the active experiment and awaits paired evaluation.
+
 ## November 30 capture results
 
 The live Codex SQLite Stage A capture ended with unavailable backend thread usage after one invocation. A separate live Responses API request produced a SQLite draft that the reviewer CLI could read back. The draft awaits evaluation and human review. W08 remains open. [Run details](progress.md#current-state)
