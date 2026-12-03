@@ -1760,6 +1760,203 @@
         "src/adapters/codex/runner.ts",
         "docs/acceptance/W08.md"
       ]
+    },
+    {
+      "id": "W51",
+      "role": "automation",
+      "title": "Run bounded HR persona with demo and OpenAI Responses tools",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/hr/runner.ts",
+        "tests/hr/runner.integration.test.ts"
+      ],
+      "owner": "/root/runner",
+      "acceptance": [
+        "Bounded real function-calling and labelled deterministic scheduling with observable outcomes and evidence-linked drafts.",
+        "Preserve the final agent reply and distinguish clarifications, capability limits and answers, with honest legacy display."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 2,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-03T10:38:08.185852+00:00",
+      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "evidence": [
+        "Independent re-review cleared preset constraints, trace integrity and bounded OpenAI execution; 16 integration tests passed with simulated provider responses.",
+        "December 3: structured final disposition and exact reply; 27 runner integration tests passed with provider fixtures."
+      ]
+    },
+    {
+      "id": "W52",
+      "role": "service",
+      "title": "Execute isolated synthetic HR calendar tools",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/hr/calendar.ts",
+        "tests/hr/calendar.test.ts"
+      ],
+      "owner": "/root/calendar",
+      "acceptance": [
+        "Check synthetic employee working hours and availability; persist verified booking outcome through callbacks."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-02T09:14:46.099315+00:00",
+      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "evidence": [
+        "Independent review cleared the local calendar and meeting fixture; four calendar tests passed."
+      ]
+    },
+    {
+      "id": "W53",
+      "role": "dashboard",
+      "title": "Display and launch HR agent runs in Agents",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/dashboard/hr-runs.tsx",
+        "tests/dashboard/hr.spec.ts"
+      ],
+      "owner": "/root/ui",
+      "acceptance": [
+        "Both assignment sources, live tools, durable meeting detail and notes linked to review.",
+        "Preserve the final agent reply and distinguish clarifications, capability limits and answers, with honest legacy display."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 2,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-03T10:38:08.186057+00:00",
+      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "evidence": [
+        "Two new browser tests passed for manual and event assignments, persisted outcomes, draft links, keyboard and narrow layout. Both demo paths were also exercised in the actual local dashboard.",
+        "December 3: run history and detail distinguish the observed calendar outcome, agent reply, missing historical text, clarification and capability limits. Correct historical lunch display also verified on the running dashboard."
+      ]
+    },
+    {
+      "id": "W54",
+      "role": "reviewer",
+      "title": "Review HR sandbox accounting, calendar actions and run persistence",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [],
+      "owner": "/root/check",
+      "acceptance": [
+        "Review live tool boundaries, state integrity and accounted outcomes; report issues without editing."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 2,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-03T10:40:31.898691+00:00",
+      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "evidence": [
+        "Independent read-only re-review cleared all three initial findings after fixes. Targeted integration verification passed 20 tests, including rollback on failed note capture and interrupted-run recovery.",
+        "December 3: independent re-review cleared the outcome change and checked the historical SQLite lunch record. All 32 targeted HR integration tests passed."
+      ],
+      "read_paths": [
+        "src/hr",
+        "src/contracts/hr.ts",
+        "src/http",
+        "src/domain/index.ts",
+        "tests/hr"
+      ],
+      "review_targets": [
+        "W51",
+        "W52",
+        "W53"
+      ]
+    },
+    {
+      "id": "W55",
+      "role": "service",
+      "title": "Authenticate remembered local dashboard browser with a scoped challenge",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/http/pairing.ts",
+        "tests/transports/http/pairing.integration.test.ts"
+      ],
+      "owner": "/root/pair",
+      "acceptance": [
+        "Authenticate remembered local dashboard browser with a scoped challenge; preserve ordinary bearer authentication and file picker when unmanaged."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-02T09:38:16.170059+00:00",
+      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "evidence": [
+        "Focused pairing tests passed in shared checkout."
+      ]
+    },
+    {
+      "id": "W56",
+      "role": "dashboard",
+      "title": "Reconnect the paired browser automatically on dashboard load",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/dashboard/main.tsx",
+        "src/dashboard/pairing.ts",
+        "tests/dashboard/pairing.spec.ts"
+      ],
+      "owner": "/root/pair_ui",
+      "acceptance": [
+        "Reconnect the paired browser automatically on dashboard load; preserve ordinary bearer authentication and file picker when unmanaged."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-02T09:38:16.171554+00:00",
+      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "evidence": [
+        "Focused pairing tests passed in shared checkout."
+      ]
+    },
+    {
+      "id": "W57",
+      "role": "reviewer",
+      "title": "Verify local dashboard reconnect and credential isolation",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [],
+      "owner": "/root/check",
+      "acceptance": [
+        "Check implicit connection persistence, origin controls, and fallback paths."
+      ],
+      "milestone": 1,
+      "status": "review",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-02T09:50:37.319485+00:00",
+      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "evidence": [
+        "Read-only review cleared page-load reconnect and credential isolation; the expiry follow-up passed a Chromium regression covering safe reads and mutation replay prevention."
+      ],
+      "read_paths": [
+        "src/http",
+        "src/dashboard/pairing.ts",
+        "src/dashboard/main.tsx",
+        "tests/dashboard/pairing.spec.ts"
+      ],
+      "review_targets": [
+        "W55",
+        "W56"
+      ]
     }
   ]
 }

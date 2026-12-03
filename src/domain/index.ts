@@ -80,7 +80,9 @@ export async function initializeWorkspace(homeValue: string, value: InitializeWo
   } finally { db.close(); }
 }
 
-export async function openWorkspace(homeValue: string): Promise<WorkspaceApplication> {
+// A server-owned observer may attach operational provenance in the draft's SQLite transaction.
+type DraftObserver = (db: Database.Database, draft: DraftRecord, principal: Principal) => void;
+export async function openWorkspace(homeValue: string, onDraftSubmitted?: DraftObserver): Promise<WorkspaceApplication> {
   const home = resolve(homeValue);
   let db: Database.Database;
   try { db = new Database(join(home, 'application.sqlite'), { fileMustExist: true, timeout: 1000 }); }
@@ -95,21 +97,22 @@ export async function openWorkspace(homeValue: string): Promise<WorkspaceApplica
     const required = config.backend === 'sqlite' ? [join(home, 'memory.sqlite')] : [join(home, 'memory.git', 'HEAD'), join(home, 'git-journal.sqlite')];
     if (required.some(path => !existsSync(path))) fail('integrity-error', 'Initialized authoritative storage is missing; restore a complete workspace backup');
     db.pragma('journal_mode = WAL'); db.pragma('synchronous = FULL');
-    return new Application(db, storeFor(home, config.backend), config);
+    return new Application(db, storeFor(home, config.backend), config, onDraftSubmitted);
   } catch (error) { db.close(); throw error; }
+}
+
+export function authenticateWorkspace(db: Database.Database, projectId: string, token: string) {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 200) return fail('unauthenticated', 'Valid credential required');
+  const row = db.prepare('SELECT principal FROM credentials WHERE digest=?').get(digest(token.trim())) as { principal: string } | undefined;
+  if (!row) return fail('unauthenticated', 'Valid credential required');
+  const principal = Principal.parse(JSON.parse(row.principal));
+  if (!principal.projects.includes(projectId)) return fail('forbidden', 'Project access denied');
+  return principal;
 }
 
 class Application implements WorkspaceApplication {
   private active = false;
-  constructor(private readonly db: Database.Database, private readonly store: MemoryStore, private readonly config: Config) {}
-  private principal(token: string) {
-    if (typeof token !== 'string' || token.length < 20 || token.length > 200) return fail('unauthenticated', 'Valid credential required');
-    const row = this.db.prepare('SELECT principal FROM credentials WHERE digest=?').get(digest(token.trim())) as { principal: string } | undefined;
-    if (!row) return fail('unauthenticated', 'Valid credential required');
-    const principal = Principal.parse(JSON.parse(row.principal));
-    if (!principal.projects.includes(this.config.projectId)) return fail('forbidden', 'Project access denied');
-    return principal;
-  }
+  constructor(private readonly db: Database.Database, private readonly store: MemoryStore, private readonly config: Config, private readonly onDraftSubmitted?: DraftObserver) {}
   private require(principal: Principal, roles: Principal['role'][]) { if (!roles.includes(principal.role)) fail('forbidden', 'This operation requires a separate authorized credential'); }
   private acquire(): string {
     const token = randomUUID();
@@ -178,7 +181,7 @@ class Application implements WorkspaceApplication {
     let lock: string | undefined;
     try {
       if (!this.db.open) fail('storage-unavailable', 'Workspace is closed');
-      const principal = this.principal(credential); const command = ApplicationCommand.parse(value);
+      const principal = authenticateWorkspace(this.db, this.config.projectId, credential); const command = ApplicationCommand.parse(value);
       lock = this.acquire(); this.active = true;
       return await this.dispatch(principal, command);
     } catch (error) {
@@ -200,7 +203,7 @@ class Application implements WorkspaceApplication {
         const revisions = closure.filter(r => r.content.noteId !== revision.content.noteId); revisions.push(revision);
         const candidate = Candidate.parse({ schemaVersion: 1, candidateId: randomUUID(), projectId: this.config.projectId, version: 1, baseReleaseId: baseHead.releaseId, revisions, retiredNoteIds: [], createdAt: now() });
         const draft: DraftRecord = { candidate, baseHead, status: 'draft', plan: null, report: null, approval: null, receipt: null, rejection: null, attestation: null };
-        this.db.transaction(() => { this.saveDraft(draft); this.audit(principal, command.command, { candidateId: candidate.candidateId }); }).immediate(); return draft;
+        this.db.transaction(() => { this.saveDraft(draft); this.onDraftSubmitted?.(this.db, draft, principal); this.audit(principal, command.command, { candidateId: candidate.candidateId }); }).immediate(); return draft;
       }
       case 'draft.edit': {
         this.require(principal, ['agent', 'reviewer']); const draft = this.editable(command.candidateId, command.expectedVersion); const revision = this.revision(command.content, principal);

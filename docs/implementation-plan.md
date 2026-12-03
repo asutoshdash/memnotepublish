@@ -18,6 +18,10 @@ Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchab
 
 The root must split task-owned integration follow-ups before delegation, including dashboard extensions for agent governance. Never treat a worker's completion report as proof that dependent features are integrated.
 
+## HR scheduling sandbox
+
+The December 2 increment adds a local HR coordinator before paired evaluation. W51 implements the bounded Responses tool loop and offline demo, W52 the synthetic calendar, W53 the dashboard launch and inspection flows, and W54 independent review. The HTTP service stores persona and task snapshots, source, tool activity, meetings, and captured draft links in the workspace application database. The existing approval and publication workflow governs each draft. Paired evaluation remains a separate step.
+
 ## Executable verification gate
 
 After installing the locked dependencies with `npm ci`, run `npm run verify` before completing each implementation package. This executable package script runs board validation, typecheck, build, unit tests and integration tests in order, stopping on failure. Build precedes integration so CLI acceptance executes the current compiled entry point. Record the tested revision, commands, results and limitations in the board and progress record. Targeted checks support development but do not replace this integration gate.

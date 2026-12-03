@@ -1,5 +1,7 @@
+import { DashboardPairing } from './pairing.js';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { HrRuns } from '../hr/runs.js';
 import { openWorkspace } from '../domain/index.js';
 import { executeTransportCommand, httpStatusFor, MAX_TRANSPORT_BYTES, transportFailure } from '../transports/common.js';
 import { dashboardHeaders, loadDashboard } from './assets.js';
@@ -51,12 +53,13 @@ function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-export async function startHttpServer(options: { workspace: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string }): Promise<{ url: string; close(): Promise<void> }> {
+export async function startHttpServer(options: { workspace: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string; hrOpenAIKey?: string; pairing?: DashboardPairing }): Promise<{ url: string; close(): Promise<void> }> {
   const port = options.port ?? 43123;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
   const origins = new Set((options.allowedOrigins ?? []).map(validateOrigin));
   const dashboard = options.dashboardDirectory ? await loadDashboard(options.dashboardDirectory) : undefined;
   const application = await openWorkspace(options.workspace);
+  let hr: HrRuns | undefined;
   let authority = '';
   let closing = false;
   const pending = new Set<Promise<void>>();
@@ -97,6 +100,23 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
       if (request.method === 'GET' && request.url === '/health') {
         respond(response, 200, { ok: true }); return;
       }
+      const pairing = options.pairing;
+      if (pairing && (request.url === '/v1/dashboard/challenge' || request.url === '/v1/dashboard/connect')) {
+        if (request.method !== 'POST' || origin !== url || single(request, 'x-memnote-request') !== '1' ||
+            single(request, 'content-type')?.split(';')[0] !== 'application/json') throw new Error('Invalid pairing request');
+        const input = JSON.parse(await readBody(request));
+        if (input === null || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid pairing input');
+        if (request.url === '/v1/dashboard/challenge' && Object.keys(input).length === 0) {
+          respond(response, 200, pairing.challenge());
+          return;
+        }
+        if (request.url === '/v1/dashboard/connect' && typeof input.nonce === 'string' && typeof input.proof === 'string' && Object.keys(input).length === 2) {
+          try { respond(response, 200, pairing.exchange(input.nonce, input.proof)); }
+          catch { respond(response, 401, transportFailure('unauthenticated', 'Browser pairing expired or unavailable')); }
+          return;
+        }
+        throw new Error('Invalid pairing input');
+      }
       if (request.url !== '/v1/commands') {
         respond(response, 404, transportFailure('not-found', 'Route not found')); return;
       }
@@ -116,7 +136,14 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
       const length = single(request, 'content-length');
       if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > MAX_TRANSPORT_BYTES)) throw new Error('Invalid body size');
       const body: unknown = JSON.parse(await readBody(request));
-      const result = await executeTransportCommand(application, credential.slice(7), body);
+      const isHr = typeof body === 'object' && body !== null && 'command' in body && typeof body.command === 'string' && body.command.startsWith('hr.');
+      const bearer = credential.slice(7);
+      const sessionCredential = pairing?.resolve(bearer);
+      if (sessionCredential && origin !== url) throw new Error('Browser session requires the dashboard origin');
+      const workspaceCredential = sessionCredential ?? bearer;
+      const result = isHr
+        ? await (hr ??= new HrRuns(options.workspace, options.hrOpenAIKey)).command(workspaceCredential, body)
+        : await executeTransportCommand(application, workspaceCredential, body);
       respond(response, result.ok ? 200 : httpStatusFor(result.error.code), result);
     } catch {
       respond(response, 400, transportFailure('invalid-input', 'Invalid HTTP request'));
@@ -142,6 +169,7 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
       await Promise.allSettled([...pending]);
       server.closeAllConnections();
       await closed;
+      await hr?.close();
       await application.close();
     })();
     return closePromise;

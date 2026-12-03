@@ -32,6 +32,28 @@ The repository contains a local TypeScript implementation with:
 
 A live OpenAI Responses API run generated a lesson from a synthetic repository’s passing tests and failing build. Memnote saved the lesson as a SQLite draft, and the reviewer CLI read it back. Evaluation, publication, and later-session use are still pending for this draft. [Sandbox run record](docs/progress.md#current-state)
 
+## Run the HR scheduling sandbox
+
+For automatic dashboard sign-in, start the local server with the workspace credential file:
+
+```sh
+npm run dashboard -- --workspace "$MEMNOTE_WORKSPACE" --port 43126 \
+  --dashboard-credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token"
+```
+
+Open the private `open-dashboard.html` file generated in that workspace. The browser remembers this workspace connection for refreshes and new tabs at the same address. **Disconnect** forgets the pairing in that browser. Treat the launcher file as private because it grants the selected credential’s permissions.
+
+Open **Agents → Runs** in the local dashboard. Choose **Dashboard request** or **Employee onboarding event**, and launch the preset assignment. The scripted demo runs offline. Each run gets its own synthetic calendar. After a booking conflict, watch the next availability check, inspect the booked event, and follow the captured note into Review.
+
+To use a real OpenAI model with the same tools, start the dashboard for an initialized workspace with the API key in `OPENAI_API_KEY`:
+
+```sh
+npm run build
+npm run dashboard -- --workspace "$MEMNOTE_WORKSPACE" --port 43123 --hr-openai
+```
+
+Alternatively, pass `--hr-openai-key-file /path/to/private/key`. Select **OpenAI Responses API** and confirm the task and budget in the dashboard before starting a run. A live session allows up to eight requests, 512 output tokens per request, and 90 seconds in total. The model receives the task and synthetic tool results. Calendar changes stay in the sandbox. Captured notes enter the workspace as reviewable drafts. Run detail shows the agent’s reply alongside the recorded calendar outcome. A request for more information and a request outside the sandbox’s capabilities have distinct statuses.
+
 ## Try Memnote on a real project
 
 The local workflow is ready to explore: capture project knowledge, review it, evaluate it, publish an approved release, and retrieve it in a later session. Start with the demo below to see how the workflow fits together, then connect a low-risk repository and decide which lessons are useful for your team.

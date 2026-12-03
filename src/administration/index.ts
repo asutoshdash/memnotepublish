@@ -27,7 +27,7 @@ const excludedTopLevel = new Set([
   'memory.sqlite', 'memory.sqlite-wal', 'memory.sqlite-shm',
   'memory.git', 'git-journal.sqlite', 'git-journal.sqlite-wal', 'git-journal.sqlite-shm',
   'codex-hooks.sqlite', 'codex-hooks.sqlite-wal', 'codex-hooks.sqlite-shm',
-  'credentials', '.memnote-maintenance.lock',
+  'credentials', '.memnote-maintenance.lock', 'open-dashboard.html',
 ]);
 
 function fail(code: 'invalid-input'|'unauthenticated'|'forbidden'|'not-found'|'conflict'|'integrity-error'|'storage-unavailable', message: string): never {

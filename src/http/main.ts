@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import { createHmac, randomUUID } from 'node:crypto';
+import { join, resolve } from 'node:path';
+import { DashboardPairing } from './pairing.js';
+import { openWorkspace } from '../domain/index.js';
+import { readFile, writeFile, rename } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { startHttpServer } from './index.js';
 import { safeTransportFailure } from '../transports/common.js';
@@ -9,14 +14,42 @@ try {
     port: { type: 'string', default: '43123' },
     'allow-origin': { type: 'string', multiple: true },
     dashboard: { type: 'string' },
+    'dashboard-credential-file': { type: 'string' },
+    'hr-openai': { type: 'boolean' },
+    'hr-openai-key-file': { type: 'string' },
     help: { type: 'boolean' },
   }, allowPositionals: false, strict: true });
   if (values.help) {
-    process.stdout.write('memnote-http [--workspace PATH] [--port PORT] [--dashboard dist/dashboard] [--allow-origin http://localhost:PORT]\nLoopback only. Every command requires a bearer credential and X-Memnote-Request: 1.\n');
+    process.stdout.write('memnote-http [--workspace PATH] [--port PORT] [--dashboard dist/dashboard] [--allow-origin http://localhost:PORT] [--dashboard-credential-file FILE] [--hr-openai | --hr-openai-key-file FILE]\nLoopback only. Every command requires a bearer credential and X-Memnote-Request: 1.\n');
   } else {
     if (!/^\d+$/.test(values.port)) throw new Error('Invalid port');
-    const server = await startHttpServer({ workspace: values.workspace, port: Number(values.port), allowedOrigins: values['allow-origin'] ?? [], ...(values.dashboard ? { dashboardDirectory: values.dashboard } : {}) });
-    process.stdout.write(`${JSON.stringify({ url: server.url })}\n`);
+    const keyFile = values['hr-openai-key-file'];
+    if (keyFile && values['hr-openai']) throw new Error('Select one OpenAI credential source');
+    const key = keyFile ? (await readFile(keyFile, 'utf8')).trim() : values['hr-openai'] ? process.env.OPENAI_API_KEY?.trim() : undefined;
+    if ((keyFile || values['hr-openai']) && !key) throw new Error('OpenAI credential missing');
+    const credentialFile = values['dashboard-credential-file'];
+    let pairing: DashboardPairing | undefined;
+    let browserKey: Buffer | undefined;
+    if (credentialFile) {
+      if (!values.dashboard) throw new Error('Browser pairing requires the dashboard');
+      const credential = (await readFile(credentialFile, 'utf8')).trim();
+      const app = await openWorkspace(values.workspace);
+      try { await app.execute(credential, { command: 'status' }); } finally { await app.close(); }
+      browserKey = createHmac('sha256', credential).update(JSON.stringify(['memnote-dashboard-pair-v1', resolve(values.workspace), values.port])).digest();
+      pairing = new DashboardPairing(browserKey, credential);
+    }
+    const server = await startHttpServer({ workspace: values.workspace, ...(pairing ? { pairing } : {}), ...(key ? { hrOpenAIKey: key } : {}), port: Number(values.port), allowedOrigins: values['allow-origin'] ?? [], ...(values.dashboard ? { dashboardDirectory: values.dashboard } : {}) });
+    let launcher: string | undefined;
+    if (browserKey) {
+      launcher = join(resolve(values.workspace), 'open-dashboard.html');
+      const tmp = launcher + '.' + randomUUID() + '.tmp';
+      const target = server.url + '/#memnote-pair=' + browserKey.toString('hex');
+      try {
+        await writeFile(tmp, '<!doctype html><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=' + target + '"><title>Open Memnote</title><a href="' + target + '">Open your workspace</a>', {flag: 'wx', mode: 0o600});
+        await rename(tmp, launcher);
+      } catch (error) { await server.close(); throw error; }
+    }
+    process.stdout.write(`${JSON.stringify({ url: server.url, launcher })}\n`);
     const shutdown = () => { void server.close().catch(error => { process.stderr.write(`${JSON.stringify(safeTransportFailure(error))}\n`); process.exitCode = 1; }); };
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);

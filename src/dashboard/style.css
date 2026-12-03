@@ -81,3 +81,17 @@ footer{color:#655f52}
   nav [aria-current]{box-shadow:inset 0 -3px #d5b474}
   header{background:#f8f5ed}
 }
+
+.hr-fields{margin:0;padding:0;border:0;min-width:0}
+.hr-runs,.hr-detail,.hr-steps li{min-width:0}
+.hr-detail h3{margin-top:1.5rem}
+.hr-detail dd,.hr-text,.hr-runs option{overflow-wrap:anywhere}
+.hr-text{white-space:pre-wrap}
+.hr-steps{padding-inline-start:1.55rem}
+.hr-steps details{margin:.25rem 0;padding:.6rem 0;scroll-margin-top:1rem}
+.hr-steps summary time{display:inline-block;font-size:.85rem;color:#655f52;font-weight:400;margin-inline-start:.45rem}
+.hr-evidence{display:flex;align-items:baseline;flex-wrap:wrap;gap:.65rem;margin-block:.5rem 1rem}
+.hr-detail a{color:#285b45;text-underline-offset:.15em}
+.hr-meeting{border-inline-start:3px solid #75916b;background:#edf0e6;padding:.25rem 1rem;scroll-margin-top:1rem}
+.hr-meeting h3,.hr-detail .source h4{margin-top:.65rem}
+@media(max-width:600px){.hr-runs dl{display:block}.hr-runs dd{margin-bottom:.65rem}.hr-runs select{max-width:100%}}

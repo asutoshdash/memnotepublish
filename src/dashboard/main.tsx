@@ -1,8 +1,10 @@
-import { cloneElement, useEffect, useId, useRef, useState } from 'react';
+import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { DraftRecord } from '../domain/index.js';
 import type { Release, Revision } from '../contracts/index.js';
+import { HrRuns } from './hr-runs.js';
+import { forgetConnection, rememberedConnection } from './pairing.js';
 import './style.css';
 
 type Note = Revision['content'];
@@ -96,34 +98,105 @@ function Review({ draft, allDrafts, command, perform, refresh, pending, reviewer
   </div>;
 }
 
+const replayableCommands = new Set(['status', 'draft.list', 'draft.show', 'release.list', 'release.show', 'release.bundle', 'trace.list', 'hr.list', 'hr.get']);
+
+async function sendCommand(input: Record<string, unknown>, credential: string) {
+  const response = await fetch('/v1/commands', {
+    method: 'POST', credentials: 'omit', headers: { Authorization: `Bearer ${credential}`, 'Content-Type': 'application/json', 'X-Memnote-Request': '1' },
+    body: JSON.stringify(input), signal: AbortSignal.timeout(30000),
+  });
+  return response.json();
+}
+
 function App() {
+  const [connecting, setConnecting] = useState(true);
+  const paired = useRef(false);
+  const connectionVersion = useRef(0);
+  const renewing = useRef<Promise<string | undefined> | null>(null);
   const token = useRef(''); const [credentialFile, setCredentialFile] = useState<File | null>(null); const [status, setStatus] = useState<Status | null>(null); const [drafts, setDrafts] = useState<DraftRecord[]>([]); const [releases, setReleases] = useState<Release[]>([]);
   const [page, setPage] = useState('Overview'); const [selected, setSelected] = useState<DraftRecord | null>(null); const [pending, setPending] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [query, setQuery] = useState(''); const [memoryFilter, setMemoryFilter] = useState('all'); const [creating, setCreating] = useState(false); const [session, setSession] = useState(''); const [traces, setTraces] = useState<unknown>(null); const [rollbackReason, setRollbackReason] = useState('');
   const heading = useRef<HTMLHeadingElement>(null); const rollbackIds = useRef(new Map<string, string>());
   useEffect(() => { heading.current?.focus(); }, [page]);
-  async function command(input: Record<string, unknown>) {
+  const command = useCallback(async (input: Record<string, unknown>) => {
     const credential = token.current;
-    const response = await fetch('/v1/commands', { method: 'POST', credentials: 'omit', headers: { Authorization: `Bearer ${credential}`, 'Content-Type': 'application/json', 'X-Memnote-Request': '1' }, body: JSON.stringify(input), signal: AbortSignal.timeout(30000) });
-    const result = await response.json();
-    if (credential !== token.current) throw new Error('The connection changed; reload the workspace.');
+    const version = connectionVersion.current;
+    const checkConnection = () => {
+      if (version !== connectionVersion.current) throw new Error('The workspace connection changed.');
+    };
+    let result = await sendCommand(input, credential);
+    checkConnection();
+    if (!result.ok && result.error.code === 'unauthenticated' && paired.current) {
+      if (credential === token.current) {
+        // Concurrent rejected reads share one fresh challenge for this tab.
+        const renewal = renewing.current ??= rememberedConnection();
+        try {
+          const session = await renewal;
+          checkConnection();
+          if (!session) throw new Error('Open the private dashboard launcher to reconnect.');
+          token.current = session;
+        } finally { if (renewing.current === renewal) renewing.current = null; }
+      }
+      if (!replayableCommands.has(String(input.command))) {
+        throw new Error('Reconnected to your workspace. Repeat your last action to submit the change.');
+      }
+      result = await sendCommand(input, token.current);
+      checkConnection();
+    }
     if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}${result.error.code === 'conflict' ? '. Your changes are retained. Reload the saved proposal before trying again.' : ''}`);
     return result.value;
+  }, []);
+  const refreshNotes = useCallback(async () => { setDrafts(await command({ command: 'draft.list' })); }, [command]);
+  async function refresh() { const version = connectionVersion.current; const nextStatus = await command({ command: 'status' }); const nextDrafts = await command({ command: 'draft.list' }); const nextReleases = await command({ command: 'release.list' }); if (version !== connectionVersion.current) return; setStatus(nextStatus); setDrafts(nextDrafts); setReleases(nextReleases); if (selected) setSelected(nextDrafts.find((draft: DraftRecord) => draft.candidate.candidateId === selected.candidate.candidateId) ?? null); }
+  useEffect(() => {
+    let active = true;
+    async function reconnect() {
+      try {
+        const session = await rememberedConnection();
+        if (!active || !session) return;
+        token.current = session;
+        await refresh();
+        paired.current = true;
+      } catch (cause) {
+        if (active) {
+          token.current = '';
+          setError(cause instanceof Error ? cause.message : 'Could not open the remembered workspace.');
+        }
+      } finally {
+        if (active) setConnecting(false);
+      }
+    }
+    void reconnect();
+    return () => { active = false; };
+  }, []);
+  async function disconnect() {
+    const wasPaired = paired.current;
+    const previousToken = token.current;
+    connectionVersion.current++;
+    renewing.current = null;
+    paired.current = false;
+    token.current = '';
+    setPending(true);
+    try {
+      if (wasPaired) await forgetConnection();
+      setStatus(null); setDrafts([]); setReleases([]); setSelected(null); setTraces(null);
+      setNotice('Disconnected.');
+    } catch { paired.current = wasPaired; token.current = previousToken; setError('Could not forget the browser connection. Try disconnecting again.'); }
+    finally { setPending(false); }
   }
-  async function refresh() { const credential = token.current; const nextStatus = await command({ command: 'status' }); const nextDrafts = await command({ command: 'draft.list' }); const nextReleases = await command({ command: 'release.list' }); if (credential !== token.current) return; setStatus(nextStatus); setDrafts(nextDrafts); setReleases(nextReleases); if (selected) setSelected(nextDrafts.find((draft: DraftRecord) => draft.candidate.candidateId === selected.candidate.candidateId) ?? null); }
   const perform: Perform = action => { setPending(true); setError(''); setNotice(''); void action().then(() => setNotice('Workspace updated.')).catch(error => setError(error instanceof SyntaxError ? 'Enter valid JSON matching the requested record.' : error instanceof Error ? error.message : 'The local operation failed.')).finally(() => setPending(false)); };
   const reviewer = status?.principal.role === 'reviewer';
   function openDraft(draft: DraftRecord) { setSelected(draft); setPage('Review'); setCreating(false); setError(''); }
   const matchingDrafts = drafts.filter(d => d.candidate.revisions.some(r => `${r.content.title} ${r.content.lesson} ${r.content.noteId} ${r.content.kind} ${r.content.applicability.scope}`.toLowerCase().includes(query.trim().toLowerCase())));
   const visibleDrafts = matchingDrafts.filter(d => memoryFilter === 'all' || (memoryFilter === 'needs-review' ? !['published', 'rejected'].includes(d.status) : d.status === memoryFilter));
-  return <><a className="skip" href="#main">Skip to content</a><div className="app"><aside><a className="brand" href="#main"><span className="brand-mark">m</span><span>memnote<small>TRUSTED AGENT MEMORY</small></span></a><nav aria-label="Workspace">{['Overview', 'Review', 'Memory', 'Agents'].map((item, i) => <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); setError(''); }}><span aria-hidden="true">{['◫', '◈', '▤', '◎'][i]}</span>{item}</button>)}</nav><div className="sidebar-bottom"><span className="local-dot" /> Local workspace<p>Agents propose.<br />Humans publish.</p></div></aside><div className="content"><header><span>{status?.projectId ?? 'Your memory workspace'}</span><div>{status && <Badge>{status.principal.role}</Badge>}<span className="backend">{status?.backend ?? 'Local only'}</span></div></header><main id="main" tabIndex={-1}><div className="page-heading"><div><div className="eyebrow">Learn · Prove · Publish</div><h1 ref={heading} tabIndex={-1}>{page}</h1><p>{({ Overview: 'A clear view of what is ready, what is trusted, and what still needs evidence.', Review: 'Inspect the lesson, its boundaries, and the evidence behind it.', Memory: 'Explore proposals and the immutable releases your agents can consume.', Agents: 'Inspect delivery traces and the configuration recorded with evaluations.' } as Record<string, string>)[page]}</p></div>{status && <button className="secondary" disabled={pending} onClick={() => perform(refresh)}>Refresh workspace</button>}</div>
+  return <><a className="skip" href="#main">Skip to content</a><div className="app"><aside><a className="brand" href="#main"><span className="brand-mark">m</span><span>memnote<small>TRUSTED AGENT MEMORY</small></span></a><nav aria-label="Workspace">{['Overview', 'Review', 'Memory', 'Agents'].map((item, i) => <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); setError(''); }}><span aria-hidden="true">{['◫', '◈', '▤', '◎'][i]}</span>{item}</button>)}</nav><div className="sidebar-bottom"><span className="local-dot" /> Local workspace<p>Agents propose.<br />Humans publish.</p></div></aside><div className="content"><header><span>{status?.projectId ?? 'Your memory workspace'}</span><div>{status && <Badge>{status.principal.role}</Badge>}<span className="backend">{status?.backend ?? 'Local only'}</span></div></header><main id="main" tabIndex={-1}><div className="page-heading"><div><div className="eyebrow">Learn · Prove · Publish</div><h1 ref={heading} tabIndex={-1}>{page}</h1><p>{({ Overview: 'A clear view of what is ready, what is trusted, and what still needs evidence.', Review: 'Inspect the lesson, its boundaries, and the evidence behind it.', Memory: 'Explore proposals and the immutable releases your agents can consume.', Agents: 'Run the HR coordinator and inspect its tools, captured notes, and delivery traces.' } as Record<string, string>)[page]}</p></div>{status && <button className="secondary" disabled={pending} onClick={() => perform(refresh)}>Refresh workspace</button>}</div>
       {error && <div className="error" role="alert">{error}</div>}<div className="sr-status" role="status">{pending ? 'Working…' : notice}</div>
-      {!status ? <section className="panel connect"><div className="eyebrow">Private by default</div><h2>Open your workspace</h2><p>Select the credential file created by <code>memnote init</code>. A reviewer credential enables human review and publication.</p><form aria-label="Connect workspace" onSubmit={e => { e.preventDefault(); if (!credentialFile) return; const file = credentialFile; perform(async () => { if (file.size > 4096) throw new Error('Credential file must be at most 4096 bytes.'); token.current = (await file.text()).trim(); try { await refresh(); setCredentialFile(null); } catch (error) { token.current = ''; throw error; } }); }}><Field name="Credential file"><input type="file" required disabled={pending} onChange={e => setCredentialFile(e.target.files?.[0] ?? null)} /></Field><button type="submit" disabled={pending}>Connect</button></form><p className="muted">The credential stays in this tab’s memory. Reloading or disconnecting clears it.</p></section> : <>
-      <div className="connection"><span>Connected as <strong>{status.principal.subject}</strong></span><button className="text-button" disabled={pending} onClick={() => { token.current = ''; setStatus(null); setDrafts([]); setReleases([]); setSelected(null); setTraces(null); setNotice('Disconnected.'); }}>Disconnect</button></div>
+      {connecting ? <section className="panel" role="status">Connecting to your workspace…</section> : !status ? <section className="panel connect"><div className="eyebrow">Private by default</div><h2>Open your workspace</h2><p>Select the credential file created by <code>memnote init</code>. A reviewer credential enables human review and publication.</p><form aria-label="Connect workspace" onSubmit={e => { e.preventDefault(); if (!credentialFile) return; const file = credentialFile; perform(async () => { if (file.size > 4096) throw new Error('Credential file must be at most 4096 bytes.'); connectionVersion.current++; token.current = (await file.text()).trim(); try { await refresh(); setCredentialFile(null); } catch (error) { token.current = ''; throw error; } }); }}><Field name="Credential file"><input type="file" required disabled={pending} onChange={e => setCredentialFile(e.target.files?.[0] ?? null)} /></Field><button type="submit" disabled={pending}>Connect</button></form><p className="muted">The credential stays in this tab’s memory. Reloading or disconnecting clears it.</p></section> : <>
+      <div className="connection"><span>Connected as <strong>{status.principal.subject}</strong></span><button className="text-button" disabled={pending} onClick={() => void disconnect()}>Disconnect</button></div>
       {page === 'Overview' && <><div className="metrics overview-metrics"><div><small>Awaiting review</small><strong>{drafts.filter(d => !['published', 'rejected'].includes(d.status)).length}</strong></div><div><small>Published releases</small><strong>{releases.length}</strong></div><div><small>Evidence eligible</small><strong>{drafts.filter(d => d.report?.eligibleForApproval && d.status !== 'published').length}</strong></div></div><section className="panel active-release"><div><div className="eyebrow">Active memory</div><h2>{status.head.releaseId ? 'An approved release is active' : 'No memory published yet'}</h2><p>{status.head.releaseId ? 'Sessions consume exact releases. Existing sessions keep their pin until refreshed.' : 'Drafts stay out of retrieval until evidence and a human decision authorize publication.'}</p><code>{status.head.releaseId ?? 'Start with a proposal, then build its evidence.'}</code></div><span className="seal" aria-hidden="true">✓</span></section><section className="panel"><div className="section-heading"><h2>Review queue</h2><button className="secondary" onClick={() => setPage('Review')}>View proposals</button></div>{drafts.filter(d => !['published', 'rejected'].includes(d.status)).slice(0, 4).map(d => <button className="queue-row" key={d.candidate.candidateId} onClick={() => openDraft(d)}><span><strong>{d.candidate.revisions.at(-1)?.content.title}</strong><small>Version {d.candidate.version} · {d.candidate.revisions.length} note(s)</small></span><Badge>{d.report?.quality ?? 'insufficient-evidence'}</Badge></button>)}{!drafts.length && <p className="empty">Your review queue is empty. Create a draft in Memory.</p>}</section><Json value={status.policy} title="Project evaluation policy" /></>}
       {page === 'Review' && <>{selected ? <><button className="text-button" onClick={() => setSelected(null)}>← All proposals</button><Review key={selected.candidate.candidateId} draft={selected} allDrafts={drafts} command={command} perform={perform} refresh={refresh} pending={pending} reviewer={!!reviewer} /></> : <section className="panel"><h2>Proposals</h2>{drafts.length ? drafts.map(d => <button className="queue-row" key={d.candidate.candidateId} onClick={() => openDraft(d)}><span><strong>{d.candidate.revisions.at(-1)?.content.title}</strong><small>Version {d.candidate.version} · {short(d.candidate.candidateId)}</small></span><Badge>{d.status}</Badge></button>) : <p className="empty">No proposals yet. Create a draft in Memory.</p>}</section>}</>}
       {page === 'Memory' && <div className="stack"><section className="panel library"><div className="section-heading"><div><div className="eyebrow">Memory library</div><h2>Notes & proposals</h2></div>{reviewer && <button disabled={pending} onClick={() => setCreating(!creating)}>{creating ? 'Close note editor' : 'Add a human note'}</button>}</div><p>Contribute project knowledge for agents to use. Human-authored notes enter the same review queue as agent proposals; they stay drafts until evaluated and approved for publication.</p>{creating && <><div className="notice">This note will be saved as a draft. It will not be available to agents until a reviewer evaluates and approves a release.</div><NoteEditor initial={newNote(status.projectId)} pending={pending} onSave={async content => { const draft = await command({ command: 'draft.submit', content }); await refresh(); openDraft(draft); }} /></>}<div className="library-tools"><Field name="Search notes"><input type="search" placeholder="Title, lesson, note ID, or scope" value={query} onChange={e => setQuery(e.target.value)} /></Field><Field name="Filter by status"><select value={memoryFilter} onChange={e => setMemoryFilter(e.target.value)}><option value="all">All proposals ({drafts.length})</option><option value="needs-review">Needs review ({drafts.filter(d => !['published', 'rejected'].includes(d.status)).length})</option>{['draft', 'evaluated', 'approved', 'publishing', 'published', 'rejected'].map(s => <option key={s} value={s}>{label(s)} ({drafts.filter(d => d.status === s).length})</option>)}</select></Field></div><div className="library-count" role="status">Showing {visibleDrafts.length} of {drafts.length} proposals</div><div className="library-list" aria-label="Memory proposals">{visibleDrafts.map(d => { const note=d.candidate.revisions.at(-1)?.content; return <button className="library-item" key={d.candidate.candidateId} onClick={() => setSelected(d)}><span className="library-item-top"><span className="eyebrow">{note?.kind ?? 'proposal'} · v{d.candidate.version}</span><Badge>{d.status}</Badge></span><strong>{note?.title || 'Untitled note'}</strong><span className="library-lesson">{note?.lesson || note?.experience || 'No lesson text recorded.'}</span><span className="library-item-bottom"><span>{d.candidate.revisions.length} note{d.candidate.revisions.length === 1 ? '' : 's'} · {note?.applicability.scope || 'Scope not recorded'}</span><span>{d.report?.quality ? label(d.report.quality) : 'Evidence pending'}</span></span></button>; })}</div>{!visibleDrafts.length && <p className="empty">{drafts.length ? 'No proposals match these search and status filters.' : 'No proposals yet. Add a human note or wait for agent proposals.'}</p>}</section>{selected && <section className="panel library-detail"><div className="section-heading"><div><div className="eyebrow">Selected proposal</div><h2>{selected.candidate.revisions.at(-1)?.content.title || 'Untitled note'}</h2></div><button className="secondary" onClick={() => openDraft(selected)}>Open full review</button></div><p>{selected.candidate.revisions.at(-1)?.content.lesson}</p><button className="text-button" onClick={() => setPage('Review')}>View evidence, decisions and publication controls →</button></section>}<section className="panel"><h2>Release history</h2><p>Rollback changes the active release. Historical notes and decisions remain available.</p>{reviewer && <Field name="Rollback reason"><textarea value={rollbackReason} onChange={e => setRollbackReason(e.target.value)} /></Field>}{releases.map(release => <article className="release" key={release.releaseId}><div className="section-heading"><code>{release.releaseId}</code>{release.releaseId === status.head.releaseId && <Badge>active</Badge>}</div><p>{release.manifest.notes.length} notes · {new Date(release.manifest.createdAt).toLocaleString()}</p><Json value={release} title={`Inspect release ${short(release.releaseId)}`} />{reviewer && release.releaseId !== status.head.releaseId && <button className="secondary" disabled={pending || !rollbackReason.trim()} onClick={() => perform(async () => { const key = `${release.releaseId}/${status.head.generation}`; let requestId = rollbackIds.current.get(key); if (!requestId) { requestId = crypto.randomUUID(); rollbackIds.current.set(key, requestId); } await command({ command: 'rollback', targetReleaseId: release.releaseId, expectedHead: status.head, requestId, reason: rollbackReason }); await refresh(); })}>Roll back to {short(release.releaseId)}</button>}</article>)}{!releases.length && <p className="empty">No approved releases. Drafts are not published memory.</p>}</section></div>}
-      {page === 'Agents' && <div className="stack"><section className="panel"><h2>Session delivery traces</h2><p>Traces show what was delivered to the current credential’s session. Delivery is not proof that an agent used a note or improved because of it.</p><form aria-label="Session traces" onSubmit={e => { e.preventDefault(); perform(async () => setTraces(await command({ command: 'trace.list', sessionId: session }))); }}><Field name="Session ID *"><input required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,127}" value={session} onChange={e => setSession(e.target.value)} /></Field><button disabled={pending} type="submit">Inspect session traces</button></form>{traces !== null && <pre>{json(traces)}</pre>}</section><section className="panel"><h2>Recorded evaluation configurations</h2>{drafts.filter(d => d.plan).map(d => <Json key={d.candidate.candidateId} value={d.plan?.runner} title={`Runner for ${short(d.candidate.candidateId)}`} />)}{!drafts.some(d => d.plan) && <p className="empty">No runner identity has been recorded yet.</p>}<p className="muted">Agent registry and operating-release deployment are a later milestone. Approval here does not deploy an agent.</p></section></div>}
+      {page === 'Agents' && <div className="stack"><HrRuns command={command} canStart={reviewer || status.principal.role === 'administrator'} reviewNote={id => perform(async () => { openDraft(await command({ command: 'draft.show', candidateId: id })); })} refreshNotes={refreshNotes} noteStatuses={new Map(drafts.map(d => [d.candidate.candidateId, d.status]))}/><section className="panel"><h2>Session delivery traces</h2><p>Traces show what was delivered to the current credential’s session. Delivery is not proof that an agent used a note or improved because of it.</p><form aria-label="Session traces" onSubmit={e => { e.preventDefault(); perform(async () => setTraces(await command({ command: 'trace.list', sessionId: session }))); }}><Field name="Session ID *"><input required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,127}" value={session} onChange={e => setSession(e.target.value)} /></Field><button disabled={pending} type="submit">Inspect session traces</button></form>{traces !== null && <pre>{json(traces)}</pre>}</section><section className="panel"><h2>Recorded evaluation configurations</h2>{drafts.filter(d => d.plan).map(d => <Json key={d.candidate.candidateId} value={d.plan?.runner} title={`Runner for ${short(d.candidate.candidateId)}`} />)}{!drafts.some(d => d.plan) && <p className="empty">No runner identity has been recorded yet.</p>}<p className="muted">Agent registry and operating-release deployment are a later milestone. Approval here does not deploy an agent.</p></section></div>}
       </>}
     </main><footer>Memory is untrusted reference data. Preserve provenance and applicability.</footer></div></div></>;
 }
