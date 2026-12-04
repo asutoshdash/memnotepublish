@@ -1,3 +1,5 @@
+import { WindowsEnrollment } from '../../dist/http/windows-enrollment.js';
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomBytes } from 'node:crypto';
 import { DashboardPairing } from '../../dist/http/pairing.js';
 import { readFile, mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -23,6 +25,23 @@ try {
   const paired = await startHttpServer({ workspace, port: 0, dashboardDirectory: resolve('dist/dashboard'), pairing });
   servers.push(paired);
   metadata.paired = { url: paired.url, pairingKey: key.toString('hex') };
+  const approvalFile = join(directory, 'native-enrollment-test-approval');
+  const windowsEnrollment = new WindowsEnrollment(key, async signal => {
+    while (!signal.aborted) {
+      try {
+        const code = await readFile(approvalFile, 'utf8');
+        await rm(approvalFile);
+        return code.trim();
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      await delay(25, undefined, { signal });
+    }
+    throw new Error('Confirmation cancelled');
+  });
+  const windows = await startHttpServer({ workspace, port: 0, dashboardDirectory: resolve('dist/dashboard'), pairing, windowsEnrollment });
+  servers.push(windows);
+  metadata.windows = { url: windows.url, approvalFile };
   await mkdir('.local', { recursive: true });
   await writeFile('.local/dashboard-e2e.json', JSON.stringify(metadata), { mode: 0o600 });
   console.log('Synthetic dashboard browser fixtures ready. No model evaluation.');

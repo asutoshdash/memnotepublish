@@ -69,7 +69,12 @@ function tasksFor(spec: ProjectEvaluationSpec, files: Frozen['files']): Response
   } }));
 }
 function schemas(spec: ProjectEvaluationSpec): Record<string, ResponsesOutputSchema> {
-  return Object.fromEntries(spec.tasks.map(task => [task.taskId, { type: 'object', properties: Object.fromEntries(Object.entries(task.expected).map(([key, value]) => [key, { type: typeof value === 'number' ? 'number' : 'string' }])), required: Object.keys(task.expected), additionalProperties: false }]));
+  return Object.fromEntries(spec.tasks.map(task => {
+    const fields = Object.keys(task.expected).sort();
+    const properties = Object.fromEntries(fields.map((field): [string, ResponsesOutputSchema['properties'][string]] =>
+      [field, { type: typeof task.expected[field] === 'number' ? 'number' : 'string' }]));
+    return [task.taskId, { type: 'object', properties, required: fields, additionalProperties: false }];
+  }));
 }
 function runnerOptions(m: Pick<Frozen, 'spec' | 'files' | 'simulated'>) {
   return { model: m.spec.model, instructions: m.spec.instructions, tasks: tasksFor(m.spec, m.files), outputSchemas: schemas(m.spec), simulated: m.simulated, timeoutMs: 60000, budget: { maxRequests: m.spec.maxRequests, maxOutputTokens: m.spec.maxOutputTokens } };

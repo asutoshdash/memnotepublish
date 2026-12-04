@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { createHmac, randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
+import { WindowsEnrollment } from './windows-enrollment.js';
 import { DashboardPairing } from './pairing.js';
-import { openWorkspace } from '../domain/index.js';
+import { DomainError, openWorkspace } from '../domain/index.js';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { startHttpServer } from './index.js';
@@ -14,13 +15,14 @@ try {
     port: { type: 'string', default: '43123' },
     'allow-origin': { type: 'string', multiple: true },
     dashboard: { type: 'string' },
+    'dashboard-windows-confirm': { type: 'boolean' },
     'dashboard-credential-file': { type: 'string' },
     'hr-openai': { type: 'boolean' },
     'hr-openai-key-file': { type: 'string' },
     help: { type: 'boolean' },
   }, allowPositionals: false, strict: true });
   if (values.help) {
-    process.stdout.write('memnote-http [--workspace PATH] [--port PORT] [--dashboard dist/dashboard] [--allow-origin http://localhost:PORT] [--dashboard-credential-file FILE] [--hr-openai | --hr-openai-key-file FILE]\nLoopback only. Every command requires a bearer credential and X-Memnote-Request: 1.\n');
+    process.stdout.write('memnote-http [--workspace PATH] [--port PORT] [--dashboard dist/dashboard] [--allow-origin http://localhost:PORT] [--dashboard-credential-file FILE [--dashboard-windows-confirm]] [--hr-openai | --hr-openai-key-file FILE]\nLoopback only. Every command requires a bearer credential and X-Memnote-Request: 1.\n');
   } else {
     if (!/^\d+$/.test(values.port)) throw new Error('Invalid port');
     const keyFile = values['hr-openai-key-file'];
@@ -28,17 +30,23 @@ try {
     const key = keyFile ? (await readFile(keyFile, 'utf8')).trim() : values['hr-openai'] ? process.env.OPENAI_API_KEY?.trim() : undefined;
     if ((keyFile || values['hr-openai']) && !key) throw new Error('OpenAI credential missing');
     const credentialFile = values['dashboard-credential-file'];
+    if (values['dashboard-windows-confirm'] && !credentialFile) throw new Error('Windows confirmation requires a configured dashboard credential');
     let pairing: DashboardPairing | undefined;
     let browserKey: Buffer | undefined;
     if (credentialFile) {
       if (!values.dashboard) throw new Error('Browser pairing requires the dashboard');
       const credential = (await readFile(credentialFile, 'utf8')).trim();
       const app = await openWorkspace(values.workspace);
-      try { await app.execute(credential, { command: 'status' }); } finally { await app.close(); }
+      try {
+        const status = await app.execute(credential, { command: 'status' }) as { principal: { role: string } };
+        if (values['dashboard-windows-confirm'] && status.principal.role !== 'reviewer') {
+          throw new DomainError('forbidden', 'Windows confirmation requires a reviewer credential');
+        }
+      } finally { await app.close(); }
       browserKey = createHmac('sha256', credential).update(JSON.stringify(['memnote-dashboard-pair-v1', resolve(values.workspace), values.port])).digest();
       pairing = new DashboardPairing(browserKey, credential);
     }
-    const server = await startHttpServer({ workspace: values.workspace, ...(pairing ? { pairing } : {}), ...(key ? { hrOpenAIKey: key } : {}), port: Number(values.port), allowedOrigins: values['allow-origin'] ?? [], ...(values.dashboard ? { dashboardDirectory: values.dashboard } : {}) });
+    const server = await startHttpServer({ workspace: values.workspace, ...(pairing ? { pairing } : {}), ...(browserKey && values['dashboard-windows-confirm'] ? { windowsEnrollment: new WindowsEnrollment(browserKey) } : {}), ...(key ? { hrOpenAIKey: key } : {}), port: Number(values.port), allowedOrigins: values['allow-origin'] ?? [], ...(values.dashboard ? { dashboardDirectory: values.dashboard } : {}) });
     let launcher: string | undefined;
     if (browserKey) {
       launcher = join(resolve(values.workspace), 'open-dashboard.html');

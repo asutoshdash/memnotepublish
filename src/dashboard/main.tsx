@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import type { DraftRecord } from '../domain/index.js';
 import type { Release, Revision } from '../contracts/index.js';
 import { HrRuns } from './hr-runs.js';
-import { forgetConnection, rememberedConnection } from './pairing.js';
+import { enrollWithWindows, forgetConnection, rememberedConnection, watchForPairing } from './pairing.js';
 import './style.css';
 
 type Note = Revision['content'];
@@ -110,8 +110,11 @@ async function sendCommand(input: Record<string, unknown>, credential: string) {
 
 function App() {
   const [connecting, setConnecting] = useState(true);
+  const windowsEnrollment = !!document.querySelector('meta[name="memnote-enrollment"][content="windows"]');
+  const [confirmationCode, setConfirmationCode] = useState('');
   const paired = useRef(false);
   const connectionVersion = useRef(0);
+  const changingConnection = useRef(false);
   const renewing = useRef<Promise<string | undefined> | null>(null);
   const token = useRef(''); const [credentialFile, setCredentialFile] = useState<File | null>(null); const [status, setStatus] = useState<Status | null>(null); const [drafts, setDrafts] = useState<DraftRecord[]>([]); const [releases, setReleases] = useState<Release[]>([]);
   const [page, setPage] = useState('Overview'); const [selected, setSelected] = useState<DraftRecord | null>(null); const [pending, setPending] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -150,26 +153,62 @@ function App() {
   async function refresh() { const version = connectionVersion.current; const nextStatus = await command({ command: 'status' }); const nextDrafts = await command({ command: 'draft.list' }); const nextReleases = await command({ command: 'release.list' }); if (version !== connectionVersion.current) return; setStatus(nextStatus); setDrafts(nextDrafts); setReleases(nextReleases); if (selected) setSelected(nextDrafts.find((draft: DraftRecord) => draft.candidate.candidateId === selected.candidate.candidateId) ?? null); }
   useEffect(() => {
     let active = true;
+    let checking = false;
+    let checkAgain = false;
     async function reconnect() {
+      if (!active || token.current || changingConnection.current) return;
+      if (checking) { checkAgain = true; return; }
+      checking = true;
+      const version = connectionVersion.current;
+      const current = () => active && version === connectionVersion.current;
       try {
         const session = await rememberedConnection();
-        if (!active || !session) return;
+        if (!current() || !session) return;
         token.current = session;
         await refresh();
-        paired.current = true;
+        if (current()) {
+          paired.current = true;
+          setError('');
+        }
       } catch (cause) {
-        if (active) {
+        if (current()) {
           token.current = '';
           setError(cause instanceof Error ? cause.message : 'Could not open the remembered workspace.');
         }
       } finally {
+        checking = false;
         if (active) setConnecting(false);
+        if (checkAgain) { checkAgain = false; void reconnect(); }
       }
     }
+    const stopWatching = watchForPairing(() => void reconnect());
     void reconnect();
-    return () => { active = false; };
+    return () => { active = false; stopWatching(); };
   }, []);
+  async function connectWindows() {
+    changingConnection.current = true;
+    connectionVersion.current++;
+    try {
+      token.current = await enrollWithWindows(setConfirmationCode);
+      await refresh();
+      paired.current = true;
+      setCredentialFile(null);
+    } catch (error) { token.current = ''; throw error; }
+    finally { setConfirmationCode(''); changingConnection.current = false; }
+  }
+  async function connectFile(file: File) {
+    if (file.size > 4096) throw new Error('Credential file must be at most 4096 bytes.');
+    changingConnection.current = true;
+    connectionVersion.current++;
+    try {
+      token.current = (await file.text()).trim();
+      await refresh();
+      setCredentialFile(null);
+    } catch (error) { token.current = ''; throw error; }
+    finally { changingConnection.current = false; }
+  }
   async function disconnect() {
+    changingConnection.current = true;
     const wasPaired = paired.current;
     const previousToken = token.current;
     connectionVersion.current++;
@@ -182,7 +221,7 @@ function App() {
       setStatus(null); setDrafts([]); setReleases([]); setSelected(null); setTraces(null);
       setNotice('Disconnected.');
     } catch { paired.current = wasPaired; token.current = previousToken; setError('Could not forget the browser connection. Try disconnecting again.'); }
-    finally { setPending(false); }
+    finally { changingConnection.current = false; setPending(false); }
   }
   const perform: Perform = action => { setPending(true); setError(''); setNotice(''); void action().then(() => setNotice('Workspace updated.')).catch(error => setError(error instanceof SyntaxError ? 'Enter valid JSON matching the requested record.' : error instanceof Error ? error.message : 'The local operation failed.')).finally(() => setPending(false)); };
   const reviewer = status?.principal.role === 'reviewer';
@@ -191,7 +230,13 @@ function App() {
   const visibleDrafts = matchingDrafts.filter(d => memoryFilter === 'all' || (memoryFilter === 'needs-review' ? !['published', 'rejected'].includes(d.status) : d.status === memoryFilter));
   return <><a className="skip" href="#main">Skip to content</a><div className="app"><aside><a className="brand" href="#main"><span className="brand-mark">m</span><span>memnote<small>TRUSTED AGENT MEMORY</small></span></a><nav aria-label="Workspace">{['Overview', 'Review', 'Memory', 'Agents'].map((item, i) => <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => { setPage(item); setError(''); }}><span aria-hidden="true">{['◫', '◈', '▤', '◎'][i]}</span>{item}</button>)}</nav><div className="sidebar-bottom"><span className="local-dot" /> Local workspace<p>Agents propose.<br />Humans publish.</p></div></aside><div className="content"><header><span>{status?.projectId ?? 'Your memory workspace'}</span><div>{status && <Badge>{status.principal.role}</Badge>}<span className="backend">{status?.backend ?? 'Local only'}</span></div></header><main id="main" tabIndex={-1}><div className="page-heading"><div><div className="eyebrow">Learn · Prove · Publish</div><h1 ref={heading} tabIndex={-1}>{page}</h1><p>{({ Overview: 'A clear view of what is ready, what is trusted, and what still needs evidence.', Review: 'Inspect the lesson, its boundaries, and the evidence behind it.', Memory: 'Explore proposals and the immutable releases your agents can consume.', Agents: 'Run the HR coordinator and inspect its tools, captured notes, and delivery traces.' } as Record<string, string>)[page]}</p></div>{status && <button className="secondary" disabled={pending} onClick={() => perform(refresh)}>Refresh workspace</button>}</div>
       {error && <div className="error" role="alert">{error}</div>}<div className="sr-status" role="status">{pending ? 'Working…' : notice}</div>
-      {connecting ? <section className="panel" role="status">Connecting to your workspace…</section> : !status ? <section className="panel connect"><div className="eyebrow">Private by default</div><h2>Open your workspace</h2><p>Select the credential file created by <code>memnote init</code>. A reviewer credential enables human review and publication.</p><form aria-label="Connect workspace" onSubmit={e => { e.preventDefault(); if (!credentialFile) return; const file = credentialFile; perform(async () => { if (file.size > 4096) throw new Error('Credential file must be at most 4096 bytes.'); connectionVersion.current++; token.current = (await file.text()).trim(); try { await refresh(); setCredentialFile(null); } catch (error) { token.current = ''; throw error; } }); }}><Field name="Credential file"><input type="file" required disabled={pending} onChange={e => setCredentialFile(e.target.files?.[0] ?? null)} /></Field><button type="submit" disabled={pending}>Connect</button></form><p className="muted">The credential stays in this tab’s memory. Reloading or disconnecting clears it.</p></section> : <>
+      {connecting ? <section className="panel" role="status">Connecting to your workspace…</section> : !status ? <section className="panel connect"><div className="eyebrow">Private by default</div><h2>Open your workspace</h2>
+        {windowsEnrollment && <>
+          <p>Confirm on Windows to remember this browser for future visits.</p>
+          <button type="button" disabled={pending} onClick={() => perform(connectWindows)}>Connect this browser</button>
+          <div role="status">{confirmationCode && <p>Enter <strong>{confirmationCode}</strong> in the Windows confirmation dialog.</p>}</div>
+        </>}
+        <p>Select the credential file created by <code>memnote init</code>. A reviewer credential enables human review and publication.</p><form aria-label="Connect workspace" onSubmit={e => { e.preventDefault(); if (!credentialFile) return; const file = credentialFile; perform(() => connectFile(file)); }}><Field name="Credential file"><input type="file" required disabled={pending} onChange={e => setCredentialFile(e.target.files?.[0] ?? null)} /></Field><button type="submit" disabled={pending}>Connect</button></form><p className="muted">The credential stays in this tab’s memory. Reloading or disconnecting clears it.</p></section> : <>
       <div className="connection"><span>Connected as <strong>{status.principal.subject}</strong></span><button className="text-button" disabled={pending} onClick={() => void disconnect()}>Disconnect</button></div>
       {page === 'Overview' && <><div className="metrics overview-metrics"><div><small>Awaiting review</small><strong>{drafts.filter(d => !['published', 'rejected'].includes(d.status)).length}</strong></div><div><small>Published releases</small><strong>{releases.length}</strong></div><div><small>Evidence eligible</small><strong>{drafts.filter(d => d.report?.eligibleForApproval && d.status !== 'published').length}</strong></div></div><section className="panel active-release"><div><div className="eyebrow">Active memory</div><h2>{status.head.releaseId ? 'An approved release is active' : 'No memory published yet'}</h2><p>{status.head.releaseId ? 'Sessions consume exact releases. Existing sessions keep their pin until refreshed.' : 'Drafts stay out of retrieval until evidence and a human decision authorize publication.'}</p><code>{status.head.releaseId ?? 'Start with a proposal, then build its evidence.'}</code></div><span className="seal" aria-hidden="true">✓</span></section><section className="panel"><div className="section-heading"><h2>Review queue</h2><button className="secondary" onClick={() => setPage('Review')}>View proposals</button></div>{drafts.filter(d => !['published', 'rejected'].includes(d.status)).slice(0, 4).map(d => <button className="queue-row" key={d.candidate.candidateId} onClick={() => openDraft(d)}><span><strong>{d.candidate.revisions.at(-1)?.content.title}</strong><small>Version {d.candidate.version} · {d.candidate.revisions.length} note(s)</small></span><Badge>{d.report?.quality ?? 'insufficient-evidence'}</Badge></button>)}{!drafts.length && <p className="empty">Your review queue is empty. Create a draft in Memory.</p>}</section><Json value={status.policy} title="Project evaluation policy" /></>}
       {page === 'Review' && <>{selected ? <><button className="text-button" onClick={() => setSelected(null)}>← All proposals</button><Review key={selected.candidate.candidateId} draft={selected} allDrafts={drafts} command={command} perform={perform} refresh={refresh} pending={pending} reviewer={!!reviewer} /></> : <section className="panel"><h2>Proposals</h2>{drafts.length ? drafts.map(d => <button className="queue-row" key={d.candidate.candidateId} onClick={() => openDraft(d)}><span><strong>{d.candidate.revisions.at(-1)?.content.title}</strong><small>Version {d.candidate.version} · {short(d.candidate.candidateId)}</small></span><Badge>{d.status}</Badge></button>) : <p className="empty">No proposals yet. Create a draft in Memory.</p>}</section>}</>}

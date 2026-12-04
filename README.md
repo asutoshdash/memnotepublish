@@ -41,7 +41,9 @@ npm run dashboard -- --workspace "$MEMNOTE_WORKSPACE" --port 43126 \
   --dashboard-credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token"
 ```
 
-Open the private `open-dashboard.html` file generated in that workspace. The browser remembers this workspace connection for refreshes and new tabs at the same address. **Disconnect** forgets the pairing in that browser. Treat the launcher file as private because it grants the selected credential’s permissions.
+On Windows with WSL, add `--dashboard-windows-confirm` to the command to connect from the dashboard URL. In a fresh browser, click **Connect this browser** and enter the six digits from the page into the Windows confirmation dialog. That browser remembers the workspace.
+
+Alternatively, open the private `open-dashboard.html` file generated in that workspace. The browser remembers this workspace connection for refreshes and new tabs at the same address. **Disconnect** forgets the pairing in that browser. Treat the launcher file as private because it grants the selected credential’s permissions.
 
 Open **Agents → Runs** in the local dashboard. Choose **Dashboard request** or **Employee onboarding event**, and launch the preset assignment. The scripted demo runs offline. Each run gets its own synthetic calendar. After a booking conflict, watch the next availability check, inspect the booked event, and follow the captured note into Review.
 

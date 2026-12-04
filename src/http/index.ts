@@ -1,3 +1,4 @@
+import type { WindowsEnrollment } from './windows-enrollment.js';
 import { DashboardPairing } from './pairing.js';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -53,11 +54,13 @@ function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-export async function startHttpServer(options: { workspace: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string; hrOpenAIKey?: string; pairing?: DashboardPairing }): Promise<{ url: string; close(): Promise<void> }> {
+export async function startHttpServer(options: { workspace: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string; hrOpenAIKey?: string; pairing?: DashboardPairing; windowsEnrollment?: WindowsEnrollment }): Promise<{ url: string; close(): Promise<void> }> {
   const port = options.port ?? 43123;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
   const origins = new Set((options.allowedOrigins ?? []).map(validateOrigin));
-  const dashboard = options.dashboardDirectory ? await loadDashboard(options.dashboardDirectory) : undefined;
+  const enrollment = options.windowsEnrollment;
+  if (enrollment && !(options.dashboardDirectory && options.pairing)) throw new Error('Windows enrollment requires dashboard pairing');
+  const dashboard = options.dashboardDirectory ? await loadDashboard(options.dashboardDirectory, Boolean(enrollment)) : undefined;
   const application = await openWorkspace(options.workspace);
   let hr: HrRuns | undefined;
   let authority = '';
@@ -101,11 +104,21 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
         respond(response, 200, { ok: true }); return;
       }
       const pairing = options.pairing;
-      if (pairing && (request.url === '/v1/dashboard/challenge' || request.url === '/v1/dashboard/connect')) {
+      const enrollRoute = enrollment && (request.url === '/v1/dashboard/enroll' || request.url === '/v1/dashboard/enroll-status');
+      if (pairing && (enrollRoute || request.url === '/v1/dashboard/challenge' || request.url === '/v1/dashboard/connect')) {
         if (request.method !== 'POST' || origin !== url || single(request, 'x-memnote-request') !== '1' ||
             single(request, 'content-type')?.split(';')[0] !== 'application/json') throw new Error('Invalid pairing request');
         const input = JSON.parse(await readBody(request));
         if (input === null || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid pairing input');
+        if (enrollment && request.url === '/v1/dashboard/enroll' && Object.keys(input).length === 0) {
+          try { respond(response, 200, enrollment.begin()); }
+          catch { respond(response, 409, transportFailure('conflict', 'A confirmation is already open or was requested recently')); }
+          return;
+        }
+        if (enrollment && request.url === '/v1/dashboard/enroll-status' && typeof input.id === 'string' && Object.keys(input).length === 1) {
+          respond(response, 200, enrollment.poll(input.id));
+          return;
+        }
         if (request.url === '/v1/dashboard/challenge' && Object.keys(input).length === 0) {
           respond(response, 200, pairing.challenge());
           return;
@@ -165,6 +178,7 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
   return { url, close() {
     closePromise ??= (async () => {
       closing = true;
+      enrollment?.close();
       const closed = new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       await Promise.allSettled([...pending]);
       server.closeAllConnections();

@@ -53,6 +53,13 @@ it.each(['sqlite', 'git'] as const)('%s: prepares without API access and runs al
   try { expect(await app.execute((await readFile(f.credentials.agent, 'utf8')).trim(), { command: 'status' })).toMatchObject({ head: { releaseId: null } }); } finally { await app.close(); }
   expect((await inspectProjectEvaluation(f.options)).state).toMatchObject({ status: 'complete' });
 }, 60000);
+it('preserves multi-field request digests when a frozen plan is reopened', async () => {
+  const f = await setup();
+  const tasks = f.spec.tasks.map(task => ({ ...task, expected: { status: 'ready', file: 'entry.js' } }));
+  await writeFile(f.options.specFile, JSON.stringify({ ...f.spec, tasks }));
+  await prepareProjectEvaluation(f.options);
+  expect((await inspectProjectEvaluation(f.options)).state).toMatchObject({ status: 'prepared', attemptedRequests: 0 });
+});
 it('requires a reviewer and adequate matrix budget before freezing any plan', async () => {
   const f = await setup();
   await expect(prepareProjectEvaluation({ ...f.options, credentialFile: f.credentials.agent })).rejects.toThrow('reviewer');

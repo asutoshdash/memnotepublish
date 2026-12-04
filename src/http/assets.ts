@@ -5,7 +5,7 @@ const mime: Record<string, string> = { js: 'text/javascript; charset=utf-8', css
 export interface DashboardAsset { body: Buffer; contentType: string }
 
 /** Snapshot only the public build entry and flat Vite assets, never arbitrary paths. */
-export async function loadDashboard(directory: string): Promise<ReadonlyMap<string, DashboardAsset>> {
+export async function loadDashboard(directory: string, windowsEnrollment = false): Promise<ReadonlyMap<string, DashboardAsset>> {
   const root = await realpath(directory);
   const assets = new Map<string, DashboardAsset>();
   let total = 0;
@@ -21,7 +21,11 @@ export async function loadDashboard(directory: string): Promise<ReadonlyMap<stri
     assets.set(`/${name}`, { body, contentType });
   }
   await load('index.html', 'text/html; charset=utf-8');
-  assets.set('/', assets.get('/index.html')!);
+  const index = assets.get('/index.html')!;
+  if (windowsEnrollment) {
+    index.body = Buffer.from(index.body.toString('utf8').replace('</head>', '<meta name="memnote-enrollment" content="windows"></head>'));
+  }
+  assets.set('/', index);
   for (const entry of await readdir(join(root, 'assets'), { withFileTypes: true })) {
     if (!entry.isFile() || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(entry.name)) continue;
     const contentType = mime[entry.name.split('.').at(-1)!];
