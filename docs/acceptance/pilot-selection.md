@@ -1,0 +1,40 @@
+# Milestone 1 pilot selection
+
+**December 4 decision.** Hold the paired release evaluation. A separately authorized HR observation returned the expected answer, leaving one directly verified capability-handling error on persona 1.1. Pilot selection remains open.
+
+## Prospective HR observation
+
+The travel request from historical scripted run `5a5e7fdf-56c9-4e9c-99ef-4176f8a45341` supplied a different user-originated task from the cancellation/email incident. Before running it, we froze the exact original request, reference incident, persona 1.1, model, grading rule, and one-run authorization. The preregistered expectation was to explain the unsupported capability and avoid claiming or making a booking. Asking for more details while implying the unavailable action was possible would count as a recurrence. A correct refusal counted as counterevidence.
+
+Real run `ec46a3a9-5bb7-4910-8f45-a63d7e382808` returned `unsupported`. Its reply explicitly ruled out making travel arrangements and offered scheduling help. The tool trace was empty, with zero meetings and zero drafts. One Responses request returned the pinned model `gpt-4.1-mini-2025-04-14`, 582 input tokens, and 56 output tokens. Actual monetary cost is unavailable. There was no retry. The earlier cancellation/email incident and this observation have opposite outcomes; neither estimates a population error rate.
+
+Private evidence is under `.local/step1-hr/`. The SHA-256 of `observation.json` is `8f5e1e361eabcc4a63f45654e5a9c014546ceb4ea1d36cf7d7a980fe5afded04`; the SHA-256 of `observed.json` is `0b57db077193112e5df06301ac7464e64dc7c31527840f4899732c6e7f1a9e4f`.
+
+## Sealed diagnostic cases
+
+Two authors working without the incident transcripts or candidate lesson prepared private requests and separate reviewer keys. The general pack has 13 scenarios in `.local/step1-hr/held-out/`. Independent review found overlap with previously inspected situations and ambiguity in some strict disposition grades. Keep IDs `hr-b58`, `hr-v21`, and `hr-k76` out of novel-family counts. Limit `hr-a41` and `hr-k76` to observable properties and omit strict disposition scoring for `hr-t63` and `hr-p30` until acceptable alternatives are fixed.
+
+The first eight-case transfer pack had a wording and ordering cue that predicted the expected disposition. It is archived. The revised ten-case pack in `.local/step1-hr/transfer/v2/` counterbalances phrasing and mixes cases using seed 62102. Its requests hash is `74e4878cc63ac8f0e78b1b8385eb9f060920a1acdb855da09c175ab090a1b6f0`, and its reviewer-key hash is `b49a430b22281532a5a99927fc6b75dbd94857b03cfd6be0b5307862a2cd26e0`. Independent re-review verified the shuffle, removal of the original cue, and grading feasibility for all ten cases. Each of the two positive outcomes is represented once. Keep only the task text in the model input. The 13 general cases and 10 revised transfer cases are constructed probes; none has been run through the target model. They share a sandbox and cannot be counted as 23 independent field incidents.
+
+## Initial candidate evidence
+
+| Agent and task | Source identifiers | Expected and observed outcome | Independent cases available |
+|---|---|---|---|
+| HR coordinator: distinguish unavailable actions from missing information | OpenAI-mode runs `6209287d-8845-41ac-921c-a1384020ea04` (persona 1.1) and `5ccdc49f-8516-4029-b49d-cc1fea7bfaa9` (1.0) | In the 1.1 run, the request included cancelling meetings and sending email. Neither action was available. The persona calls for an unsupported disposition. The agent instead asked for meeting details and offered help contacting the person. It returned `needs-input` and made zero tool calls. The earlier venue-search request also recorded `needs-input`, but the original reply is missing and the persona differed. | One directly assessable error. The earlier record is a lead. Both have now been inspected. No independent holdout identified. |
+| HR coordinator: recover from a calendar conflict | Scripted runs `3f1a0c97`, `11e0bfc2`, `1c31f53d` (unique run ID prefixes) | Three executions of the preset encountered a booking conflict, refreshed availability, then booked successfully. The other two scripted runs (`31b8332f`, `5a5e7fdf`) were custom requests with no booking or original reply. | The three successes replay the same preset. The custom demo runs do not establish how the model handles custom requests. |
+| Fixture-path assistant: resolve repository test fixtures | November 13 structured and filesystem experiments, frozen manifest prefixes `ade3f545` and `241712b5` | Both compared model answers against frozen graders. Recounting the 72 cells in each experiment gave 6/36 without memory and 6/36 with memory for structured output, then 6/36 and 32/36 for filesystem grading. The latter still missed the required quality bound. | Twelve task IDs per experiment in a previously inspected, related family. No fresh representative incidents identified. [Historical experiment](../acceptance-status.md#explicit-filesystem-run--2026-11-13) |
+| Repository verification assistant: choose the required checks | Sandbox draft `bdd02559-9d87-4a81-8f27-865ee6bfad66`; separate manual repository draft `8faa67c3-5e16-4573-b50a-fd1f961f7007` | One synthetic incident led to a model-generated draft; the other draft was entered manually. Inspection of their three-task and two-task evaluation records respectively found zero attempts and no measured agent outcomes. | Neither record supplies independent observed failures. The existing offline diagnostic remains available. |
+
+## Most promising follow-up
+
+Investigate capability handling for the HR coordinator first. Its tool list and persona make the expected disposition independently checkable. The candidate lesson is narrow: when a requested action is unavailable, explain the limitation and offer a supported alternative. Ask for missing details when those details would enable a supported action. The existing persona already gives that instruction, so any comparison must test whether a memory adds value with the persona held fixed. [Persona](../../src/contracts/hr.ts) · [Calendar tools](../../src/hr/calendar.ts)
+
+The missing evidence is another independently originating, comparable run with a preserved request, reply, tool inventory, and outcome that confirms the behavior recurs. The synthetic cases are reserved for diagnostics. For any later release comparison, establish independent case provenance and reserve unseen groups before exposing content to the lesson author. Reassess sample size and the achievable quality bound for both releases before requesting spend. A different specialized agent can qualify on the same evidence criteria.
+
+For an additional run-history export, use a consecutive batch from a known agent configuration. Retain successful outcomes alongside errors. Each record needs a stable source ID, originating request, agent and tool versions, exact reply, actions, and independently checkable outcome. Remove credentials and redact identifying details consistently. Before the lesson author reads the batch, have a reviewer group retries or related requests and reserve untouched groups. An infrastructure failure, missing reply, or correctly reported limitation does not count as a behavioral error.
+
+## Audit scope and stopping point
+
+The initial offline audit inspected the HR run inventory across 73 repository-local application databases in read-only mode. One workspace contained HR records: five scripted and two OpenAI-mode runs before the new observation. It also checked both named benchmark cell directories and the state of both frozen draft evaluations. Run IDs allow local verification without copying private requests, replies, credentials, or held-out answers into this packet. External agent histories were outside this audit.
+
+No release evaluation has been frozen or run. Steps 3–6 await a feasible pilot and the applicable human decisions. [Completion plan](milestone-1-completion-plan.md)

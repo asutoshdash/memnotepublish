@@ -4,7 +4,7 @@ The [Milestone 1 completion plan](acceptance/milestone-1-completion-plan.md) cov
 
 ## Current pilot
 
-Pilot selection is open. Step 1 is to find a specialized agent with recorded runs that show a recurring mistake, an observable outcome, and independent cases for evaluation. The HR scheduling sandbox is one candidate. The coding experiments below are historical evidence.
+The [pilot evidence](acceptance/pilot-selection.md) includes one directly assessable HR capability-handling error and one preregistered counterexample from the same persona and model. The authorized travel observation correctly returned an unsupported disposition, explained the capability limit, and made no calendar change. Separately reserved synthetic cases can diagnose behavior. An independently observed recurrence is still needed for Step 1. The paired release evaluation is on hold.
 
 ## December 4 offline evaluation decision
 

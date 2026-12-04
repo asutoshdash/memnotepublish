@@ -330,12 +330,13 @@
         "Fresh structured mini captureREADY; frozenade3f5457788f4f70dea0ae8f4687a8aa18362a581ad77ccec123d7ff1fd8ef2;73requestmax512output;matrixrunning. Priorartifactsunchanged.",
         "Structured run completed all 73 requests, no execution failures. W38 verified full schema-inclusive request/evidence bindings and report. Estimated API spend $0.0126164; actual cost remains null. No publication.",
         "Fresh filesystem run completed73calls,zeroexecutionfailures,zero criticalregressions. Estimatedspend$.01317. No publication or additional calls. See docs/acceptance-status.md.",
-        "Fresh SQLite lifecycle-v4 experiment .local/w08-lifecycle-v4-sqlite-20261120 prepared at revision a167fe5 with manifest0ef13409, exact Codex0.169 runtime/config/source bindings and zero attempts. W48 found no preflight blocker; no model turn or publication."
+        "Fresh SQLite lifecycle-v4 experiment .local/w08-lifecycle-v4-sqlite-20261120 prepared at revision a167fe5 with manifest0ef13409, exact Codex0.169 runtime/config/source bindings and zero attempts. W48 found no preflight blocker; no model turn or publication.",
+        "December 4: one authorized Responses request; HR run ec46a3a9-5bb7-4910-8f45-a63d7e382808 correctly identified unsupported travel with zero tool calls. See docs/acceptance/pilot-selection.md."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T18:43:21.276425+00:00",
       "base_revision": "86e3c6ae7c52434180d763f2e800093f5152d169",
-      "blocker": "The Codex path was retired. The Responses sandbox diagnostic is frozen offline with zero attempts by owner decision and cannot meet the policy even with perfect scores. Eligible comparative evidence, human-approved releases, later real consumption and rollback on both backends remain pending."
+      "blocker": "One HR capability error is directly verifiable. A preregistered new same-persona observation handled travel correctly. Sealed synthetic diagnostics do not establish recurring mistakes. Need independently originating run history for recurrence and a representative release suite before paired evaluation, human publication, later consumption and rollback on both backends."
     },
     {
       "id": "W09",
@@ -2037,6 +2038,96 @@
         "Final independent artifact review recomputed frozen and request digests, matched the original candidate and verified the paired inputs, budget and uncertainty limit."
       ],
       "verified_revision": "d21f41177c9dc5cf29d587e522f5741cf503ac0b"
+    },
+    {
+      "id": "W60",
+      "role": "evaluation",
+      "title": "Reserve blinded synthetic HR scheduling cases for feasibility review",
+      "depends_on": [
+        "W51",
+        "W52"
+      ],
+      "allowed_paths": [
+        ".local/step1-hr/held-out"
+      ],
+      "acceptance": [
+        "Author scenarios from the HR capabilities without reading historical incidents or pilot lessons. Keep requests and review keys private, deduplicate and report provenance, scope and hashes."
+      ],
+      "milestone": 1,
+      "status": "done",
+      "owner": "/root/cases",
+      "started_at": "2026-12-04T18:08:29.866413+00:00",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "base_revision": "22f3a1070078ac08a0217f5689ec2fd0e1760f8b",
+      "attempt": 1,
+      "evidence": [
+        "13 blinded synthetic requests reserved in a private packet with a separate grading key. No target-model execution.",
+        "Verified both payload digests and all 13 request/key IDs; source overlaps and strict-scoring exclusions recorded in the pilot packet. Offline diagnostics only."
+      ],
+      "verified_revision": "22f3a1070078ac08a0217f5689ec2fd0e1760f8b"
+    },
+    {
+      "id": "W61",
+      "role": "reviewer",
+      "title": "Audit Step 1 source comparability and sealed HR case coverage",
+      "depends_on": [
+        "W51",
+        "W52"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/hr",
+        "src/contracts/hr.ts",
+        "tests/hr",
+        ".local/step1-hr",
+        "docs/acceptance/pilot-selection.md",
+        "tests/dashboard/hr.spec.ts"
+      ],
+      "review_targets": [
+        "W60",
+        "W62"
+      ],
+      "acceptance": [
+        "Check packet digests, domain validity, overlap with inspected incidents and tests, applicability and independence limits; report only aggregate findings."
+      ],
+      "milestone": 1,
+      "status": "done",
+      "owner": "/root/blind_review",
+      "started_at": "2026-12-04T18:09:58.591840+00:00",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "base_revision": "22f3a1070078ac08a0217f5689ec2fd0e1760f8b",
+      "attempt": 2,
+      "evidence": [
+        "Independently verified both case packs, limits, and matched the real observation to the frozen source and durable SQLite row. One correct unsupported disposition; no second behavioral error."
+      ],
+      "verified_revision": "22f3a1070078ac08a0217f5689ec2fd0e1760f8b"
+    },
+    {
+      "id": "W62",
+      "role": "evaluation",
+      "title": "Reserve distinct HR transfer cases and underspecified controls",
+      "depends_on": [
+        "W51",
+        "W52"
+      ],
+      "allowed_paths": [
+        ".local/step1-hr/transfer"
+      ],
+      "acceptance": [
+        "Freeze fresh synthetic capability-boundary and in-scope comparison cases with a separate reviewer key, avoiding families previously inspected."
+      ],
+      "milestone": 1,
+      "status": "done",
+      "owner": "/root/transfer",
+      "started_at": "2026-12-04T18:11:07.178746+00:00",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "base_revision": "22f3a1070078ac08a0217f5689ec2fd0e1760f8b",
+      "attempt": 2,
+      "evidence": [
+        "Eight synthetic transfer requests and a separate key sealed by a second blinded author.",
+        "Reviewed v2 with 10 gradeable cases; matched hashes and seeded shuffle, removed original perfect wording cue. Single sandbox and sparse positive controls limit inference."
+      ],
+      "verified_revision": "22f3a1070078ac08a0217f5689ec2fd0e1760f8b"
     }
   ]
 }

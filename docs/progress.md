@@ -2,6 +2,10 @@
 
 ## Current state
 
+- December 4 HR follow-up. With authorization for one bounded development observation, persona 1.1 correctly declined a previously user-originated travel request in one Responses call (582 input tokens, 56 output tokens). Read-only review matched the preregistered request, provider response metadata and durable run. The 32 HR regression tests passed. The private diagnostic case packs and limitations are recorded in the [pilot evidence](acceptance/pilot-selection.md).
+
+- December 4 pilot selection. The offline inventory examined seven retained HR runs and two earlier coding benchmarks. One HR capability-handling error has an inspectable request, reply and expected disposition. Comparable independent cases are still needed. See the [candidate table and decision](acceptance/pilot-selection.md). No paid requests or releases occurred.
+
 - December 4. A fresh browser on a Windows-managed dashboard can now connect through the native confirmation dialog. A headful Chromium check opened the production server with a disposable SQLite reviewer workspace, completed the actual Windows dialog, and verified that the connected session returned after reload. Playwright also covers denial and manual fallback. An independent review identified the missing dashboard action and a credential-role mismatch. Both fixes passed re-review.
 
 - December 4. Preparing the November 30 sandbox evaluation exposed unstable field order in multi-field response schemas. Canonical schema ordering now preserves request digests across preparation and inspection. The final private plan was inspected at zero attempts. The owner chose to skip this diagnostic's spend. The report and release gates remain pending. See [W08 acceptance status](acceptance-status.md).
