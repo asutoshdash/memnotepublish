@@ -1,5 +1,11 @@
 # W08 real memory-loop acceptance
 
+## December 4 offline evaluation decision
+
+The November 30 SQLite draft now has a frozen comparison in the private sandbox at `.local/openai-draft-20261130/paired-evaluation/experiment-003/`. The exact candidate is `bdd02559-9d87-4a81-8f27-865ee6bfad66`, version 1. The plan digest is `d65dbcce9a45e42871ac64f927a6f68be6007bd2205414e87b0f14448f2207e2`. CLI inspection found zero attempts and no report. The owner chose offline preparation and declined spending on this diagnostic.
+
+The design compares three questions derived from one synthetic repository, with three repeats in each of the two conditions. Even a perfect paired gain falls below the 95% uncertainty margin of 1.568. A release decision requires fresh, independently representative tasks within the lesson's applicability and a comparison capable of meeting the existing policy. Repeating these questions cannot supply that evidence. Human review of an eligible report, publication, later consumption and reversal on both backends remain outstanding.
+
 ## December 2 decision
 
 The live Codex acceptance attempt is retired. Its records remain available for audit. The Responses API sandbox draft is the active experiment and awaits paired evaluation.

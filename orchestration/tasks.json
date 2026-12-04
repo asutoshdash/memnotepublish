@@ -335,7 +335,7 @@
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-12T18:43:21.276425+00:00",
       "base_revision": "86e3c6ae7c52434180d763f2e800093f5152d169",
-      "blocker": "The live Codex acceptance attempt was retired on December 2. The Responses API experiment produced an unpublished SQLite draft. Paired evaluation, eligible human-reviewed releases, later-session use and rollback on both backends remain outstanding."
+      "blocker": "The Codex path was retired. The Responses sandbox diagnostic is frozen offline with zero attempts by owner decision and cannot meet the policy even with perfect scores. Eligible comparative evidence, human-approved releases, later real consumption and rollback on both backends remain pending."
     },
     {
       "id": "W09",
@@ -919,18 +919,20 @@
       "acceptance": [
         "Include operational records,credentials,authoritative store and hook guards; quiesced authenticated backup/restore verified on both backends."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w26_workspace_admin",
       "attempt": 1,
       "evidence": [
         "Focused workspace administration6/6 and domain administration5/5 passed. HMAC inventory, rotated credentials, safe modes and symlink rejection added.",
         "W45 independent re-review found no blocking findings. Integrated npm run verify passed 289 checks/tests plus typecheck/build.",
         "Fresh review found the manifest HMAC key inside the archive and application.sqlite validation after open. Fix excludes the administrator secret from backup, reconstructs it from the independently supplied restore credential, and validates before SQLite side effects. Focused administration8/8 and typecheck passed; W45 re-review cleared both findings.",
-        "Final integrated npm run verify passed295 checks/tests; no model calls or publication."
+        "Final integrated npm run verify passed295 checks/tests; no model calls or publication.",
+        "December 4 reconciled the existing independent review and committed implementation with the passing integrated suite at d21f411 (380 checks/tests)."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-18T18:06:56Z",
-      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63"
+      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63",
+      "verified_revision": "b219ffec9bf091b313837a2e4647111b719d1844"
     },
     {
       "id": "W27",
@@ -948,16 +950,18 @@
       "acceptance": [
         "Retirement produces an evaluated reviewable candidate preserving history; rotate credentials without granting agent reviewer rights."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/w27_retire_rotate",
       "attempt": 1,
       "evidence": [
         "Focused domain administration5/5 and workspace administration6/6 passed; application/CLI integration covers reviewer-only retirement and rotation.",
-        "W45 independent re-review found no blocking findings. Integrated npm run verify passed 289 checks/tests plus typecheck/build."
+        "W45 independent re-review found no blocking findings. Integrated npm run verify passed 289 checks/tests plus typecheck/build.",
+        "December 4 reconciled the existing independent review and committed implementation with the passing integrated suite at d21f411 (380 checks/tests)."
       ],
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-18T18:06:56Z",
-      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63"
+      "base_revision": "298b0256775e39f23bde00a5b8f914f6b52afd63",
+      "verified_revision": "b219ffec9bf091b313837a2e4647111b719d1844"
     },
     {
       "id": "W28",
@@ -995,7 +999,7 @@
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings."
       ],
-      "blocker": "Partial code review passed; complete W24/W25 acceptance signoff remains blocked by missing runtime identity and unimplemented later acceptance stages."
+      "blocker": "Historical source review cleared candidate/plan binding findings; full acceptance signoff awaits the W08 real lifecycle. The two-stage harness has since passed W46 independent source review."
     },
     {
       "id": "W29",
@@ -1604,7 +1608,7 @@
         "Ensure test-only real-shaped evidence cannot be invoked by production CLI or reported as model benefit; no real model calls."
       ],
       "milestone": 1,
-      "status": "review",
+      "status": "done",
       "attempt": 2,
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-11-19T00:01:00Z",
@@ -1613,7 +1617,8 @@
         "Attempt1 reproduced mutable completion and partial-plan bypasses; both were fixed with hostile regressions.",
         "Final focused re-review found no blockers: lifecycle state is administrator-HMAC authenticated; Stage B and completion query authoritative pins/traces/releases/head; exact plan and instruction-source bindings remain intact.",
         "Typecheck, lifecycle-v4 5/5, acceptance27/27 and integrated verify289 passed. No real model calls or non-test publication.",
-        "Fresh review found no lifecycle security/publication blocker. Persistence-heavy acceptance cases exceeded old30s/60s test limits without assertion failures; bounded120s limits were added. Follow-up cleared the reliability finding; no production behavior or model budget changed."
+        "Fresh review found no lifecycle security/publication blocker. Persistence-heavy acceptance cases exceeded old30s/60s test limits without assertion failures; bounded120s limits were added. Follow-up cleared the reliability finding; no production behavior or model budget changed.",
+        "December 4 reconciled the existing independent review and committed implementation with the passing integrated suite at d21f411 (380 checks/tests)."
       ],
       "review_targets": [
         "W25"
@@ -1626,7 +1631,8 @@
         "src/evaluation/",
         "src/domain/",
         "package.json"
-      ]
+      ],
+      "verified_revision": "b219ffec9bf091b313837a2e4647111b719d1844"
     },
     {
       "id": "W47",
@@ -1778,15 +1784,17 @@
         "Preserve the final agent reply and distinguish clarifications, capability limits and answers, with honest legacy display."
       ],
       "milestone": 1,
-      "status": "review",
+      "status": "done",
       "attempt": 2,
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-03T10:38:08.185852+00:00",
       "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
       "evidence": [
         "Independent re-review cleared preset constraints, trace integrity and bounded OpenAI execution; 16 integration tests passed with simulated provider responses.",
-        "December 3: structured final disposition and exact reply; 27 runner integration tests passed with provider fixtures."
-      ]
+        "December 3: structured final disposition and exact reply; 27 runner integration tests passed with provider fixtures.",
+        "December 4 reconciled the existing independent review and committed implementation with the passing integrated suite at d21f411 (380 checks/tests)."
+      ],
+      "verified_revision": "c7dac5785ad14c21414d463e1d4dc72e0cb246ce"
     },
     {
       "id": "W52",
@@ -1804,14 +1812,16 @@
         "Check synthetic employee working hours and availability; persist verified booking outcome through callbacks."
       ],
       "milestone": 1,
-      "status": "review",
+      "status": "done",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-02T09:14:46.099315+00:00",
       "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
       "evidence": [
-        "Independent review cleared the local calendar and meeting fixture; four calendar tests passed."
-      ]
+        "Independent review cleared the local calendar and meeting fixture; four calendar tests passed.",
+        "December 4 reconciled the existing independent review and committed implementation with the passing integrated suite at d21f411 (380 checks/tests)."
+      ],
+      "verified_revision": "c7dac5785ad14c21414d463e1d4dc72e0cb246ce"
     },
     {
       "id": "W53",
@@ -1830,15 +1840,17 @@
         "Preserve the final agent reply and distinguish clarifications, capability limits and answers, with honest legacy display."
       ],
       "milestone": 1,
-      "status": "review",
+      "status": "done",
       "attempt": 2,
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-03T10:38:08.186057+00:00",
       "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
       "evidence": [
         "Two new browser tests passed for manual and event assignments, persisted outcomes, draft links, keyboard and narrow layout. Both demo paths were also exercised in the actual local dashboard.",
-        "December 3: run history and detail distinguish the observed calendar outcome, agent reply, missing historical text, clarification and capability limits. Correct historical lunch display also verified on the running dashboard."
-      ]
+        "December 3: run history and detail distinguish the observed calendar outcome, agent reply, missing historical text, clarification and capability limits. Correct historical lunch display also verified on the running dashboard.",
+        "December 4 reconciled the existing independent review and committed implementation with the passing integrated suite at d21f411 (380 checks/tests)."
+      ],
+      "verified_revision": "c7dac5785ad14c21414d463e1d4dc72e0cb246ce"
     },
     {
       "id": "W54",
@@ -1853,14 +1865,15 @@
         "Review live tool boundaries, state integrity and accounted outcomes; report issues without editing."
       ],
       "milestone": 1,
-      "status": "review",
+      "status": "done",
       "attempt": 2,
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-03T10:40:31.898691+00:00",
       "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
       "evidence": [
         "Independent read-only re-review cleared all three initial findings after fixes. Targeted integration verification passed 20 tests, including rollback on failed note capture and interrupted-run recovery.",
-        "December 3: independent re-review cleared the outcome change and checked the historical SQLite lunch record. All 32 targeted HR integration tests passed."
+        "December 3: independent re-review cleared the outcome change and checked the historical SQLite lunch record. All 32 targeted HR integration tests passed.",
+        "December 4 reconciled the existing independent review and committed implementation with the passing integrated suite at d21f411 (380 checks/tests)."
       ],
       "read_paths": [
         "src/hr",
@@ -1873,7 +1886,8 @@
         "W51",
         "W52",
         "W53"
-      ]
+      ],
+      "verified_revision": "c7dac5785ad14c21414d463e1d4dc72e0cb246ce"
     },
     {
       "id": "W55",
@@ -1891,14 +1905,16 @@
         "Authenticate remembered local dashboard browser with a scoped challenge; preserve ordinary bearer authentication and file picker when unmanaged."
       ],
       "milestone": 1,
-      "status": "review",
+      "status": "done",
       "attempt": 1,
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-02T09:38:16.170059+00:00",
       "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
       "evidence": [
-        "Focused pairing tests passed in shared checkout."
-      ]
+        "Focused pairing tests passed in shared checkout.",
+        "December 4 independent re-review cleared the reachable enrollment action and reviewer-only startup check. Full verify passed, including 14 browser tests. The actual native Windows dialog connected a disposable reviewer dashboard and a reload restored the connection."
+      ],
+      "verified_revision": "d21f41177c9dc5cf29d587e522f5741cf503ac0b"
     },
     {
       "id": "W56",
@@ -1912,19 +1928,24 @@
         "src/dashboard/pairing.ts",
         "tests/dashboard/pairing.spec.ts"
       ],
-      "owner": "/root/pair_ui",
+      "owner": "/root/dashboard",
       "acceptance": [
-        "Reconnect the paired browser automatically on dashboard load; preserve ordinary bearer authentication and file picker when unmanaged."
+        "Reconnect the paired browser automatically on dashboard load; preserve ordinary bearer authentication and file picker when unmanaged.",
+        "A tab already displaying the file picker reconnects when the same browser profile pairs in another tab.",
+        "On a Windows-managed dashboard an unpaired browser can connect from its current tab through a local confirmation, without a file picker."
       ],
       "milestone": 1,
-      "status": "review",
-      "attempt": 1,
+      "status": "done",
+      "attempt": 4,
       "workspace": "/home/asutosh/workspace/memnotepublish",
-      "started_at": "2026-12-02T09:38:16.171554+00:00",
-      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "started_at": "2026-12-04T08:59:11.480629+00:00",
+      "base_revision": "c7dac5785ad14c21414d463e1d4dc72e0cb246ce",
       "evidence": [
-        "Focused pairing tests passed in shared checkout."
-      ]
+        "Focused pairing tests passed in shared checkout.",
+        "December 3: four focused pairing browser tests passed, including authenticating an already-open waiting tab without reloading.",
+        "December 4 independent re-review cleared the reachable enrollment action and reviewer-only startup check. Full verify passed, including 14 browser tests. The actual native Windows dialog connected a disposable reviewer dashboard and a reload restored the connection."
+      ],
+      "verified_revision": "d21f41177c9dc5cf29d587e522f5741cf503ac0b"
     },
     {
       "id": "W57",
@@ -1934,18 +1955,21 @@
         "W44"
       ],
       "allowed_paths": [],
-      "owner": "/root/check",
+      "owner": "/root/review",
       "acceptance": [
         "Check implicit connection persistence, origin controls, and fallback paths."
       ],
       "milestone": 1,
-      "status": "review",
-      "attempt": 1,
+      "status": "done",
+      "attempt": 3,
       "workspace": "/home/asutosh/workspace/memnotepublish",
-      "started_at": "2026-12-02T09:50:37.319485+00:00",
-      "base_revision": "933781f15735ecc2da202f0ab5a922c54292ac3e",
+      "started_at": "2026-12-04T08:59:11.480629+00:00",
+      "base_revision": "c7dac5785ad14c21414d463e1d4dc72e0cb246ce",
       "evidence": [
-        "Read-only review cleared page-load reconnect and credential isolation; the expiry follow-up passed a Chromium regression covering safe reads and mutation replay prevention."
+        "Read-only review cleared page-load reconnect and credential isolation; the expiry follow-up passed a Chromium regression covering safe reads and mutation replay prevention.",
+        "Independent re-review found no release blockers in waiting-tab reconnect, handshakes or protection of manual connections.",
+        "December 4 review found Windows enrollment unreachable from the dashboard. Re-review required after W56 fix.",
+        "December 4 independent re-review cleared the reachable enrollment action and reviewer-only startup check. Full verify passed, including 14 browser tests. The actual native Windows dialog connected a disposable reviewer dashboard and a reload restored the connection."
       ],
       "read_paths": [
         "src/http",
@@ -1955,8 +1979,64 @@
       ],
       "review_targets": [
         "W55",
-        "W56"
-      ]
+        "W56",
+        "W58"
+      ],
+      "verified_revision": "d21f41177c9dc5cf29d587e522f5741cf503ac0b"
+    },
+    {
+      "id": "W58",
+      "role": "service",
+      "title": "Confirm new dashboard browsers on the local Windows host",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/http/windows-enrollment.ts",
+        "tests/transports/http/windows-enrollment.integration.test.ts"
+      ],
+      "owner": "/root/pair",
+      "acceptance": [
+        "Bounded local approval, one-time handoff, typed code match and non-disclosure before approval."
+      ],
+      "milestone": 1,
+      "status": "done",
+      "attempt": 1,
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-03T18:16:21.045391+00:00",
+      "base_revision": "c7dac5785ad14c21414d463e1d4dc72e0cb246ce",
+      "evidence": [
+        "Six native confirmation state-machine tests passed with a simulated prompt.",
+        "December 4 independent re-review cleared the reachable enrollment action and reviewer-only startup check. Full verify passed, including 14 browser tests. The actual native Windows dialog connected a disposable reviewer dashboard and a reload restored the connection."
+      ],
+      "verified_revision": "d21f41177c9dc5cf29d587e522f5741cf503ac0b"
+    },
+    {
+      "id": "W59",
+      "role": "evaluation",
+      "title": "Prepare paired evaluation for the active Responses sandbox draft",
+      "depends_on": [
+        "W42"
+      ],
+      "allowed_paths": [
+        ".local/openai-draft-20261130/paired-evaluation"
+      ],
+      "acceptance": [
+        "Freeze and inspect an offline evaluation for the exact active draft; document inputs, evidence limitations, request budget and execution prerequisites."
+      ],
+      "milestone": 1,
+      "status": "done",
+      "owner": "/root/pilot",
+      "started_at": "2026-12-04T08:59:11.480927+00:00",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "base_revision": "c7dac5785ad14c21414d463e1d4dc72e0cb246ce",
+      "attempt": 1,
+      "evidence": [
+        "Frozen November 30 candidate v1 in private experiment-003; CLI inspection found zero attempts and no report. Plan d65dbcce9a45e42871ac64f927a6f68be6007bd2205414e87b0f14448f2207e2. User chose offline only. Three related tasks cannot satisfy the release threshold. See docs/acceptance-status.md.",
+        "Fixed multi-field schema ordering after offline preparation exposed inconsistent frozen request digests. Independent code review cleared the fix; integrated tests passed.",
+        "Final independent artifact review recomputed frozen and request digests, matched the original candidate and verified the paired inputs, budget and uncertainty limit."
+      ],
+      "verified_revision": "d21f41177c9dc5cf29d587e522f5741cf503ac0b"
     }
   ]
 }
