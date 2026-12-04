@@ -4,7 +4,7 @@
 
 **Turn agent experience into trusted, reusable memory—with evidence that each release improves future work and a way to reverse harmful changes.**
 
-Start with an engineering team using Codex repeatedly on the same repository. The human reviewer owns promotion decisions; agents propose lessons, retrieve approved knowledge, and supply outcome evidence.
+The product supports a memory workflow for specialized agents across domains. For Milestone 1, select one agent and one recurring task with observable outcomes. For example, a reviewer evaluating an HR scheduling agent could compare a request and reply with the resulting calendar events. The human reviewer owns promotion decisions; agents propose lessons, retrieve approved knowledge, and supply outcome evidence.
 
 The first product must demonstrate this story:
 
@@ -16,7 +16,7 @@ Success means fewer repeated mistakes and less repeated discovery, at acceptable
 
 ### Problem and unmet need
 
-An agent's useful discoveries can remain trapped in the session where they occurred. When later work does not receive that context, the agent may repeat an unsuccessful approach, rediscover a project constraint, or require the human to explain the same decision again. This is the recurring-work problem our first engineering-team pilot will measure; its size is a hypothesis until we collect baseline results.
+An agent's useful discoveries can remain trapped in the session where they occurred. When later work does not receive that context, the agent may repeat an unsuccessful approach, rediscover a project constraint, or require the human to explain the same decision again. This is the recurring-work problem the selected pilot will measure; its size is a hypothesis until we collect baseline results.
 
 Persisting session history alone does not establish which lesson is correct, when it applies, or whether it helps a future task. Teams need a manageable way to turn selected experiences into reviewed knowledge, deliver it to the right task, and correct or withdraw it when evidence changes.
 
@@ -145,7 +145,7 @@ Administrators configure storage and project policy; reviewers publish; agents s
 
 Deliver both storage backends, Codex capture and retrieval, immutable releases, the review dashboard, paired evaluations, rollback, and backup/restore. Record model, instructions, tools, and runner versions for reproducibility.
 
-Acceptance: a reviewer can trace a lesson from experience through approval to later consumption, inspect comparative outcomes, and reverse the release.
+Acceptance: a reviewer can trace a lesson scoped to the selected agent and task from an observed run through evaluation and approval to use in a later session of that agent, inspect the task outcome, and reverse the release on SQLite and Git.
 
 **2. Automate memory maintenance**
 

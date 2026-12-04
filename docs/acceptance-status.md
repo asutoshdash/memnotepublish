@@ -1,5 +1,11 @@
 # W08 real memory-loop acceptance
 
+The [Milestone 1 completion plan](acceptance/milestone-1-completion-plan.md) covers the remaining work from offline feasibility through independent signoff on both backends.
+
+## Current pilot
+
+Pilot selection is open. Step 1 is to find a specialized agent with recorded runs that show a recurring mistake, an observable outcome, and independent cases for evaluation. The HR scheduling sandbox is one candidate. The coding experiments below are historical evidence.
+
 ## December 4 offline evaluation decision
 
 The November 30 SQLite draft now has a frozen comparison in the private sandbox at `.local/openai-draft-20261130/paired-evaluation/experiment-003/`. The exact candidate is `bdd02559-9d87-4a81-8f27-865ee6bfad66`, version 1. The plan digest is `d65dbcce9a45e42871ac64f927a6f68be6007bd2205414e87b0f14448f2207e2`. CLI inspection found zero attempts and no report. The owner chose offline preparation and declined spending on this diagnostic.

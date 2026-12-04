@@ -2,7 +2,7 @@
 
 ## Purpose and source of truth
 
-Read [PLAN.md](PLAN.md) before implementation. Build trusted, reusable agent memory whose behavioral impact can be reviewed, measured, and reversed. The first user is an engineering team using Codex repeatedly on one repository.
+Read [PLAN.md](PLAN.md) before implementation. Build trusted, reusable agent memory whose behavioral impact can be reviewed, measured, and reversed. The Milestone 1 acceptance pilot selects a specialized agent based on recorded runs and observable task outcomes. HR scheduling is one example. Codex remains a supported integration.
 
 This file records the toolset and repeatable execution workflow. It does not mean the application is already implemented. At its creation, the repository contains planning documents only.
 
