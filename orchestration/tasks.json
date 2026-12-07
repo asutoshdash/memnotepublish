@@ -2144,7 +2144,7 @@
       "acceptance": [
         "Derive and validate both provenance fields, preserve legacy digest replay and cover contradictions."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/evaluation",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-07T11:57:32.587482+00:00",
@@ -2152,7 +2152,8 @@
       "attempt": 1,
       "evidence": [
         "27 evaluation tests passed. New measurements bind frozen task origin and recorded response generation. Legacy digest replay and contradictory provenance covered."
-      ]
+      ],
+      "verified_revision": "b6d94ae4c98439d1304824b97d325927e1d5b97a"
     },
     {
       "id": "W64",
@@ -2171,7 +2172,7 @@
       "acceptance": [
         "Expose provenance in project input, mark known constructed tasks, preserve frozen legacy experiments and avoid leaking source references to model inputs."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/automation",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-07T11:57:32.587870+00:00",
@@ -2179,7 +2180,8 @@
       "attempt": 1,
       "evidence": [
         "33 project and 93 adapter integration tests passed with disposable fixtures. Source references remain outside model requests. Focused Codex fixture-mode regression passed after review."
-      ]
+      ],
+      "verified_revision": "b6d94ae4c98439d1304824b97d325927e1d5b97a"
     },
     {
       "id": "W65",
@@ -2196,7 +2198,7 @@
       "acceptance": [
         "Show task origin and response generation together including legacy fallback; verify in browser."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/dashboard",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-07T11:57:32.587876+00:00",
@@ -2204,7 +2206,8 @@
       "attempt": 1,
       "evidence": [
         "Six dashboard browser tests passed, including mixed and legacy origins, empty rows, both storage backends, keyboard use and 390px layout."
-      ]
+      ],
+      "verified_revision": "b6d94ae4c98439d1304824b97d325927e1d5b97a"
     },
     {
       "id": "W66",
@@ -2229,7 +2232,7 @@
       "acceptance": [
         "Independently check truthful generation labels, legacy replay, runtime binding, visible evidence and tests."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/reviewer",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-07T12:00:40.336668+00:00",
@@ -2237,7 +2240,8 @@
       "attempt": 1,
       "evidence": [
         "Independent review checked legacy digest replay and truthful generation claims. Re-review cleared the Codex fixture guard and reported-generation wording."
-      ]
+      ],
+      "verified_revision": "b6d94ae4c98439d1304824b97d325927e1d5b97a"
     }
   ]
 }
