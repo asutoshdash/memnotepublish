@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { Candidate, Measurement, Release, Revision, RunnerIdentity, canonicalJson, digest, validateRelease, validateRevision } from '../../contracts/index.js';
+import { checkedTaskOrigin, snapshotTask, type TextEvaluationTask } from '../evaluation-task.js';
+export { taskFingerprint } from '../evaluation-task.js';
 import type { EvaluationRunner, RunnerInvocation } from '../../evaluation/index.js';
 
 const LIMIT = 1024 * 1024;
@@ -17,7 +19,7 @@ const suppressedNotifications = [
   'model/verification', 'account/updated', 'account/rateLimits/updated',
 ] as const;
 const controls = Object.freeze({ protocol: 'codex-app-server-v2', mcpPolicy: 'disable-inherited-and-verify-thread-inventory', sandbox: 'read-only', network: false, approvalPolicy: 'never', hooks: false, projectInstructions: false, instructionSources: 'frozen-explicit', ephemeral: true, shellEnvironment: 'none', suppressedNotifications, tools: disabledFeatures.map(name => ({ name, enabled: false })) });
-export interface CodexTask { taskId: string; prompt: string; grade: (answer: string) => { quality: number | null; criticalFailures: number | null } }
+export type CodexTask = TextEvaluationTask;
 export interface CodexInstructionSource { path: string; contentDigest: string }
 export interface CodexRunnerOptions {
   executable?: string; model: string; instructions: string; tasks: CodexTask[];
@@ -348,15 +350,14 @@ async function executeAppServer(executable: string, cwd: string, model: string, 
     })();
   });
 }
-export function taskFingerprint(task: CodexTask) { return { taskId: task.taskId, inputDigest: digest(task.prompt), graderDigest: digest(task.grade.toString()) }; }
 
 /** Text-task adapter. Grader code/answers never enter the isolated task directory or prompt. */
 export async function createCodexRunner(options: CodexRunnerOptions): Promise<EvaluationRunner & { identity: z.infer<typeof RunnerIdentity> }> {
-  options = { ...options, tasks: options.tasks.map(task => ({ ...task })) };
+  options = { ...options, tasks: options.tasks.map(snapshotTask) };
   if (!options.simulated && !options.allowRealExecution) throw new Error('Real Codex execution requires explicit opt-in');
   if (!options.simulated && options.executable !== undefined) throw new Error('Real Codex execution does not accept an executable override');
   if (options.simulated && (!options.executable || !isAbsolute(options.executable))) throw new Error('Synthetic mode requires an explicit absolute fixture executable');
-  if (options.simulated && /^codex(?:[.-]|$)/i.test(basename(options.executable!)) && !options.allowRealExecution) throw new Error('A Codex executable requires explicit real execution opt-in even in synthetic mode');
+  if (options.simulated && /^codex(?:[.-]|$)/i.test(basename(options.executable!))) throw new Error('Synthetic execution requires a scripted fixture executable');
   if (!options.model.trim() || !options.instructions.trim() || Buffer.byteLength(options.instructions) > LIMIT / 4) throw new Error('Invalid runner configuration');
   if (!options.modelProvider?.trim() || !Object.hasOwn(options, 'serviceTier') || (options.serviceTier !== null && !options.serviceTier?.trim()) || !options.reasoningEffort?.trim()) throw new Error('Explicit model provider, service tier and reasoning effort are required');
   if (!Object.hasOwn(options, 'instructionSources') || !Array.isArray(options.instructionSources)) throw new Error('Explicit frozen instruction sources are required');
@@ -386,7 +387,9 @@ export async function createCodexRunner(options: CodexRunnerOptions): Promise<Ev
     async run(invocation: Readonly<RunnerInvocation>, signal?: AbortSignal) {
       if (canonicalJson(invocation.runner) !== canonicalJson(identity) || invocation.simulated !== options.simulated || invocation.captureEnabled !== false || invocation.isolatedSession !== true) throw new Error('Frozen runner identity mismatch');
       const task = tasks.get(invocation.taskId);
-      if (!task || taskFingerprint(task).inputDigest !== invocation.inputDigest || taskFingerprint(task).graderDigest !== invocation.graderDigest) throw new Error('Held-out task fingerprint mismatch');
+      if (!task) throw new Error('Held-out task fingerprint mismatch');
+      const taskOrigin = checkedTaskOrigin(task, invocation);
+      const responseOrigin = options.simulated ? 'scripted-fixture' : 'real-agent-run';
       if (invocation.condition === 'current' && (!current || current.release.releaseId !== invocation.releaseId)) throw new Error('Current memory identity mismatch');
       if (invocation.condition === 'candidate' && (!candidate || digest(candidate) !== invocation.candidateDigest)) throw new Error('Candidate memory identity mismatch');
       const directory = await mkdtemp(join(tmpdir(), 'memnote-codex-eval-'));
@@ -401,10 +404,10 @@ export async function createCodexRunner(options: CodexRunnerOptions): Promise<Ev
         if (completeProtocol && (options.simulated || executionIdentityAttested)) {
           try {
             const grade = task.grade(result.answer!);
-            measurement = Measurement.parse({ taskId: invocation.taskId, repeat: invocation.repeat, condition: invocation.condition, releaseId: invocation.releaseId, candidateDigest: invocation.candidateDigest, inputDigest: invocation.inputDigest, runner: identity, simulated: options.simulated, ...grade, tokens: result.tokens, toolCalls: result.toolCalls, elapsedMs: result.elapsedMs, costUsd: null });
+            measurement = Measurement.parse({ taskId: invocation.taskId, repeat: invocation.repeat, condition: invocation.condition, releaseId: invocation.releaseId, candidateDigest: invocation.candidateDigest, inputDigest: invocation.inputDigest, runner: identity, ...grade, simulated: options.simulated, taskOrigin, responseOrigin, tokens: result.tokens, toolCalls: result.toolCalls, elapsedMs: result.elapsedMs, costUsd: null });
           } catch { graderFailure = 'Runner grader failed or returned an invalid result'; }
         }
-        const observation = { invocationId: invocation.invocationId, requestedModel: options.model, configuredModel: result.configuredModel, observedModel: result.observedModel, configuredModelProvider: result.modelProvider, configuredServiceTier: result.serviceTier, configuredReasoningEffort: result.reasoningEffort, executionIdentityAttested, executionIdentitySource: executionIdentityAttested ? result.executionIdentitySource : null, executionIdentityFailure: result.executionIdentityFailure, executionUsageEvidence: result.executionUsageEvidence, executionUsageDigest: result.executionUsageDigest, graderFailure, measurementEligible: measurement !== null, runnerUserAgent: result.userAgent, runnerVersion: version, threadId: result.threadId, turnId: result.turnId, simulated: options.simulated, controls, inputDigest: invocation.inputDigest, instructionsDigest: identity.instructionsDigest, toolsDigest: identity.toolsDigest, tokens: result.tokens, toolCalls: result.toolCalls, elapsedMs: result.elapsedMs, costUsd: null, answer: result.answer };
+        const observation = { invocationId: invocation.invocationId, requestedModel: options.model, configuredModel: result.configuredModel, observedModel: result.observedModel, configuredModelProvider: result.modelProvider, configuredServiceTier: result.serviceTier, configuredReasoningEffort: result.reasoningEffort, executionIdentityAttested, executionIdentitySource: executionIdentityAttested ? result.executionIdentitySource : null, executionIdentityFailure: result.executionIdentityFailure, executionUsageEvidence: result.executionUsageEvidence, executionUsageDigest: result.executionUsageDigest, graderFailure, taskOrigin, responseOrigin: result.answer === null ? null : responseOrigin, measurementEligible: measurement !== null, runnerUserAgent: result.userAgent, runnerVersion: version, threadId: result.threadId, turnId: result.turnId, simulated: options.simulated, controls, inputDigest: invocation.inputDigest, instructionsDigest: identity.instructionsDigest, toolsDigest: identity.toolsDigest, tokens: result.tokens, toolCalls: result.toolCalls, elapsedMs: result.elapsedMs, costUsd: null, answer: result.answer };
         await writeFile(join(artifacts, `${digest(invocation.invocationId)}.json`), canonicalJson(observation) + '\n', { mode: 0o600, flag: 'wx' });
         if (!result.threadId || !result.turnId || result.answer === null || result.configuredModel === null || result.modelProvider === null) throw new Error('Incomplete Codex app-server protocol result');
         if (result.configuredModel !== options.model) throw new Error('Configured model differs from frozen identity');

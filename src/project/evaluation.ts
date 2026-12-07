@@ -3,7 +3,7 @@ import { lstat, mkdir, open, readFile, rename, unlink, readdir } from 'node:fs/p
 import { constants } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
-import { ActiveHead, Candidate, Measurement, ProjectPolicy, Release, Revision, canonicalJson, digest, validateRelease, validateRevision } from '../contracts/index.js';
+import { ActiveHead, Candidate, Measurement, ProjectPolicy, Release, Revision, ResponseOrigin, TaskOrigin, canonicalJson, digest, validateRelease, validateRevision } from '../contracts/index.js';
 import { openWorkspace, type DraftRecord } from '../domain/index.js';
 import { runEvaluation, validateEvaluationPlan, type RunnerInvocation, type EvaluationPlan } from '../evaluation/index.js';
 import { createResponsesRunner, describeResponsesRunner, taskFingerprint, type ResponsesOutputSchema, type ResponsesTask } from '../adapters/responses/index.js';
@@ -62,8 +62,9 @@ async function snapshots(config: ProjectConfiguration, spec: ProjectEvaluationSp
   return files;
 }
 function tasksFor(spec: ProjectEvaluationSpec, files: Frozen['files']): ResponsesTask[] {
-  const specDigest = digest(spec);
-  return spec.tasks.map(item => ({ taskId: item.taskId, prompt: canonicalJson({ task: item.prompt, evaluationSpecDigest: specDigest, contextFiles: item.contextFiles.map(path => { const file = files.find(file => file.path === path); if (!file) throw new Error('Frozen context file missing'); return { path: file.path, content: file.content }; }) }), grade(answer) {
+  // Reviewer-only origin metadata must not influence any model-visible input.
+  const specDigest = digest({ ...spec, tasks: spec.tasks.map(({ taskOrigin, ...task }) => task) });
+  return spec.tasks.map(item => ({ taskId: item.taskId, taskOrigin: item.taskOrigin, prompt: canonicalJson({ task: item.prompt, evaluationSpecDigest: specDigest, contextFiles: item.contextFiles.map(path => { const file = files.find(file => file.path === path); if (!file) throw new Error('Frozen context file missing'); return { path: file.path, content: file.content }; }) }), grade(answer) {
     let correct = false; try { correct = canonicalJson(JSON.parse(answer)) === canonicalJson(item.expected); } catch { /* incorrect JSON */ }
     return { quality: correct ? 1 : 0, criticalFailures: !correct && item.critical ? 1 : 0 };
   } }));
@@ -131,8 +132,15 @@ async function checkedCache(m: Frozen) {
     const { taskId, repeat, condition } = cell.invocation;
     const invocation: RunnerInvocation = { invocationId: digest({ planDigest: plan.planDigest, taskId, repeat, condition }), planDigest: plan.planDigest, ...fingerprint, repeat, condition, releaseId: condition === 'current' ? m.candidate.baseReleaseId : null, candidateDigest: condition === 'candidate' ? digest(m.candidate) : null, runner: plan.runner, simulated: m.simulated, captureEnabled: false, isolatedSession: true };
     if (name !== digest(invocation.invocationId) + '.json' || canonicalJson(cell.invocation) !== canonicalJson(invocation)) throw new Error('Cached invocation binding changed');
-    const observation = z.object({ accepted: z.literal(true), measurementDigest: z.string(), invocationId: z.string(), planDigest: z.string(), condition: z.string(), repeat: z.number(), graderDigest: z.string(), candidateDigest: z.string().nullable(), releaseId: z.string().nullable(), inputDigest: z.string(), requestDigest: z.string(), requestedModel: z.string(), observedModel: z.string(), runnerVersion: z.string(), instructionsDigest: z.string(), toolsDigest: z.string(), tokens: z.number().nullable(), toolCalls: z.literal(0), costUsd: z.null(), answer: z.string() }).parse(await json(join(m.directory, 'runtime', name)));
+    const observation = z.object({ accepted: z.literal(true), taskOrigin: TaskOrigin, responseOrigin: ResponseOrigin, measurementDigest: z.string(), invocationId: z.string(), planDigest: z.string(), condition: z.string(), repeat: z.number(), graderDigest: z.string(), candidateDigest: z.string().nullable(), releaseId: z.string().nullable(), inputDigest: z.string(), requestDigest: z.string(), requestedModel: z.string(), observedModel: z.string(), runnerVersion: z.string(), instructionsDigest: z.string(), toolsDigest: z.string(), tokens: z.number().nullable(), toolCalls: z.literal(0), costUsd: z.null(), answer: z.string() }).parse(await json(join(m.directory, 'runtime', name)));
     if (digest(cell.measurement) !== observation.measurementDigest) throw new Error('Cached measurement differs from runtime observation');
+    const expectedOrigin = fingerprint.taskOrigin ?? { kind: 'unknown' };
+    const expectedResponse = m.simulated ? 'scripted-fixture' : 'real-agent-run';
+    if (!cell.measurement.taskOrigin || canonicalJson(cell.measurement.taskOrigin) !== canonicalJson(expectedOrigin)
+        || canonicalJson(observation.taskOrigin) !== canonicalJson(expectedOrigin)
+        || observation.responseOrigin !== expectedResponse || cell.measurement.responseOrigin !== expectedResponse) {
+      throw new Error('Cached provenance differs from frozen task or execution mode');
+    }
     for (const key of ['invocationId', 'planDigest', 'condition', 'repeat', 'graderDigest', 'candidateDigest', 'releaseId', 'inputDigest'] as const) if (canonicalJson(observation[key]) !== canonicalJson(invocation[key])) throw new Error('Cached observation binding changed');
     for (const key of ['taskId', 'repeat', 'condition', 'releaseId', 'candidateDigest', 'inputDigest', 'runner', 'simulated'] as const) if (canonicalJson(cell.measurement[key]) !== canonicalJson(invocation[key])) throw new Error('Cached measurement binding changed');
     const request = inputs.payloads.find(value => value.taskId === taskId && value.condition === condition);

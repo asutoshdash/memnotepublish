@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Id, Timestamp } from '../contracts/index.js';
+import { Id, TaskOrigin, Timestamp } from '../contracts/index.js';
 
 export const ProjectConfiguration = z.strictObject({
   schemaVersion: z.literal(1),
@@ -24,6 +24,7 @@ export const ProjectEvaluationSpec = z.strictObject({
   maxOutputTokens: z.number().int().min(1).max(2048),
   tasks: z.array(z.strictObject({
     taskId: Id,
+    taskOrigin: TaskOrigin.optional(),
     prompt: z.string().trim().min(1).max(16000),
     contextFiles: z.array(z.string().min(1).max(512)).max(10).default([]),
     expected: expectedAnswer,

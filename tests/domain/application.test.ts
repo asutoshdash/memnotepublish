@@ -66,6 +66,27 @@ describe('workspace provisioning and authenticated domain', () => {
     await expect(app.execute(credentials.reviewer, { command: 'evaluation.record', candidateId: draft.candidate.candidateId, expectedVersion: 1, planDigest: plan.planDigest, measurements })).rejects.toMatchObject({ code: 'evidence-insufficient' });
     await expect(app.execute(credentials.agent, { command: 'evaluation.record', candidateId: draft.candidate.candidateId, expectedVersion: 1, planDigest: plan.planDigest, measurements, attestation: 'forged' })).rejects.toMatchObject({ code: 'forbidden' });
   });
+  it('publishes an existing approval bound to a pre-provenance report', async () => {
+    const { home, app, credentials } = await setup();
+    const draft = await submit(app, credentials.agent);
+    await evidence(app, credentials.reviewer, draft);
+    await approve(app, credentials.reviewer, draft);
+    const id = draft.candidate.candidateId;
+    const db = new Database(join(home, 'application.sqlite'));
+    try {
+      const row = db.prepare('SELECT body FROM drafts WHERE id=?').get(id) as { body: string };
+      const legacy: DraftRecord = JSON.parse(row.body);
+      for (const measurement of legacy.report!.measurements) {
+        delete measurement.taskOrigin;
+        delete measurement.responseOrigin;
+      }
+      legacy.approval!.evaluationDigest = digest(legacy.report);
+      db.prepare('UPDATE drafts SET body=? WHERE id=?').run(canonicalJson(legacy), id);
+    } finally {
+      db.close();
+    }
+    expect((await publish(app, credentials.reviewer, draft)).generation).toBe(1);
+  });
   it('invalidates approval and evaluation on edits, rejects stale versions and records rejection', async () => {
     const { app, credentials } = await setup(); const draft = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, draft); await approve(app, credentials.reviewer, draft);
     const edited = await app.execute(credentials.agent, { command: 'draft.edit', candidateId: draft.candidate.candidateId, expectedVersion: 1, content: { ...payload.content, lesson: 'Changed lesson' } }) as DraftRecord;

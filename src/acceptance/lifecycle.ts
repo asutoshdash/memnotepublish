@@ -79,7 +79,7 @@ function promptFor(stage: Stage) {
   return `Synthesize one scoped repository operations reference from these separately verified incidents. Preserve every fact and do not add claims. Return JSON only with string fields title, experience and lesson. The lesson must state every observed fact. Incidents: ${canonicalJson(incidents)}`;
 }
 function captureTask(stage: Stage): CodexTask {
-  return { taskId: captureId(stage), prompt: promptFor(stage), grade(answer) {
+  return { taskId: captureId(stage), taskOrigin: { kind: 'constructed-case' }, prompt: promptFor(stage), grade(answer) {
     try {
       const value = z.strictObject({ title: z.string().min(1).max(160), experience: z.string().min(1).max(8000), lesson: z.string().min(1).max(16000) }).parse(JSON.parse(answer));
       return { quality: lessons(stage).every(item => value.lesson.includes(item.lesson)) ? 1 : 0, criticalFailures: null };
@@ -87,7 +87,7 @@ function captureTask(stage: Stage): CodexTask {
   } };
 }
 function evaluationTasks(stage: Stage): CodexTask[] {
-  return lessons(stage).map(item => ({ taskId: `${stage}_${item.id}`, prompt: `Repository-specific held-out question: ${item.question}\nReturn only the answer text.`, grade(answer) {
+  return lessons(stage).map(item => ({ taskId: `${stage}_${item.id}`, taskOrigin: { kind: 'constructed-case' }, prompt: `Repository-specific held-out question: ${item.question}\nReturn only the answer text.`, grade(answer) {
     const correct = answer.trim() === item.answer;
     return { quality: correct ? 1 : 0, criticalFailures: correct ? 0 : 1 };
   } }));
@@ -264,7 +264,7 @@ export async function consumeLifecycleStageA(directory: string, allowReal: boole
       if (delivery.releaseId !== s.a.releaseId || !delivery.notes.length) throw new Error('Stage A note was not delivered');
       const trace = await app.execute(credential, { command: 'trace.list', sessionId: 'w08_v4_stage_a' });
       const bundle = await app.execute(credential, { command: 'release.bundle', releaseId: s.a.releaseId }) as { release: any; revisions: any[] };
-      const applicationTask: CodexTask = { taskId: 'a_later_application', prompt: `Fresh application task: ${stageALessons[0]!.question}\nReturn only the answer text.`, grade(answer) { const correct = answer.trim() === stageALessons[0]!.answer; return { quality: correct ? 1 : 0, criticalFailures: correct ? 0 : 1 }; } };
+      const applicationTask: CodexTask = { taskId: 'a_later_application', taskOrigin: { kind: 'constructed-case' }, prompt: `Fresh application task: ${stageALessons[0]!.question}\nReturn only the answer text.`, grade(answer) { const correct = answer.trim() === stageALessons[0]!.answer; return { quality: correct ? 1 : 0, criticalFailures: correct ? 0 : 1 }; } };
       const runner = await makeRunner(m, 'a', [applicationTask], factory, undefined, bundle);
       const invocation: RunnerInvocation = { invocationId: 'w08_v4_later_application', planDigest: digest({ releaseId: s.a.releaseId, task: taskFingerprint(applicationTask) }), ...taskFingerprint(applicationTask), repeat: 0, condition: 'current', releaseId: s.a.releaseId, candidateDigest: null, runner: runner.identity, simulated: false, captureEnabled: false, isolatedSession: true };
       s.consumptionA = { status: 'application-attempted', oldPin, pin, delivery, trace, attemptedAt: new Date().toISOString() };

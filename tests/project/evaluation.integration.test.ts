@@ -38,12 +38,20 @@ function transport() {
 }
 it.each(['sqlite', 'git'] as const)('%s: prepares without API access and runs all frozen cells without publication', async backend => {
   const f = await setup(backend); const mock = transport(); const forbiddenNetwork = vi.fn(); vi.stubGlobal('fetch', forbiddenNetwork);
+  const origins = [{ kind: 'observed-incident', sourceRunId: 'private_source_run' }, { kind: 'constructed-case' }];
+  const tasks = f.spec.tasks.map((task, i) => ({ ...task, taskOrigin: origins[i] }));
+  await writeFile(f.options.specFile, JSON.stringify({ ...f.spec, tasks }));
   const prepared = await prepareProjectEvaluation(f.options);
   expect(prepared).toMatchObject({ matrixRequests: 12, modelCalls: 0, simulated: true });
   const modelInputs = await readFile(join(f.options.directory, 'model-inputs.json'), 'utf8');
   expect(modelInputs).not.toContain('held-out-reviewer-answer'); expect(modelInputs).toContain('Safe explicitly selected'); expect(modelInputs).toContain(payload.content.lesson);
   expect(modelInputs).not.toContain((await readFile(f.credentials.reviewer, 'utf8')).trim());
+  expect(modelInputs).not.toContain('private_source_run');
+  expect(modelInputs).not.toContain('taskOrigin');
   const result = await runProjectEvaluation({ ...f.options, transport: mock });
+  expect(result.plan).toMatchObject({ suite: { tasks: origins.map(taskOrigin => ({ taskOrigin })) } });
+  expect(result.state).toMatchObject({ report: { measurements: expect.arrayContaining(tasks.map(task =>
+    expect.objectContaining({ taskId: task.taskId, taskOrigin: task.taskOrigin, responseOrigin: 'scripted-fixture' }))) } });
   expect(mock).toHaveBeenCalledTimes(12); expect(forbiddenNetwork).not.toHaveBeenCalled();
   expect(result.state).toMatchObject({ status: 'complete', attemptedRequests: 12, report: { eligibleForApproval: false } });
   const preflight = JSON.parse(modelInputs);

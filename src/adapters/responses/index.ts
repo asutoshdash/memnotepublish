@@ -2,12 +2,14 @@ import { mkdir, open, readFile, readdir, rm, chmod } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { Candidate, Measurement, Release, Revision, RunnerIdentity, canonicalJson, digest, validateRelease, validateRevision } from '../../contracts/index.js';
+import { checkedTaskOrigin, snapshotTask, type TextEvaluationTask } from '../evaluation-task.js';
+export { taskFingerprint } from '../evaluation-task.js';
 import type { EvaluationRunner, RunnerInvocation } from '../../evaluation/index.js';
 
 const LIMIT = 1024 * 1024;
 const ENDPOINT = 'https://api.openai.com/v1/responses';
 const VERSION = `responses-text-v2/node-${process.versions.node}`;
-export interface ResponsesTask { taskId: string; prompt: string; grade: (answer: string) => { quality: number | null; criticalFailures: number | null } }
+export type ResponsesTask = TextEvaluationTask;
 export interface ResponsesOutputSchema {
   type: 'object'; properties: Record<string, { type: 'string'; enum?: string[] | undefined } | { type: 'number' }>;
   required: string[]; additionalProperties: false;
@@ -50,7 +52,6 @@ export interface ResponsesRunnerOptions {
   budget: { maxRequests: number; maxOutputTokens: number };
   transport?: typeof fetch | undefined;
 }
-export function taskFingerprint(task: ResponsesTask) { return { taskId: task.taskId, inputDigest: digest(task.prompt), graderDigest: digest(task.grade.toString()) }; }
 async function durableFile(path: string, value: unknown) {
   const file = await open(path, 'wx', 0o600);
   try { await file.writeFile(canonicalJson(value) + '\n'); await file.sync(); } finally { await file.close(); }
@@ -85,7 +86,7 @@ async function reserve(directory: string, binding: string, invocation: Readonly<
 export type ResponsesDescriptionOptions = Pick<ResponsesRunnerOptions, 'model' | 'instructions' | 'tasks' | 'simulated' | 'budget' | 'timeoutMs' | 'outputSchemas'>;
 function describeConfiguration(input: ResponsesDescriptionOptions) {
   const outputSchemas = snapshotSchemas(input.outputSchemas);
-  const options = { ...input, tasks: input.tasks.map(task => ({ ...task })), budget: { ...input.budget } };
+  const options = { ...input, tasks: input.tasks.map(snapshotTask), budget: { ...input.budget } };
   const timeout = options.timeoutMs ?? 60000;
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 900000) throw new Error('Invalid Responses timeout');
   for (const value of Object.values(options.budget)) if (!Number.isSafeInteger(value) || value < 1) throw new Error('Invalid Responses request/output-token budget');
@@ -103,7 +104,7 @@ export function describeResponsesRunner(options: ResponsesDescriptionOptions): z
   return describeConfiguration(options).identity;
 }
 export async function createResponsesRunner(input: ResponsesRunnerOptions): Promise<EvaluationRunner & { identity: z.infer<typeof RunnerIdentity> }> {
-  const options = { ...input, tasks: input.tasks.map(task => ({ ...task })), budget: { ...input.budget } };
+  const options = { ...input, tasks: input.tasks.map(snapshotTask), budget: { ...input.budget } };
   const { outputSchemas, timeout, tasks, controls, identity } = describeConfiguration(options);
   if (options.simulated) {
     if (options.apiKey !== undefined) throw new Error('Synthetic Responses execution must not receive a credential');
@@ -133,7 +134,9 @@ export async function createResponsesRunner(input: ResponsesRunnerOptions): Prom
       if (signal?.aborted) throw new Error('Responses execution aborted');
       if (canonicalJson(invocation.runner) !== canonicalJson(identity) || invocation.simulated !== options.simulated || invocation.captureEnabled !== false || invocation.isolatedSession !== true) throw new Error('Frozen Responses identity mismatch');
       const task = tasks.get(invocation.taskId);
-      if (!task || taskFingerprint(task).inputDigest !== invocation.inputDigest || taskFingerprint(task).graderDigest !== invocation.graderDigest) throw new Error('Held-out task fingerprint mismatch');
+      if (!task) throw new Error('Held-out task fingerprint mismatch');
+      const taskOrigin = checkedTaskOrigin(task, invocation);
+      const responseOrigin = options.simulated ? 'scripted-fixture' : 'real-agent-run';
       if (!['no-memory', 'candidate', 'current'].includes(invocation.condition)) throw new Error('Invalid memory condition');
       if (invocation.condition === 'current' && (!current || current.release.releaseId !== invocation.releaseId || invocation.candidateDigest !== null)) throw new Error('Current memory identity mismatch');
       if (invocation.condition === 'candidate' && (!candidate || digest(candidate) !== invocation.candidateDigest || invocation.releaseId !== null)) throw new Error('Candidate memory identity mismatch');
@@ -154,7 +157,7 @@ export async function createResponsesRunner(input: ResponsesRunnerOptions): Prom
       signal?.addEventListener('abort', onAbort, { once: true });
       if (signal?.aborted) onAbort();
       const timer = setTimeout(() => abort('Responses execution timed out'), timeout);
-      const observation: Record<string, unknown> = { invocationId: invocation.invocationId, planDigest: invocation.planDigest, condition: invocation.condition, repeat: invocation.repeat, graderDigest: invocation.graderDigest, candidateDigest: invocation.candidateDigest, releaseId: invocation.releaseId, requestDigest: digest(body), requestedModel: options.model, observedModel: null, runnerVersion: VERSION, responseId: null, requestId: null, serviceTier: null, simulated: options.simulated, controls, inputDigest: invocation.inputDigest, instructionsDigest: identity.instructionsDigest, toolsDigest: identity.toolsDigest, tokens: null, usage: null, toolCalls: 0, elapsedMs: null, costUsd: null, answer: null, accepted: false };
+      const observation: Record<string, unknown> = { invocationId: invocation.invocationId, planDigest: invocation.planDigest, condition: invocation.condition, repeat: invocation.repeat, graderDigest: invocation.graderDigest, candidateDigest: invocation.candidateDigest, releaseId: invocation.releaseId, requestDigest: digest(body), requestedModel: options.model, observedModel: null, runnerVersion: VERSION, responseId: null, requestId: null, serviceTier: null, taskOrigin, responseOrigin: null, simulated: options.simulated, controls, inputDigest: invocation.inputDigest, instructionsDigest: identity.instructionsDigest, toolsDigest: identity.toolsDigest, tokens: null, usage: null, toolCalls: 0, elapsedMs: null, costUsd: null, answer: null, accepted: false };
       let failure: Error | undefined;
       let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
       try {
@@ -187,12 +190,13 @@ export async function createResponsesRunner(input: ResponsesRunnerOptions): Prom
           answers.push(...message.content.map(content => content.text));
         }
         const answer = answers.join('\n'); observation.answer = answer;
+        if (answers.length) observation.responseOrigin = responseOrigin;
         if (responseObject.status !== 'completed' || responseObject.error || responseObject.incomplete_details || !answers.length) throw new Error('Responses completion unavailable');
         if (!responseObject.model) throw new Error('Actual model identity unavailable');
         if (responseObject.model !== options.model) throw new Error('Actual model differs from frozen identity');
         if (schema) validateOutput(answer, schema);
         const grade = task.grade(answer);
-        const measurement = Measurement.parse({ taskId: invocation.taskId, repeat: invocation.repeat, condition: invocation.condition, releaseId: invocation.releaseId, candidateDigest: invocation.candidateDigest, inputDigest: invocation.inputDigest, runner: identity, simulated: options.simulated, ...grade, tokens: observation.tokens, toolCalls: 0, elapsedMs: Date.now() - started, costUsd: null });
+        const measurement = Measurement.parse({ taskId: invocation.taskId, repeat: invocation.repeat, condition: invocation.condition, releaseId: invocation.releaseId, candidateDigest: invocation.candidateDigest, inputDigest: invocation.inputDigest, runner: identity, ...grade, simulated: options.simulated, taskOrigin, responseOrigin, tokens: observation.tokens, toolCalls: 0, elapsedMs: Date.now() - started, costUsd: null });
         observation.measurementDigest = digest(measurement);
         observation.accepted = true;
         return measurement;

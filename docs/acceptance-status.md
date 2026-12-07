@@ -1,6 +1,6 @@
 # W08 real memory-loop acceptance
 
-The [Milestone 1 completion plan](acceptance/milestone-1-completion-plan.md) covers the remaining work from offline feasibility through independent signoff on both backends.
+The [Milestone 1 specification](acceptance/milestone-1-spec.md) defines the pilot selection and acceptance criteria. The [completion plan](acceptance/milestone-1-completion-plan.md) covers the remaining work from offline feasibility through independent signoff on both backends.
 
 ## Current pilot
 

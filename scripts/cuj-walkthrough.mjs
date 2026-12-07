@@ -70,7 +70,7 @@ try {
   startup('old-empty-start', 'old_empty', null);
   const source = JSON.parse(readFileSync(files.note, 'utf8'));
   // Forty task pairs make the artificial protocol fixture satisfy the unchanged policy.
-  writeFileSync(files.suite, JSON.stringify({ suiteId: 'artificial_cuj_protocol', frozenAt: new Date().toISOString(), tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, inputDigest: digest(`artificial_input_${i}`), graderDigest: digest(`artificial_grader_${i}`) })) }), { mode: 0o600 });
+  writeFileSync(files.suite, JSON.stringify({ suiteId: 'artificial_cuj_protocol', frozenAt: new Date().toISOString(), tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, taskOrigin: { kind: 'constructed-case' }, inputDigest: digest(`artificial_input_${i}`), graderDigest: digest(`artificial_grader_${i}`) })) }), { mode: 0o600 });
   function capture(label, turn) {
     const draft = adapter(`${label}-capture`, 'capture', ['--session', 'training_fixture', '--turn', turn, '--note', files.note]);
     const saved = cli(`${label}-readback`, ['draft', 'show', '--candidate', draft.candidate.candidateId]);

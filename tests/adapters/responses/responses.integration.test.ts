@@ -30,7 +30,7 @@ it('freezes no-tools configuration, parses runtime identity/usage and records pr
   expect(request).toMatchObject({ method: 'POST', redirect: 'error' });
   expect(JSON.parse(request!.body as string)).toMatchObject({ store: false, background: false, stream: false, service_tier: 'default', tools: [], tool_choice: 'none', max_output_tokens: 100 });
   expect((await observation(f)).requestDigest).toBe(digest(request!.body as string));
-  expect(await observation(f)).toMatchObject({ planDigest: f.invocation.planDigest, condition: 'no-memory', repeat: 0, graderDigest: f.invocation.graderDigest });
+  expect(await observation(f)).toMatchObject({ planDigest: f.invocation.planDigest, condition: 'no-memory', repeat: 0, graderDigest: f.invocation.graderDigest, taskOrigin: { kind: 'unknown' }, responseOrigin: 'scripted-fixture' });
   expect(request!.body).not.toContain('quality'); expect(request!.body).not.toContain('previous_response_id');
   expect(await observation(f)).toMatchObject({ responseId: 'resp_fixture', requestId: 'req_fixture', requestedModel: 'fixture-model', observedModel: 'fixture-model', accepted: true, answer: 'correct', costUsd: null });
   expect((await stat(f.artifactDirectory)).mode & 0o777).toBe(0o700);
@@ -61,9 +61,9 @@ it('real-gate protocol with stubbed fetch never persists credentials, headers or
   const secret = 'fixture-secret-credential';
   const network = vi.fn<typeof fetch>(async () => respond({ ...payload(), output: [{ type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: secret }] }] })); vi.stubGlobal('fetch', network);
   const f = await setup({ simulated: false, transport: undefined, allowRealExecution: true, budgetConfirmed: true, apiKey: secret });
-  await f.runner.run(f.invocation);
+  expect(await f.runner.run(f.invocation)).toMatchObject({ responseOrigin: 'real-agent-run', taskOrigin: { kind: 'unknown' } });
   expect(network.mock.calls[0]![1]!.headers).toMatchObject({ authorization: `Bearer ${secret}` });
-  expect(await observation(f)).toMatchObject({ answer: '[REDACTED]' });
+  expect(await observation(f)).toMatchObject({ answer: '[REDACTED]', responseOrigin: 'real-agent-run' });
   network.mockRejectedValueOnce(new Error(`transport secret ${secret}`));
   await expect(f.runner.run({ ...f.invocation, invocationId: 'two' })).rejects.toThrow('protocol or transport failed');
   for (const file of await readdir(f.artifactDirectory)) if (file.endsWith('.json')) expect(await readFile(join(f.artifactDirectory, file), 'utf8')).not.toContain(secret);

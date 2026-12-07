@@ -2,6 +2,8 @@
 
 ## Current state
 
+- December 7. New evaluation measurements record task origin and reported response generation separately. Observed tasks carry a source run ID. Reviewers can inspect both fields in the dashboard. Older records retain their original approval digests. W63–W66 are verified in the uncommitted working tree based on `daac1aa`. Independent review cleared the fixture-mode and generation-label findings. Final `npm run verify` passed typecheck, both builds, 15 orchestration checks, 108 unit tests, 247 integration tests and 15 browser tests. Verification used local fixtures. Pilot selection and W08 remain open. [Milestone 1 specification](acceptance/milestone-1-spec.md)
+
 - December 4 HR follow-up. With authorization for one bounded development observation, persona 1.1 correctly declined a previously user-originated travel request in one Responses call (582 input tokens, 56 output tokens). Read-only review matched the preregistered request, provider response metadata and durable run. The 32 HR regression tests passed. The private diagnostic case packs and limitations are recorded in the [pilot evidence](acceptance/pilot-selection.md).
 
 - December 4 pilot selection. The offline inventory examined seven retained HR runs and two earlier coding benchmarks. One HR capability-handling error has an inspectable request, reply and expected disposition. Comparable independent cases are still needed. See the [candidate table and decision](acceptance/pilot-selection.md). No paid requests or releases occurred.

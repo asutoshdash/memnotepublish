@@ -8,7 +8,7 @@ import { ActiveHead, Approval, Candidate, DEFAULT_RANKING, DeliveryTrace, NoteCo
 import type { MemoryStore, PublishRequest, Result, Revision } from '../contracts/index.js';
 import { ApplicationCommand, InitializeWorkspace } from '../contracts/application.js';
 import type { WorkspaceApplication, WorkspaceInitialization } from '../contracts/application.js';
-import { createEvaluationPlan, evaluateMeasurements, validateEvaluationPlan } from '../evaluation/index.js';
+import { createEvaluationPlan, evaluateMeasurements, recomputeStoredReport, validateEvaluationPlan } from '../evaluation/index.js';
 import type { EvaluationPlan, Report } from '../evaluation/index.js';
 import { SQLiteMemoryStore } from '../storage/sqlite/index.js';
 import { GitMemoryStore } from '../storage/git/index.js';
@@ -170,7 +170,7 @@ class Application implements WorkspaceApplication {
     if (!draft.plan || !draft.report) return fail('evidence-insufficient', 'Record a complete evaluation before review');
     const plan = validateEvaluationPlan(draft.plan);
     if (digest(plan.candidate) !== digest(draft.candidate) || digest(plan.policy) !== digest(this.config.policy)) return fail('approval-invalid', 'Evaluation does not match the current candidate or policy');
-    const computed = evaluateMeasurements(plan, draft.report.measurements);
+    const computed = recomputeStoredReport(plan, draft.report);
     if (!computed.eligibleForApproval) return fail('evidence-insufficient', 'Evaluation is simulated, incomplete, inconclusive or fails project policy');
     if (!draft.attestation) return fail('evidence-insufficient', 'Measured evidence requires reviewer attestation');
     return computed;

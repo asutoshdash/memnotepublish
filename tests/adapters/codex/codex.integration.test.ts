@@ -206,11 +206,13 @@ process.stdin.on('data',chunk=>{input+=chunk;for(;;){const end=input.indexOf('\\
 }
 it('executes synthetic isolated text tasks with exact fingerprints and records measured usage and honest cost', async () => {
   const { runner, invocation, artifactDirectory } = await runnerFixture();
-  expect(await runner.run(invocation)).toMatchObject({ simulated: true, quality: 1, tokens: 15, costUsd: null, toolCalls: 0 });
+  expect(await runner.run(invocation)).toMatchObject({ simulated: true, taskOrigin: { kind: 'unknown' }, responseOrigin: 'scripted-fixture', quality: 1, tokens: 15, costUsd: null, toolCalls: 0 });
   const files = await readdir(artifactDirectory); const artifact = JSON.parse(await readFile(join(artifactDirectory, files[0]!), 'utf8'));
   expect(artifact).toMatchObject({ requestedModel: 'fixture-model', configuredModel: 'fixture-model', observedModel: 'fixture-model', configuredModelProvider: 'fake-provider', configuredReasoningEffort: 'medium', executionIdentityAttested: false, executionIdentitySource: null, executionIdentityFailure: null, measurementEligible: true, simulated: true, runnerVersion: 'codex-cli 0.169.0', controls: { protocol: 'codex-app-server-v2', approvalPolicy: 'never', network: false } });
+  expect(artifact).toMatchObject({ taskOrigin: { kind: 'unknown' }, responseOrigin: 'scripted-fixture' });
   expect(artifact.executionUsageEvidence).toMatchObject({ threadId: 'synthetic_thread', groups: [{ model: 'fixture-model', totalTokens: 15 }] });
   expect(artifact.executionUsageDigest).toBe(digest(artifact.executionUsageEvidence));
+  await expect(runner.run({ ...invocation, taskOrigin: { kind: 'observed-incident', sourceRunId: 'spoofed' } })).rejects.toThrow('fingerprint');
   await expect(runner.run({ ...invocation, inputDigest: digest('changed') })).rejects.toThrow('fingerprint');
   await expect(runner.run({ ...invocation, captureEnabled: true } as unknown as RunnerInvocation)).rejects.toThrow('identity');
   expect(await runner.run({ ...invocation, invocationId: 'candidate_run', condition: 'candidate', candidateDigest: digest(candidate) })).toMatchObject({ condition: 'candidate' });
@@ -245,7 +247,7 @@ it('refuses resolved-model mismatch, unavailable identity and runtime rerouting'
 });
 it('attests a real-shaped isolated turn only from exact backend thread usage', async () => {
   const fixture = await runnerFixture('normal', false);
-  expect(await fixture.runner.run(fixture.invocation)).toMatchObject({ simulated: false, quality: 1, tokens: 15, toolCalls: 0 });
+  expect(await fixture.runner.run(fixture.invocation)).toMatchObject({ simulated: false, responseOrigin: 'real-agent-run', quality: 1, tokens: 15, toolCalls: 0 });
   const artifact = JSON.parse(await readFile(join(fixture.artifactDirectory, (await readdir(fixture.artifactDirectory))[0]!), 'utf8'));
   expect(artifact).toMatchObject({ observedModel: 'fixture-model', executionIdentityAttested: true, executionIdentitySource: 'codex-backend-thread-usage', executionIdentityFailure: null, measurementEligible: true });
   expect(artifact.executionUsageDigest).toBe(digest(artifact.executionUsageEvidence));
@@ -319,7 +321,9 @@ it('never defaults synthetic mode to the actual Codex executable', async () => {
   const options = { model: 'x', instructions: 'x', tasks: [], simulated: true, artifactDirectory: '/unused' };
   await expect(createCodexRunner(options)).rejects.toThrow('explicit absolute fixture executable');
   await expect(createCodexRunner({ ...options, executable: 'codex' })).rejects.toThrow('explicit absolute fixture executable');
-  await expect(createCodexRunner({ ...options, executable: '/usr/bin/codex' })).rejects.toThrow('explicit real execution opt-in');
+  for (const allowRealExecution of [false, true]) {
+    await expect(createCodexRunner({ ...options, executable: '/usr/bin/codex', allowRealExecution })).rejects.toThrow('scripted fixture executable');
+  }
 });
 it('Stop continuation contains quoted absolute capture paths and only an agent credential', async () => {
   const dir = await temporary();

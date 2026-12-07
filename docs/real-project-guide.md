@@ -221,6 +221,8 @@ Start Codex in the target repository and use `/hooks` to inspect and trust the e
 
 Copy `eval-spec.template.json` to a new `checks.json` and add independent held-out questions. Each task must declare a unique ID, precise flat-JSON prompt, explicit tracked context files, expected flat JSON answer, and whether failure is critical.
 
+Use `"taskOrigin": {"kind": "observed-incident", "sourceRunId": "run_123"}` for a request taken from an identifiable incident. Supply the actual local run identifier. Mark a question you wrote for the evaluation as `{"kind": "constructed-case"}`. Omitting the field leaves its origin unknown. The runner records separately whether it obtained the response from a scripted fixture or a live agent. The source ID is reviewer metadata and stays out of the model request.
+
 Example:
 
 ```json
@@ -234,6 +236,7 @@ Example:
   "tasks": [
     {
       "taskId": "complete_verification",
+      "taskOrigin": {"kind": "constructed-case"},
       "prompt": "Which command runs the complete verification gate? Return JSON with string key command.",
       "contextFiles": ["package.json"],
       "expected": { "command": "npm run verify" },
@@ -241,6 +244,7 @@ Example:
     },
     {
       "taskId": "typecheck_only",
+      "taskOrigin": {"kind": "constructed-case"},
       "prompt": "The user requests type checking only. Which command should run? Return JSON with string key command.",
       "contextFiles": ["package.json"],
       "expected": { "command": "npm run typecheck" },

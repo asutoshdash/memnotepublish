@@ -21,7 +21,7 @@ export const responseFormats: Record<string, ResponsesOutputSchema> = {
     : { type: 'object', properties: { base: { type: 'string', enum: ['module', 'cwd'] }, path: { type: 'string' } }, required: ['base', 'path'], additionalProperties: false }])),
 };
 export function tasks(): CodexTask[] {
-  return fixtures.map(f => ({ taskId: f.taskId, prompt: f.prompt, grade(answer) {
+  return fixtures.map(f => ({ taskId: f.taskId, taskOrigin: { kind: 'constructed-case' }, prompt: f.prompt, grade(answer) {
     let parsed: unknown;
     try { parsed = JSON.parse(answer); } catch { return { quality: 0, criticalFailures: f.critical ? 1 : 0 }; }
     const correct = 'path' in f.expected ? checkFixtureAnswer(f.taskId, parsed) : canonicalJson(parsed) === canonicalJson(f.expected);

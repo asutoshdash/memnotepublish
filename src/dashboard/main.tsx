@@ -53,6 +53,42 @@ function NoteEditor({ initial, onSave, pending, editing = false }: { initial: No
   </form>;
 }
 
+const responseOriginLabels = {
+  'scripted-fixture': 'Scripted fixture',
+  'real-agent-run': 'Reported real agent run',
+  'reviewer-attested': 'Reviewer-attested (generation unspecified)',
+};
+
+function EvaluationOrigins({ draft }: { draft: DraftRecord }) {
+  if (!draft.plan) return null;
+  type Measurement = NonNullable<DraftRecord['report']>['measurements'][number];
+  const measured = new Map<string, { origin: Measurement['taskOrigin']; responses: Set<string> }>();
+  for (const row of draft.report?.measurements ?? []) {
+    const task = measured.get(row.taskId) ?? { origin: row.taskOrigin, responses: new Set<string>() };
+    const mode = row.responseOrigin ?? (row.simulated ? 'scripted-fixture' : 'reviewer-attested');
+    task.responses.add(responseOriginLabels[mode]);
+    measured.set(row.taskId, task);
+  }
+  return <details>
+    <summary>Task and response origins</summary>
+    <div className="origins-scroll" role="region" aria-label="Evaluation origins" tabIndex={0}>
+      <table className="origins-table" aria-label="Origins by evaluation task">
+        <thead><tr><th scope="col">Task</th><th scope="col">Task origin</th><th scope="col">Response origin</th></tr></thead>
+        <tbody>{draft.plan.suite.tasks.map(task => {
+          const measurement = measured.get(task.taskId);
+          const origin = measurement?.origin ?? task.taskOrigin;
+          return <tr key={task.taskId}>
+            <th scope="row">{task.taskId}</th>
+            <td>{origin?.kind === 'observed-incident' ? <>Observed incident <code>{origin.sourceRunId}</code></>
+              : origin?.kind === 'constructed-case' ? 'Constructed case' : 'Unknown'}</td>
+            <td>{measurement ? [...measurement.responses].join(' · ') : 'No response recorded'}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+  </details>;
+}
+
 function Evaluation({ draft, command, perform, refresh, pending, reviewer }: { draft: DraftRecord; command: Command; perform: Perform; refresh: () => Promise<void>; pending: boolean; reviewer: boolean }) {
   const [suite, setSuite] = useState(''); const [runner, setRunner] = useState(''); const [measurements, setMeasurements] = useState('[]');
   const [simulated, setSimulated] = useState(true); const [attestation, setAttestation] = useState('');
@@ -60,6 +96,7 @@ function Evaluation({ draft, command, perform, refresh, pending, reviewer }: { d
   const report = draft.report;
   return <section className="panel"><h3>Evaluation evidence</h3><p>Compare frozen held-out tasks with the same agent configuration. Quality, regressions, cost and uncertainty are separate decisions.</p>
     {report ? <><div className="metrics"><div><small>Quality</small><strong>{label(report.quality)}</strong></div><div><small>New critical regressions</small><strong>{report.newCriticalRegressions ?? 'Unavailable'}</strong></div><div><small>Cost difference (USD)</small><strong>{report.costDeltaUsd ?? 'Unavailable'}</strong></div><div><small>95% paired task interval</small><strong>{report.pairedTaskInterval?.map(n => n.toFixed(3)).join(' to ') ?? 'Unavailable'}</strong></div></div><p><Badge>{report.eligibleForApproval ? 'eligible-for-review' : 'approval-blocked'}</Badge></p><ul>{report.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul><Json value={report} title="Inspect full evaluation report" /></> : <div className="empty">Insufficient evidence. No evaluation report has been recorded for this version.</div>}
+    <EvaluationOrigins draft={draft} />
     {draft.attestation && <blockquote><strong>Reviewer attestation</strong><p>{draft.attestation.statement}</p><small>{draft.attestation.reviewer} · {draft.attestation.recordedAt}</small></blockquote>}
     {draft.plan && <Json value={draft.plan} title="Inspect frozen evaluation plan" />}
     {reviewer && !['published', 'publishing', 'rejected'].includes(draft.status) && <>

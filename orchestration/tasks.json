@@ -2128,6 +2128,116 @@
         "Reviewed v2 with 10 gradeable cases; matched hashes and seeded shuffle, removed original perfect wording cue. Single sandbox and sparse positive controls limit inference."
       ],
       "verified_revision": "22f3a1070078ac08a0217f5689ec2fd0e1760f8b"
+    },
+    {
+      "id": "W63",
+      "milestone": 1,
+      "role": "evaluation",
+      "title": "Record frozen task and response provenance on evaluation measurements",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/evaluation/",
+        "tests/evaluation/"
+      ],
+      "acceptance": [
+        "Derive and validate both provenance fields, preserve legacy digest replay and cover contradictions."
+      ],
+      "status": "review",
+      "owner": "/root/evaluation",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-07T11:57:32.587482+00:00",
+      "base_revision": "daac1aa71d28ed96d6ea445335445999649e4769",
+      "attempt": 1,
+      "evidence": [
+        "27 evaluation tests passed. New measurements bind frozen task origin and recorded response generation. Legacy digest replay and contradictory provenance covered."
+      ]
+    },
+    {
+      "id": "W64",
+      "milestone": 1,
+      "role": "automation",
+      "title": "Carry task origin through authored evaluation suites",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/project/",
+        "src/adapters/",
+        "tests/project/",
+        "tests/adapters/"
+      ],
+      "acceptance": [
+        "Expose provenance in project input, mark known constructed tasks, preserve frozen legacy experiments and avoid leaking source references to model inputs."
+      ],
+      "status": "review",
+      "owner": "/root/automation",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-07T11:57:32.587870+00:00",
+      "base_revision": "daac1aa71d28ed96d6ea445335445999649e4769",
+      "attempt": 1,
+      "evidence": [
+        "33 project and 93 adapter integration tests passed with disposable fixtures. Source references remain outside model requests. Focused Codex fixture-mode regression passed after review."
+      ]
+    },
+    {
+      "id": "W65",
+      "milestone": 1,
+      "role": "dashboard",
+      "title": "Show per-task evidence provenance in reviewer workflow",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [
+        "src/dashboard/",
+        "tests/dashboard/"
+      ],
+      "acceptance": [
+        "Show task origin and response generation together including legacy fallback; verify in browser."
+      ],
+      "status": "review",
+      "owner": "/root/dashboard",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-07T11:57:32.587876+00:00",
+      "base_revision": "daac1aa71d28ed96d6ea445335445999649e4769",
+      "attempt": 1,
+      "evidence": [
+        "Six dashboard browser tests passed, including mixed and legacy origins, empty rows, both storage backends, keyboard use and 390px layout."
+      ]
+    },
+    {
+      "id": "W66",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review evaluation provenance and compatibility",
+      "depends_on": [
+        "W44"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/",
+        "tests/",
+        "scripts/",
+        "docs/"
+      ],
+      "review_targets": [
+        "W63",
+        "W64",
+        "W65"
+      ],
+      "acceptance": [
+        "Independently check truthful generation labels, legacy replay, runtime binding, visible evidence and tests."
+      ],
+      "status": "review",
+      "owner": "/root/reviewer",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-07T12:00:40.336668+00:00",
+      "base_revision": "daac1aa71d28ed96d6ea445335445999649e4769",
+      "attempt": 1,
+      "evidence": [
+        "Independent review checked legacy digest replay and truthful generation claims. Re-review cleared the Codex fixture guard and reported-generation wording."
+      ]
     }
   ]
 }

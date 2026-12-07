@@ -6,7 +6,7 @@ import { digest } from '../../src/contracts/index.js';
 type Fixture = { url: string; workspace: string; credentials: { reviewer: string; agent: string } };
 const fixture = (backend: string): Fixture => JSON.parse(readFileSync('.local/dashboard-e2e.json', 'utf8'))[backend];
 const runner = { adapter: 'synthetic-browser-fixture', runnerVersion: '1', model: 'not-a-model', instructionsDigest: digest('instructions'), toolsDigest: digest('tools'), agentConfigDigest: digest('config') };
-const suite = { suiteId: 'synthetic_browser_suite', frozenAt: '2026-01-01T00:00:00.000Z', tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, inputDigest: digest(`input_${i}`), graderDigest: digest(`grader_${i}`) })) };
+const suite = { suiteId: 'synthetic_browser_suite', frozenAt: '2026-01-01T00:00:00.000Z', tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, taskOrigin: { kind: 'constructed-case' }, inputDigest: digest(`input_${i}`), graderDigest: digest(`grader_${i}`) })) };
 async function api(config: Fixture, command: object, role: 'reviewer' | 'agent' = 'reviewer'): Promise<any> {
   const response = await fetch(`${config.url}/v1/commands`, { method: 'POST', headers: { Authorization: `Bearer ${readFileSync(config.credentials[role], 'utf8').trim()}`, 'Content-Type': 'application/json', 'X-Memnote-Request': '1' }, body: JSON.stringify(command) });
   const result = await response.json(); expect(result.ok).toBe(true); return result.value;
@@ -43,6 +43,11 @@ async function evaluateAndPublish(page: Page, config: Fixture, simulated: boolea
   if (!simulated) await intake.getByLabel('Measurement attestation *', { exact: true }).fill('Artificial browser acceptance fixture only; no real model run.');
   await intake.getByRole('button', { name: 'Record and evaluate' }).click();
   await expect(page.getByText('Inspect full evaluation report', { exact: true })).toBeVisible();
+  const origins = page.getByText('Task and response origins', { exact: true });
+  await origins.click();
+  const expectedOrigin = simulated ? 'Scripted fixture' : 'Reviewer-attested (generation unspecified)';
+  await expect(page.getByRole('row', { name: `task_0 Constructed case ${expectedOrigin}`, exact: true })).toBeVisible();
+  await origins.click();
   await page.getByLabel('Decision reason *', { exact: true }).fill('Synthetic acceptance of review workflow.');
   if (simulated) { await expect(page.getByRole('button', { name: 'Approve candidate' })).toBeDisabled(); return; }
   await page.getByRole('button', { name: 'Approve candidate' }).click();
@@ -71,6 +76,48 @@ for (const backend of ['sqlite', 'git']) test(`${backend}: real browser draft/ed
   await page.getByRole('button', { name: 'Reject candidate' }).click(); await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Agents', exact: true }).click(); await page.getByLabel('Session ID *', { exact: true }).fill('browser_session'); await page.getByRole('button', { name: 'Inspect session traces' }).click(); await expect(page.locator('pre').first()).toHaveText('[]');
   expect(errors).toEqual([]);
+});
+
+test('review shows task and response origins for mixed, historical and unmeasured evidence', async ({ page }) => {
+  const config = fixture('sqlite');
+  await connect(page, config);
+  await createNote(page, 'origin_fixture', 'Provenance display fixture');
+
+  // A read-only display fixture exercises old and new records without calling a model.
+  const tasks = [
+    { taskId: 'cancel', taskOrigin: { kind: 'observed-incident', sourceRunId: 'fixture_run_1' } },
+    { taskId: 'schedule', taskOrigin: { kind: 'constructed-case' } },
+    { taskId: 'legacy' },
+    { taskId: 'pending' },
+  ];
+  await page.route('**/v1/commands', async route => {
+    if (route.request().postDataJSON().command !== 'draft.list') return route.continue();
+    const response = await route.fetch();
+    const body = await response.json();
+    const record = body.value.find((d: { candidate: { revisions: { content: { noteId: string } }[] } }) =>
+      d.candidate.revisions.some(r => r.content.noteId === 'origin_fixture'));
+    record.plan = { suite: { tasks } };
+    record.report = {
+      quality: 'insufficient-evidence', eligibleForApproval: false, reasons: [],
+      measurements: [
+        { ...tasks[0], responseOrigin: 'scripted-fixture', simulated: true },
+        { ...tasks[1], responseOrigin: 'real-agent-run', simulated: false },
+        { taskId: 'legacy', simulated: false },
+      ],
+    };
+    await route.fulfill({ response, json: body });
+  });
+  await page.getByRole('button', { name: 'Reload saved proposal' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const summary = page.getByText('Task and response origins', { exact: true });
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  const table = page.getByRole('table', { name: 'Origins by evaluation task' });
+  await expect(table.getByRole('row', { name: 'cancel Observed incident fixture_run_1 Scripted fixture' })).toBeVisible();
+  await expect(table.getByRole('row', { name: 'schedule Constructed case Reported real agent run' })).toBeVisible();
+  await expect(table.getByRole('row', { name: 'legacy Unknown Reviewer-attested (generation unspecified)' })).toBeVisible();
+  await expect(table.getByRole('row', { name: 'pending Unknown No response recorded' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('stale reviews preserve edits; text stays inert; narrow keyboard flow and credentials stay ephemeral', async ({ page }) => {

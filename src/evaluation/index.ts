@@ -73,13 +73,19 @@ function checkedMeasurements(plan: EvaluationPlan, values: unknown[]): Evaluatio
     if (canonicalJson(m.runner) !== canonicalJson(plan.runner) || m.simulated !== plan.simulated) {
       throw new EvaluationError('Measurement runner or simulation identity differs from frozen plan');
     }
+    const taskOrigin = task.taskOrigin ?? { kind: 'unknown' as const };
+    const responseOrigin: EvaluationMeasurement['responseOrigin'] = plan.simulated ? 'scripted-fixture' : m.responseOrigin ?? 'reviewer-attested';
+    if ((m.taskOrigin && canonicalJson(m.taskOrigin) !== canonicalJson(taskOrigin))
+      || (m.responseOrigin && (m.responseOrigin === 'scripted-fixture') !== plan.simulated)) {
+      throw new EvaluationError('Measurement provenance differs from the frozen task or runner mode');
+    }
     if ((m.condition === 'current' && m.releaseId !== plan.candidate.baseReleaseId)
       || (m.condition === 'candidate' && m.candidateDigest !== digest(plan.candidate))) {
       throw new EvaluationError('Measurement memory identity differs from frozen plan');
     }
     if (seen.has(key(m))) throw new EvaluationError('Duplicate measurement');
     seen.add(key(m));
-    return m;
+    return { ...m, taskOrigin, responseOrigin };
   }).sort((a, b) => key(a).localeCompare(key(b), 'en'));
 }
 
@@ -163,10 +169,26 @@ export function evaluateMeasurements(planValue: EvaluationPlan, values: unknown[
   });
 }
 
+/** Verify persisted decisions using the report encoding that its approval digest covers. */
+export function recomputeStoredReport(plan: EvaluationPlan, stored: unknown): Report {
+  const previous = EvaluationReport.parse(stored);
+  const computed = evaluateMeasurements(plan, previous.measurements);
+  const legacy = plan.suite.tasks.every(task => task.taskOrigin === undefined)
+    && previous.measurements.every(row => row.taskOrigin === undefined && row.responseOrigin === undefined);
+  if (legacy) {
+    computed.measurements = computed.measurements.map(({ taskOrigin, responseOrigin, ...row }) => row);
+  }
+  if (canonicalJson(previous) !== canonicalJson(computed)) {
+    throw new EvaluationError('Stored evaluation report differs from the recomputed evidence');
+  }
+  return computed;
+}
+
 export interface RunnerInvocation {
   invocationId: string;
   planDigest: string;
   taskId: string;
+  taskOrigin?: EvaluationMeasurement['taskOrigin'];
   inputDigest: string;
   graderDigest: string;
   repeat: number;
@@ -213,6 +235,7 @@ export async function runEvaluation(
         const invocation: RunnerInvocation = freeze({
           invocationId: digest({ planDigest: plan.planDigest, taskId: task.taskId, repeat, condition }),
           planDigest: plan.planDigest, taskId: task.taskId, inputDigest: task.inputDigest, graderDigest: task.graderDigest,
+          ...(task.taskOrigin && { taskOrigin: task.taskOrigin }),
           repeat, condition, releaseId: condition === 'current' ? plan.candidate.baseReleaseId : null,
           candidateDigest: condition === 'candidate' ? digest(plan.candidate) : null,
           runner: plan.runner, simulated: plan.simulated, captureEnabled: false, isolatedSession: true,

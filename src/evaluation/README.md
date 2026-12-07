@@ -15,6 +15,17 @@ requires no-memory and candidate conditions. Later releases require no-memory,
 current and candidate, with current as the paired comparison baseline. The entire
 matrix must be present; absent quality or critical-failure values prevent approval.
 
+Each newly recorded measurement carries two independent provenance fields.
+`taskOrigin` comes from the frozen suite. An observed incident has a source
+run ID, a constructed case is labelled as such, and an unspecified source is
+recorded as unknown. `responseOrigin` identifies a scripted fixture or a
+reported real agent run (adapter observation or reviewer attestation). A non-simulated measurement with unspecified
+generation is labelled reviewer-attested. The domain requires a reviewer
+attestation for non-simulated imports. A real response on a constructed case
+measures performance on that case. Establishing recurrence in practice
+requires independent source incidents. Stored reports predating these fields
+retain their original approval digests during verification.
+
 ## Analysis and policy semantics
 
 Method `paired-task-hoeffding-95-v1` averages candidate-minus-baseline quality

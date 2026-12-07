@@ -70,7 +70,7 @@ export async function capture(directory: string, allowReal = false, factory: Run
     const m = await frozen(directory); const state: State = await json(join(directory, 'state.json'));
     if (state.capture !== 'unattempted') throw new Error('Capture already attempted; automatic retry is forbidden');
     let proposed: { title: string; experience: string; lesson: string } | undefined;
-    const task: CodexTask = { taskId: 'training_capture', prompt: m.capturePrompt, grade(answer) {
+    const task: CodexTask = { taskId: 'training_capture', taskOrigin: { kind: 'constructed-case' }, prompt: m.capturePrompt, grade(answer) {
       proposed = z.object({ title: z.string().min(1).max(160), experience: z.string().min(1).max(800), lesson: z.string().min(1).max(1200) }).parse(JSON.parse(answer));
       return { quality: null, criticalFailures: null };
     } };

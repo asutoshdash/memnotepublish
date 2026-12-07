@@ -41,13 +41,21 @@ export const ProjectPolicy = z.strictObject({ schemaVersion: z.literal(1), criti
   repeatsPerTask: z.number().int().min(3).default(3), minimumTasks: z.number().int().min(2),
 });
 export const RunnerIdentity = z.strictObject({ adapter: Text, runnerVersion: Text, model: Text, instructionsDigest: Digest, toolsDigest: Digest, agentConfigDigest: Digest });
-export const EvaluationSuite = z.strictObject({ suiteId: Id, frozenAt: Timestamp, tasks: z.array(z.strictObject({ taskId: Id, inputDigest: Digest, graderDigest: Digest })).min(2) })
+export const TaskOrigin = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('observed-incident'), sourceRunId: Id }),
+  z.strictObject({ kind: z.literal('constructed-case') }),
+  z.strictObject({ kind: z.literal('unknown') }),
+]);
+export const ResponseOrigin = z.enum(['scripted-fixture', 'real-agent-run', 'reviewer-attested']);
+export const EvaluationSuite = z.strictObject({ suiteId: Id, frozenAt: Timestamp, tasks: z.array(z.strictObject({ taskId: Id, inputDigest: Digest, graderDigest: Digest, taskOrigin: TaskOrigin.optional() })).min(2) })
   .refine(v => unique(v.tasks.map(t => t.taskId)), 'Duplicate task IDs');
 export const Measurement = z.strictObject({ taskId: Id, repeat: z.number().int().nonnegative(), condition: z.enum(['no-memory', 'current', 'candidate']),
   releaseId: Digest.nullable(), candidateDigest: Digest.nullable(), inputDigest: Digest, runner: RunnerIdentity, simulated: z.boolean(),
+  taskOrigin: TaskOrigin.optional(), responseOrigin: ResponseOrigin.optional(),
   quality: z.number().min(0).max(1).nullable(), criticalFailures: z.number().int().nonnegative().nullable(),
   tokens: z.number().int().nonnegative().nullable(), toolCalls: z.number().int().nonnegative().nullable(), elapsedMs: z.number().nonnegative().nullable(), costUsd: z.number().nonnegative().nullable(),
-}).refine(v => v.condition === 'candidate' ? v.releaseId === null && v.candidateDigest !== null : v.candidateDigest === null && (v.condition === 'no-memory' ? v.releaseId === null : v.releaseId !== null), 'Condition/release mismatch');
+}).refine(v => v.condition === 'candidate' ? v.releaseId === null && v.candidateDigest !== null : v.candidateDigest === null && (v.condition === 'no-memory' ? v.releaseId === null : v.releaseId !== null), 'Condition/release mismatch')
+  .refine(v => v.responseOrigin === undefined || (v.responseOrigin === 'scripted-fixture') === v.simulated, 'Response origin conflicts with simulation mode');
 export const EvaluationReport = z.strictObject({ schemaVersion: z.literal(1), binding: EvaluationBinding,
   baselineReleaseId: Digest.nullable(), measurements: z.array(Measurement),
   quality: z.enum(['improvement', 'degradation', 'no-demonstrated-change', 'insufficient-evidence']),

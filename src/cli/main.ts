@@ -201,7 +201,7 @@ async function example(options: Options) {
     applicability: { scope: 'repository-tests', prerequisites: [], exceptions: ['Tests that intentionally use the process working directory'] },
     expiresAt: null, provenance: 'Synthetic CLI example; not evidence from a real project or model run.',
   });
-  const suite = { suiteId: 'example_suite', frozenAt: now, tasks: [0, 1].map(i => ({ taskId: `task_${i}`, inputDigest: digest(`example-input-${i}`), graderDigest: digest(`example-grader-${i}`) })) };
+  const suite = { suiteId: 'example_suite', frozenAt: now, tasks: [0, 1].map(i => ({ taskId: `task_${i}`, taskOrigin: { kind: 'constructed-case' }, inputDigest: digest(`example-input-${i}`), graderDigest: digest(`example-grader-${i}`) })) };
   const runner = { adapter: 'synthetic-example', runnerVersion: '1', model: 'simulated', instructionsDigest: hash, toolsDigest: hash, agentConfigDigest: hash };
   const directory = resolve(required(options, 'out'));
   try { await mkdir(directory, { recursive: false, mode: 0o700 }); }

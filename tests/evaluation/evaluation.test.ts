@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { digest } from '../../src/contracts/index.js';
 import { candidate, hash, runner, time } from '../contracts/fixtures.js';
 import {
-  createEvaluationPlan, evaluateMeasurements, pairedTaskInterval, runEvaluation,
+  createEvaluationPlan, evaluateMeasurements, pairedTaskInterval, recomputeStoredReport, runEvaluation,
   validateEvaluationPlan,
 } from '../../src/evaluation/index.js';
 import type { EvaluationMeasurement, EvaluationPlan, RunnerInvocation } from '../../src/evaluation/index.js';
@@ -33,6 +33,42 @@ function replan(p: EvaluationPlan, policy: Partial<EvaluationPlan['policy']>): E
 }
 
 describe('frozen evidence', () => {
+  it.each([true, false])('binds task source and response mode independently (simulated=%s)', simulated => {
+    const { schemaVersion, method, planDigest, ...input } = plan(3, simulated);
+    const [observed, constructed, unlabelled] = input.suite.tasks;
+    const p = createEvaluationPlan({ ...input, suite: { ...input.suite, tasks: [
+      { ...observed!, taskOrigin: { kind: 'observed-incident', sourceRunId: 'run17' } },
+      { ...constructed!, taskOrigin: { kind: 'constructed-case' } }, unlabelled!,
+    ] } });
+    const rows = matrix(p);
+    const reportedGeneration = simulated ? 'scripted-fixture' : 'real-agent-run';
+    const report = evaluateMeasurements(p, rows.map(row => ({ ...row, responseOrigin: reportedGeneration })));
+    for (const row of report.measurements) {
+      const task = p.suite.tasks.find(task => task.taskId === row.taskId)!;
+      expect(row.taskOrigin).toEqual(task.taskOrigin ?? { kind: 'unknown' });
+      expect(row.responseOrigin).toBe(reportedGeneration);
+    }
+    const unlabelledRows = evaluateMeasurements(p, rows).measurements;
+    expect(unlabelledRows.every(row => row.responseOrigin === (simulated ? 'scripted-fixture' : 'reviewer-attested'))).toBe(true);
+    expect(recomputeStoredReport(p, report)).toEqual(report);
+    const row = report.measurements.find(row => row.taskId === observed!.taskId)!;
+    for (const altered of [
+      { ...row, taskOrigin: { kind: 'constructed-case' } },
+      { ...row, taskOrigin: { kind: 'observed-incident', sourceRunId: 'other-run' } },
+      { ...row, responseOrigin: simulated ? 'real-agent-run' : 'scripted-fixture' },
+    ]) expect(() => evaluateMeasurements(p, [altered])).toThrow();
+  });
+
+  it('recomputes historical approval digests without adding fields to persisted measurements', () => {
+    const p = plan();
+    const current = evaluateMeasurements(p, matrix(p));
+    const legacy = { ...current, measurements: current.measurements.map(({ taskOrigin, responseOrigin, ...row }) => row) };
+    expect(digest(recomputeStoredReport(p, legacy))).toBe(digest(legacy));
+    expect(digest(legacy)).not.toBe(digest(current));
+    expect(() => recomputeStoredReport(p, { ...legacy, costDeltaUsd: 50 })).toThrow(/recomputed/);
+    expect(() => recomputeStoredReport(p, { ...legacy, measurements: [current.measurements[0], ...legacy.measurements.slice(1)] })).toThrow(/recomputed/);
+  });
+
   it('detaches and deeply freezes inputs and verifies persisted digests', () => {
     const p = plan();
     expect(Object.isFrozen(p.candidate.revisions[0]!.content)).toBe(true);
