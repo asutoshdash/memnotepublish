@@ -6,7 +6,7 @@ Read [PLAN.md](PLAN.md) before implementation. Build trusted, reusable agent mem
 
 This file records the toolset and repeatable execution workflow. It does not mean the application is already implemented. At its creation, the repository contains planning documents only.
 
-- Repository: `asutoshdash/memnotepublish` (personal GitHub, private).
+- Repository: `asutoshdash/memnotepublish` (personal GitHub, open source under MIT).
 - Stack agreed in the plan: TypeScript, React, local HTTP service, SQLite, Git memory backend, CLI, and stdio MCP.
 - Implement both Git and SQLite publishing backends; Git export alone is insufficient.
 - Follow the user's latest task and any explicit pause. Reading this file does not resume paused implementation.

@@ -177,3 +177,7 @@ docker compose run --rm memnote
 The `evidence` volume holds the SQLite workspace, workspace credentials, frozen manifest and run evidence. The `codex-home` volume retains the container's Codex instructions and login across runs and rebuilds. Keep both volumes private. Removing volumes with `docker compose down -v` deletes this state.
 
 A future authorized live probe requires a container login. Use `docker compose run --rm memnote codex login --device-auth` and follow the sign-in prompt. Check the account and resolved model configuration before starting a live turn. [Codex headless sign-in](https://learn.chatgpt.com/docs/auth#login-on-headless-devices)
+
+## License
+
+Memnote is available under the [MIT License](LICENSE).
