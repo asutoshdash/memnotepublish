@@ -10,6 +10,20 @@ The governing question is:
 
 ## The learning loop
 
+```mermaid
+flowchart TD
+    experience["Agent proposes a lesson from a run"] --> draft["Save a draft with its source and scope"]
+    draft --> evals["Compare baseline and candidate on frozen tasks"]
+    evals --> gate{"Does the evidence meet project policy?"}
+    gate -->|No| hold["Keep the current release"]
+    gate -->|Yes| review{"Does the reviewer approve this version?"}
+    review -->|Request edits| draft
+    review -->|Reject| hold
+    review -->|Approve| publish["Reviewer publishes an immutable release"]
+    publish --> deliver["Later session pins the release and retrieves applicable notes"]
+    deliver --> trace["Record which revisions the session received"]
+```
+
 1. **Capture an experience.** An agent records what happened, the lesson, its source, scope, prerequisites, and exceptions.
 2. **Evaluate the candidate.** The same frozen tasks run without the candidate and with it while the agent configuration stays fixed.
 3. **Review the evidence.** A human sees correctness, regressions, cost, uncertainty, provenance, and the exact proposed text.
@@ -74,6 +88,34 @@ npm run demo:cuj
 ```
 
 Add `-- --backend git` to exercise Git instead of SQLite. The demo runs one isolated journey from capture through review, publication, later delivery, revision, refresh, and rollback. It uses synthetic evidence in a disposable private workspace, makes no model calls, installs no hooks, and does not prove memory benefit.
+
+The sequence below follows one lesson across two agent sessions.
+
+```mermaid
+sequenceDiagram
+    participant A as First agent session
+    participant M as Local Memnote service
+    participant R as Human reviewer
+    participant S as Memory backend (SQLite or Git)
+    participant B as Later agent session
+    A->>M: Submit lesson with provenance and scope
+    R->>M: Freeze the evaluation plan for this draft
+    R->>M: Submit paired results for the frozen tasks
+    M-->>R: Show evidence and exact draft version
+    R->>M: Approve the version and request publication
+    M->>S: Publish approved revisions and release manifest
+    S-->>M: Confirm publication
+    B->>M: Start session
+    M-->>B: Return pinned release ID
+    B->>M: Retrieve notes for the current task
+    M->>M: Filter by scope, apply budget, and record delivery
+    M-->>B: Return applicable notes with their provenance
+    opt Reviewer rolls back to an earlier release
+        R->>M: Select a previously approved release
+        M->>S: Restore it as the active release
+        Note over M,B: The open session keeps its pin until an explicit refresh.
+    end
+```
 
 To explore the review UI:
 
