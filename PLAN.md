@@ -1,5 +1,7 @@
 # Trusted Agent Memory: Learn, Prove, Publish
 
+**Scope update.** Memnote’s product goal ends at publishing reviewed notes. The user or service calling Memnote owns all downstream use. The pilot and agent-governance work described below explore integrations. Their downstream outcomes are separate from the publisher’s acceptance criteria. [Current product specification](docs/product-spec.md)
+
 ## Vision and first user
 
 **Turn agent experience into trusted, reusable memory—with evidence that each release improves future work and a way to reverse harmful changes.**

@@ -2,13 +2,11 @@
 
 AI agents often lose useful corrections when a session ends, rediscover established knowledge, or repeat an earlier mistake. Saving every transcript does not solve that problem: a future agent still cannot tell which lesson is correct, where it applies, or whether following it actually helps.
 
-Memnote is a provider-independent system that turns experience into **reviewed, versioned memory for AI agents**. Agents can propose lessons and consume approved releases. Humans decide what is published. Comparative evaluation, immutable history, delivery traces, and rollback make published memory changes inspectable and reversible. The first supported use case is coding agents working repeatedly on a software repository.
+Memnote turns agent experience into **reviewed, versioned notes**. Agents propose lessons, and humans decide what to publish after reviewing the evidence. Memnote’s goal ends when the approved notes are available in an immutable release. Each user or calling service decides whether and how to use them.
 
-The governing question is:
+The [product specification](docs/product-spec.md) defines the review workflow, release requirements, and acceptance criteria.
 
-> What did the agent learn, why should I trust it, where does it apply, and did it help?
-
-## The learning loop
+## How notes are published
 
 ```mermaid
 flowchart TD
@@ -20,18 +18,14 @@ flowchart TD
     review -->|Request edits| draft
     review -->|Reject| hold
     review -->|Approve| publish["Reviewer publishes an immutable release"]
-    publish --> deliver["Later session pins the release and retrieves applicable notes"]
-    deliver --> trace["Record which revisions the session received"]
 ```
 
 1. **Capture an experience.** An agent records what happened, the lesson, its source, scope, prerequisites, and exceptions.
 2. **Evaluate the candidate.** The same frozen tasks run without the candidate and with it while the agent configuration stays fixed.
 3. **Review the evidence.** A human sees correctness, regressions, cost, uncertainty, provenance, and the exact proposed text.
 4. **Publish an immutable release.** Only reviewer credentials can approve and publish. Agent credentials cannot.
-5. **Deliver the right memory.** Later sessions retrieve applicable notes from an exact pinned release within a token budget.
-6. **Observe and reverse.** Delivery, reported use, and demonstrated benefit remain separate. A reviewer can roll back without erasing history.
 
-Memnote treats retrieved notes as untrusted reference data. Memory never outranks the user's request, repository instructions, permissions, or system policy.
+A reviewer can correct a published note in a subsequent release or roll back the active release while preserving its history.
 
 ## What works today
 
@@ -89,7 +83,7 @@ npm run demo:cuj
 
 Add `-- --backend git` to exercise Git instead of SQLite. The demo runs one isolated journey from capture through review, publication, later delivery, revision, refresh, and rollback. It uses synthetic evidence in a disposable private workspace, makes no model calls, installs no hooks, and does not prove memory benefit.
 
-The sequence below follows one lesson across two agent sessions.
+The sequence shows publication followed by an example of a caller choosing to retrieve notes.
 
 ```mermaid
 sequenceDiagram
@@ -105,11 +99,14 @@ sequenceDiagram
     R->>M: Approve the version and request publication
     M->>S: Publish approved revisions and release manifest
     S-->>M: Confirm publication
-    B->>M: Start session
-    M-->>B: Return pinned release ID
-    B->>M: Retrieve notes for the current task
-    M->>M: Filter by scope, apply budget, and record delivery
-    M-->>B: Return applicable notes with their provenance
+    M-->>R: Return published release ID
+    opt Caller requests notes
+        B->>M: Start session
+        M-->>B: Return pinned release ID
+        B->>M: Retrieve notes for the current task
+        M->>M: Filter by scope, apply budget, and record delivery
+        M-->>B: Return applicable notes with their provenance
+    end
     opt Reviewer rolls back to an earlier release
         R->>M: Select a previously approved release
         M->>S: Restore it as the active release
