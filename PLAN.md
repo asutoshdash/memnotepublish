@@ -2,7 +2,7 @@
 
 **Scope update.** Memnote’s product goal ends at publishing reviewed notes. The user or service calling Memnote owns all downstream use. The pilot and agent-governance work described below explore integrations. Their downstream outcomes are separate from the publisher’s acceptance criteria. [Current product specification](docs/product-spec.md)
 
-## Vision and first user
+## Original pilot rationale and design
 
 **Turn agent experience into trusted, reusable memory—with evidence that each release improves future work and a way to reverse harmful changes.**
 
@@ -141,28 +141,8 @@ Use accessible tables and forms, keyboard navigation, and explicit empty, error,
 
 Administrators configure storage and project policy; reviewers publish; agents submit drafts and consume approved memory. Enforce this separation in API credentials, not only the UI.
 
-## Delivery sequence and acceptance
+## Publisher delivery and acceptance
 
-**1. Prove the memory loop**
+Verify the draft, evaluation, human approval, publication receipt, and release readback on SQLite and Git. Run the acceptance path in a fresh workspace without starting a consumer session. Verify that retrying the same publication returns the original receipt and that a stale approval or a rejected Git push cannot produce a successful publication.
 
-Deliver both storage backends, Codex capture and retrieval, immutable releases, the review dashboard, paired evaluations, rollback, and backup/restore. Record model, instructions, tools, and runner versions for reproducibility.
-
-Acceptance: a reviewer can trace a lesson scoped to the selected agent and task from an observed run through evaluation and approval to use in a later session of that agent, inspect the task outcome, and reverse the release on SQLite and Git.
-
-**2. Automate memory maintenance**
-
-Add scheduled sleep processing, proposal grouping, outcome feedback, stale/conflicting-note detection, and explainable weighting.
-
-Acceptance: background processing produces useful review candidates without changing approved memory, increasing reliability through repetition, or disrupting active sessions.
-
-**3. Extend agent governance**
-
-Version candidate model settings, instructions, and tool configurations. Evaluate memory-only changes, agent-only changes, and their combination separately. Approve operating releases binding agent configuration, memory release, and evaluation suite.
-
-Provide a Codex runner and external-adapter contract. External agents report the version actually loaded; registry approval does not imply deployment.
-
-Across all increments, test project isolation, concurrent publication, failed Git pushes, index rebuilding, approval invalidation, misleading notes, token limits, hook recursion, restart recovery, and dashboard review flows.
-
-The first release remains local and human-governed. Hosted multi-user identity, general agent hosting, native ChatGPT/Gemini integrations, automatic promotion, and model-weight training are deferred.
-
-**The governing product question is: “What did the agent learn, why should I trust it, where does it apply, and did it help?”**
+Correction, rollback, backup/restore, and portable export/import remain publisher responsibilities. The product specification defines the release criteria. [Publication acceptance](docs/product-spec.md#publication-acceptance)

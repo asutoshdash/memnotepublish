@@ -9,7 +9,7 @@ import { DomainError } from '../domain/index.js';
 export const MAX_TRANSPORT_BYTES = 1024 * 1024;
 export const MCP_AGENT_COMMANDS = Object.freeze([
   'status', 'draft.list', 'draft.show', 'draft.submit', 'draft.edit',
-  'release.list', 'release.show', 'session.pin', 'retrieve', 'trace.list',
+  'release.list', 'release.show', 'release.bundle', 'session.pin', 'retrieve', 'trace.list',
 ] as const);
 export type TransportFailure = { ok: false; error: z.infer<typeof Failure> };
 

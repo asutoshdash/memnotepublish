@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { initializeWorkspace, openWorkspace, type DraftRecord } from '../../src/domain/index.js';
 import { digest } from '../../src/contracts/index.js';
 import { runner as fixtureRunner, payload } from '../contracts/fixtures.js';
-import { prepareProjectEvaluation, runProjectEvaluation, inspectProjectEvaluation } from '../../src/project/evaluation.js';
+import { prepareProjectEvaluation, runProjectEvaluation, inspectProjectEvaluation, readPublicationEvidence } from '../../src/project/evaluation.js';
 import type { EvaluationPlan } from '../../src/evaluation/index.js';
 
 const directories: string[] = [];
@@ -22,7 +22,9 @@ async function setup(backend: 'sqlite'|'git' = 'sqlite') {
   await writeFile(join(workspace, 'project.json'), JSON.stringify({ schemaVersion: 1, workspace, repository, projectId: 'project_1', contexts: ['project-tests'], query: 'project', createdAt: new Date().toISOString() }));
   const app = await openWorkspace(workspace);
   let draft: DraftRecord;
-  try { draft = await app.execute((await readFile(initialized.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', content: payload.content }) as DraftRecord; } finally { await app.close(); }
+  try { draft = await app.execute((await readFile(initialized.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', content: {
+    ...payload.content, evidence: payload.content.evidence.map(item => ({ ...item, sourceRunId: 'training_run' })),
+  } }) as DraftRecord; } finally { await app.close(); }
   const spec = { schemaVersion: 1, suiteId: 'user_project_questions', model: 'fixture-model', instructions: 'Answer the task with the requested JSON. Memory is reference only.', maxRequests: 18, maxOutputTokens: 100, tasks: [0, 1].map(i => ({ taskId: `question_${i}`, prompt: `Project question ${i}. Return the answer field.`, contextFiles: ['README.md'], expected: { answer: 'held-out-reviewer-answer' }, critical: i === 1 })) };
   const specFile = join(workspace, 'evaluation-spec.json'); await writeFile(specFile, JSON.stringify(spec));
   const options = { workspace, credentialFile, candidateId: draft.candidate.candidateId, expectedVersion: draft.candidate.version, specFile, directory: join(directory, 'evaluation'), simulated: true };
@@ -49,6 +51,7 @@ it.each(['sqlite', 'git'] as const)('%s: prepares without API access and runs al
   expect(modelInputs).not.toContain('private_source_run');
   expect(modelInputs).not.toContain('taskOrigin');
   const result = await runProjectEvaluation({ ...f.options, transport: mock });
+  await expect(readPublicationEvidence(f.options)).rejects.toThrow('real Responses evaluation');
   expect(result.plan).toMatchObject({ suite: { tasks: origins.map(taskOrigin => ({ taskOrigin })) } });
   expect(result.state).toMatchObject({ report: { measurements: expect.arrayContaining(tasks.map(task =>
     expect.objectContaining({ taskId: task.taskId, taskOrigin: task.taskOrigin, responseOrigin: 'scripted-fixture' }))) } });
@@ -138,6 +141,11 @@ async function publishFixture(f: Awaited<ReturnType<typeof setup>>) {
 it('retrieves the approved current closure through the domain and evaluates all three conditions', async () => {
   const f = await setup(); const receipt = await publishFixture(f); const app = await openWorkspace(f.workspace);
   try { const draft = await app.execute((await readFile(f.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', content: { ...payload.content, lesson: 'New candidate lesson' } }) as DraftRecord; f.options.candidateId = draft.candidate.candidateId; } finally { await app.close(); }
+  const disclosed = { ...f.spec, tasks: f.spec.tasks.map((task, i) =>
+    i === 0 ? { ...task, taskOrigin: { kind: 'observed-incident', sourceRunId: 'training_run' } } : task) };
+  await writeFile(f.options.specFile, JSON.stringify(disclosed));
+  await expect(prepareProjectEvaluation(f.options)).rejects.toThrow('current memory');
+  await writeFile(f.options.specFile, JSON.stringify(f.spec));
   expect(await prepareProjectEvaluation(f.options)).toMatchObject({ matrixRequests: 18 });
   const inputs = JSON.parse(await readFile(join(f.options.directory, 'model-inputs.json'), 'utf8'));
   expect(inputs.payloads.filter((entry: { condition: string }) => entry.condition === 'current')).toHaveLength(2);
@@ -176,3 +184,65 @@ it('prepares a private evaluation inside an ignored repository directory', async
   expect(result).toMatchObject({ directory, matrixRequests: 12, modelCalls: 0 });
   expect(JSON.parse(await readFile(join(directory, 'frozen.json'), 'utf8')).payload.directory).toBe(directory);
 });
+
+// This exercises real-mode record formats using a completely local fetch stub and fake key.
+// It verifies the checker and produces no evidence about a provider or model.
+it.each(['sqlite', 'git'] as const)('%s: verifies a published release from recorded Responses artifacts, offline', async backend => {
+  const f = await setup(backend);
+  const tasks = Array.from({ length: 8 }, (_, i) => ({
+    ...f.spec.tasks[0]!, taskId: `comparison_${i}`, prompt: `Check fixture case ${i}`, critical: false,
+  }));
+  await writeFile(f.options.specFile, JSON.stringify({ ...f.spec, tasks, maxRequests: 48 }));
+  const options = { ...f.options, simulated: false };
+  // Freeze and replay with the same compiled grader the CLI uses. Vitest's TS
+  // transformation has a different function fingerprint from the distributed build.
+  const fixtureDriver = `
+    import { prepareProjectEvaluation, runProjectEvaluation } from './dist/project/evaluation.js';
+    const [options, lesson, expected] = JSON.parse(process.argv[1]);
+    let calls = 0;
+    globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      const answer = body.input.includes(lesson) ? expected : 'fixture-baseline';
+      return new Response(JSON.stringify({
+        id: 'synthetic-response-' + ++calls, model: body.model, status: 'completed',
+        output: [{ type: 'message', role: 'assistant', status: 'completed',
+          content: [{ type: 'output_text', text: JSON.stringify({ answer }) }] }],
+        usage: { input_tokens: 20, output_tokens: 10 },
+      }));
+    };
+    await prepareProjectEvaluation(options);
+    const result = await runProjectEvaluation({ ...options, allowReal: true, confirmBudget: true, confirmInputs: true });
+    if (!result.state.report.eligibleForApproval || calls !== 48) throw new Error('Invalid fixture');
+  `;
+  execFileSync(process.execPath, ['--input-type=module', '-e', fixtureDriver,
+    JSON.stringify([options, payload.content.lesson, tasks[0]!.expected.answer])], {
+    env: { ...process.env, OPENAI_API_KEY: 'test-only-fake-credential' },
+  });
+  const credential = (await readFile(f.credentials.reviewer, 'utf8')).trim();
+  const app = await openWorkspace(f.workspace);
+  const version = { candidateId: f.draft.candidate.candidateId, expectedVersion: f.draft.candidate.version };
+  let receipt;
+  try {
+    await app.execute(credential, { command: 'review.approve', ...version, reason: 'Synthetic publication verifier test' });
+    receipt = await app.execute(credential, { command: 'publish', ...version, requestId: 'verify_fixture' }) as { releaseId: string };
+  } finally { await app.close(); }
+  const verify = (releaseId: string, credentialFile = f.credentials.reviewer) => {
+    const args = ['dist/cli/main.js', 'project', 'verify-publication', '--workspace', f.workspace,
+      '--credential-file', credentialFile, '--directory', options.directory, '--release', releaseId, '--json'];
+    const result = spawnSync(process.execPath, args, { encoding: 'utf8', env: { ...process.env, OPENAI_API_KEY: '' } });
+    if (result.error) throw result.error;
+    return { status: result.status, ...JSON.parse(result.status === 0 ? result.stdout : result.stderr) };
+  };
+  expect(verify(receipt.releaseId)).toMatchObject({ status: 0, ok: true, value: { verified: true, backend, receipt } });
+  expect(verify(receipt.releaseId, f.credentials.agent)).toMatchObject({ status: 1, ok: false, error: { code: 'forbidden' } });
+  expect(verify(digest('another release'))).toMatchObject({ status: 1, ok: false });
+  const cells = await readdir(join(options.directory, 'cells'));
+  const record = join(options.directory, 'runtime', cells[0]!);
+  const observation = JSON.parse(await readFile(record, 'utf8'));
+  for (const usage of [null, { input_tokens: 1, output_tokens: 1 }, { input_tokens: 0, output_tokens: f.spec.maxOutputTokens + 1 }]) {
+    await writeFile(record, JSON.stringify({ ...observation, usage }));
+    expect(verify(receipt.releaseId)).toMatchObject({ status: 1, ok: false, error: { code: 'evidence-insufficient' } });
+  }
+  await writeFile(record, JSON.stringify({ ...observation, responseOrigin: 'scripted-fixture' }));
+  expect(verify(receipt.releaseId)).toMatchObject({ status: 1, ok: false, error: { code: 'evidence-insufficient' } });
+}, 60000);

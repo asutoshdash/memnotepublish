@@ -4,7 +4,7 @@ AI agents often lose useful corrections when a session ends, rediscover establis
 
 Memnote turns agent experience into **reviewed, versioned notes**. Agents propose lessons, and humans decide what to publish after reviewing the evidence. Memnote’s goal ends when the approved notes are available in an immutable release. Each user or calling service decides whether and how to use them.
 
-The [product specification](docs/product-spec.md) defines the review workflow, release requirements, and acceptance criteria.
+The [product specification](docs/product-spec.md) defines the review workflow and release requirements. After publication, [verify a release by ID](docs/product-spec.md#verifying-a-real-publication) against its evaluation evidence and reviewer approval.
 
 ## How notes are published
 
@@ -40,6 +40,10 @@ The repository contains a local TypeScript implementation with:
 
 A live OpenAI Responses API run generated a lesson from a synthetic repository’s passing tests and failing build. Memnote saved the lesson as a SQLite draft, and the reviewer CLI read it back. Evaluation, publication, and later-session use are still pending for this draft. [Sandbox run record](docs/progress.md#current-state)
 
+## Try the Maple Street Library desk
+
+Run `npm run demo:library` after `npm ci`. A scripted desk agent handles a renewal request, overlooks a cancelled hold, and records its answer. The reference checker identifies the mistake. The demo saves a draft that links the lesson to that run and its policy revision. Add `-- --backend git` to use Git storage. [Run a task with your own agent](examples/maple-library-desk/README.md)
+
 ## Run the HR scheduling sandbox
 
 For automatic dashboard sign-in, start the local server with the workspace credential file:
@@ -70,7 +74,7 @@ The local workflow is ready to explore: capture project knowledge, review it, ev
 
 An early exploratory filesystem benchmark showed higher observed correctness with candidate memory (**32/36**, compared with **6/36** without memory) and no new critical regressions. Its conservative task-level interval still included possible quality loss, so this is encouraging early evidence—not proof that memory benefits every task or repository. Memnote keeps uncertain candidates unpublished.
 
-Operational workspace backup/restore, credential rotation, and reviewed note retirement are implemented. Automated sleep-time consolidation, explainable outcome feedback, and agent-configuration governance remain planned work. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
+Operational workspace backup/restore, credential rotation, and reviewed note retirement are implemented. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
 
 ## See the whole journey locally
 

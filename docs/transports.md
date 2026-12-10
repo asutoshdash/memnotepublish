@@ -65,7 +65,7 @@ Exposed tools:
 | `memory_status` | `status` |
 | `memory_draft_list`, `memory_draft_show` | `draft.list`, `draft.show` |
 | `memory_draft_submit`, `memory_draft_edit` | `draft.submit`, `draft.edit` |
-| `memory_release_list`, `memory_release_show` | `release.list`, `release.show` |
+| `memory_release_list`, `memory_release_show`, `memory_release_bundle` | `release.list`, `release.show`, `release.bundle` |
 | `memory_session_pin` | `session.pin` |
 | `memory_retrieve` | `retrieve` |
 | `memory_trace_list` | `trace.list` |

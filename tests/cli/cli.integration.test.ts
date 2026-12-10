@@ -102,6 +102,11 @@ describe('built user-facing CLI', () => {
       return receipt;
     }
     const first = publish('publish_first');
+    const bundle = run(['releases', 'bundle', ...agent, '--release', first.releaseId]).value;
+    expect(bundle.release.releaseId).toBe(first.releaseId);
+    expect(bundle.revisions.map((r: { revisionId: string }) => r.revisionId)).toEqual(
+      bundle.release.manifest.notes.map((n: { revisionId: string }) => n.revisionId));
+    expect(bundle.revisions[0].content).toEqual(JSON.parse(readFileSync(files.note, 'utf8')));
     const pin = run(['session', 'start', ...agent, '--session', 'pinned']).value; expect(pin.releaseId).toBe(first.releaseId);
     const original = JSON.parse(readFileSync(files.note, 'utf8')); original.lesson += ' Keep synthetic fixtures isolated.'; writeFileSync(files.note, JSON.stringify(original));
     const second = publish('publish_second'); expect(second.generation).toBe(2);

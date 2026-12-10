@@ -1,0 +1,11 @@
+{
+  "question": "May I have one more renewal for Lanterns on the Common?",
+  "loan": {
+    "readerId": "reader-ash",
+    "bookTitle": "Lanterns on the Common",
+    "renewalsRemaining": 0,
+    "holds": [
+      { "readerId": "reader-cedar", "status": "cancelled" }
+    ]
+  }
+}

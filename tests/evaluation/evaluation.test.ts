@@ -15,6 +15,13 @@ function plan(tasks = 2, simulated = false, current = false): EvaluationPlan {
     runner, plannedAt: time, simulated,
   });
 }
+it('counts an observed source run at most once in the frozen suite', () => {
+  const p = plan();
+  const tasks = p.suite.tasks.map(task => ({ ...task, taskOrigin: { kind: 'observed-incident' as const, sourceRunId: 'same_run' } }));
+  expect(() => createEvaluationPlan({ candidate: p.candidate, policy: p.policy, runner: p.runner,
+    simulated: false, plannedAt: time, suite: { ...p.suite, tasks } })).toThrow('same observed run');
+});
+
 function matrix(p: EvaluationPlan, candidateQuality = 1, baselineQuality = 0): EvaluationMeasurement[] {
   return p.suite.tasks.flatMap(task => Array.from({ length: p.policy.repeatsPerTask }, (_, repeat) => {
     const conditions = p.candidate.baseReleaseId === null ? ['no-memory', 'candidate'] as const : ['no-memory', 'current', 'candidate'] as const;

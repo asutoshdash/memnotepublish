@@ -27,9 +27,21 @@ function freeze<T>(value: T): T {
   return value;
 }
 
+export function checkHeldOutSources(candidate: Candidate, tasks: ReadonlyArray<Pick<EvaluationPlan['suite']['tasks'][number], 'taskOrigin'>>, baseline: Candidate['revisions'] = []) {
+  const observed = tasks.flatMap(task => task.taskOrigin?.kind === 'observed-incident' ? [task.taskOrigin.sourceRunId] : []);
+  if (!observed.length) return;
+  if (new Set(observed).size !== observed.length) throw new EvaluationError('Multiple held-out tasks originate from the same observed run');
+  const sources = new Set([...candidate.revisions, ...baseline].flatMap(revision =>
+    revision.content.evidence.flatMap(evidence => evidence.sourceRunId ? [evidence.sourceRunId] : [])));
+  if (observed.some(runId => sources.has(runId))) {
+    throw new EvaluationError('A held-out evaluation task uses a source run disclosed in candidate or current memory');
+  }
+}
+
 function validatePayload(value: unknown): z.infer<typeof PlanPayload> {
   const parsed = PlanPayload.parse(value);
   parsed.candidate.revisions.forEach(validateRevision);
+  checkHeldOutSources(parsed.candidate, parsed.suite.tasks);
   if (Date.parse(parsed.suite.frozenAt) > Date.parse(parsed.plannedAt)) {
     throw new EvaluationError('Suite must be frozen before planning evaluation');
   }

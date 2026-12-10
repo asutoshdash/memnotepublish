@@ -1,0 +1,11 @@
+{
+  "question": "Could I keep The Winter Orchard for another loan period?",
+  "loan": {
+    "readerId": "reader-elm",
+    "bookTitle": "The Winter Orchard",
+    "renewalsRemaining": 1,
+    "holds": [
+      { "readerId": "reader-birch", "status": "cancelled" }
+    ]
+  }
+}

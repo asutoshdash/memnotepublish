@@ -121,7 +121,7 @@ export class HrRuns {
         noteId:'hr_'+randomUUID(),projectId,kind:'lesson',title:input.title,experience:input.experience,lesson:input.lesson,
         applicability:{scope:'hr-onboarding-sandbox',prerequisites:[],exceptions:[]},expiresAt:null,
         provenance:`HR sandbox ${run.mode} run ${run.id}, persona ${run.persona.version}. Synthetic calendar observations.`,
-        evidence:steps.map(step=>({source:`hr-run/${run.id}/steps/${step!.id}`,digest:digest(step),verification:'unverified',observedAt:step!.at})),
+        evidence:steps.map(step=>({source:`hr-run/${run.id}/steps/${step!.id}`,sourceRunId:run.id,digest:digest(step),verification:'unverified',observedAt:step!.at})),
       }});
       Object.assign(run,next);
     } finally {await writer.close();}

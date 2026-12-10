@@ -1,11 +1,30 @@
+import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { ActiveHead, Digest, EvaluationSuite, Id, Measurement, NoteContent, ProjectPolicy, RunnerIdentity } from './index.js';
 
+export const GitRemoteEndpoint = z.string().min(1).max(4096).refine(value => {
+  if (/[\x00-\x1f\x7f]/.test(value) || value !== value.trim()) return false;
+  if (isAbsolute(value)) return true;
+  if (!/^(https|ssh):\/\//.test(value) || /[?#\\]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return Boolean(url.hostname && url.pathname.length > 1) && !url.password
+      && (url.protocol === 'ssh:' || !url.username);
+  } catch { return false; }
+}, 'Use an absolute local path or an HTTPS or SSH repository URL without embedded secrets.');
+
+const remoteMatchesBackend = (config: { backend: string; gitRemote?: string | undefined }) =>
+  config.gitRemote === undefined || config.backend === 'git';
 export const InitializeWorkspace = z.strictObject({
   projectId: Id,
   backend: z.enum(['sqlite', 'git']).default('sqlite'),
+  gitRemote: GitRemoteEndpoint.optional(),
   policy: ProjectPolicy.optional(),
-});
+}).refine(remoteMatchesBackend, 'A publication remote requires the Git backend.');
+export const WorkspaceConfig = z.strictObject({
+  schemaVersion: z.literal(1), projectId: Id, backend: z.enum(['sqlite', 'git']),
+  gitRemote: GitRemoteEndpoint.optional(), policy: ProjectPolicy,
+}).refine(remoteMatchesBackend, 'A publication remote requires the Git backend.');
 const candidateVersion = { candidateId: Id, expectedVersion: z.number().int().positive() };
 const reason = z.string().trim().min(1).max(4000);
 export const ApplicationCommand = z.discriminatedUnion('command', [

@@ -1,14 +1,14 @@
 import Database from 'better-sqlite3';
+import { execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmod, lstat, mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
-import { Principal, ProjectPolicy, canonicalJson, digest } from '../contracts/index.js';
-import { DomainError, openWorkspace } from '../domain/index.js';
-import { GitMemoryStore } from '../storage/git/index.js';
+import { Principal, canonicalJson, digest } from '../contracts/index.js';
+import { WorkspaceConfig } from '../contracts/application.js';
+import { DomainError, initializeGitRepository, openGitWorkspaceStore, openWorkspace } from '../domain/index.js';
 import { SQLiteMemoryStore } from '../storage/sqlite/index.js';
 
-const Config = z.strictObject({ schemaVersion: z.literal(1), projectId: z.string(), backend: z.enum(['sqlite', 'git']), policy: ProjectPolicy });
 const Entry = z.strictObject({ path: z.string().min(1).max(4096), sha256: z.string().regex(/^[a-f0-9]{64}$/), mode: z.number().int().min(0).max(0o777) });
 const Manifest = z.strictObject({
   format: z.literal('trusted-memory-workspace-backup-v1'),
@@ -19,7 +19,7 @@ const Manifest = z.strictObject({
   entries: z.array(Entry),
 });
 const ManifestEnvelope = z.strictObject({ payload: Manifest, authentication: z.string().regex(/^[a-f0-9]{64}$/) });
-type Config = z.infer<typeof Config>;
+type Config = z.infer<typeof WorkspaceConfig>;
 type Entry = z.infer<typeof Entry>;
 
 const excludedTopLevel = new Set([
@@ -49,7 +49,7 @@ async function readConfig(db: Database.Database): Promise<Config> {
   if (db.pragma('user_version', { simple: true }) !== 1 || db.pragma('integrity_check', { simple: true }) !== 'ok') fail('integrity-error', 'Workspace database integrity failed');
   const row = db.prepare('SELECT value FROM metadata WHERE key=?').get('config') as { value: string } | undefined;
   if (!row) fail('integrity-error', 'Workspace configuration missing');
-  return Config.parse(JSON.parse(row.value));
+  return WorkspaceConfig.parse(JSON.parse(row.value));
 }
 function authenticate(db: Database.Database, credential: string, config: Config): void {
   const token = credential.trim();
@@ -211,7 +211,7 @@ export async function backupWorkspace(input: { workspace: string; destination: s
       try { const result = await store.backup(join(authoritative, 'memory.sqlite')); if (!result.ok) fail(result.error.code === 'conflict' ? 'conflict' : 'storage-unavailable', result.error.message); }
       finally { await store.close(); }
     } else {
-      const store = new GitMemoryStore({ repositoryPath: join(workspace, 'memory.git'), statePath: join(workspace, 'git-journal.sqlite') });
+      const store = openGitWorkspaceStore(workspace, config.gitRemote);
       try { const result = await store.backup(join(authoritative, 'git')); if (!result.ok) fail(result.error.code === 'publication-pending' ? 'conflict' : 'storage-unavailable', result.error.message); }
       finally { await store.close(); }
     }
@@ -233,8 +233,9 @@ export async function restoreWorkspace(input: { source: string; workspace: strin
   try { await lstat(workspace); fail('conflict', 'Restore target must not exist; quiesce and move the damaged workspace first'); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   await verifyEntries(source, manifest.entries);
   const backupDb = new Database(join(source, 'application.sqlite'), { readonly: true, fileMustExist: true });
+  let config: Config;
   try {
-    const config = await readConfig(backupDb); authenticate(backupDb, input.administratorCredential, config);
+    config = await readConfig(backupDb); authenticate(backupDb, input.administratorCredential, config);
     verifyAuthentication(manifest, input.administratorCredential, envelope.authentication);
     if (config.projectId !== manifest.projectId || config.backend !== manifest.backend) fail('integrity-error', 'Backup identity mismatch');
     await verifyRequiredInventory(source, manifest, backupDb, input.administratorCredential);
@@ -255,14 +256,26 @@ export async function restoreWorkspace(input: { source: string; workspace: strin
       try { const result = await store.restore(join(source, 'authoritative', 'memory.sqlite')); if (!result.ok) fail('integrity-error', result.error.message); }
       finally { await store.close(); }
     } else {
-      const { execFileSync } = await import('node:child_process');
-      execFileSync('git', ['init', '--bare', join(stage, 'memory.git')], { stdio: 'pipe', timeout: 15000 });
+      initializeGitRepository(stage, config.gitRemote);
       const journal = join(stage, 'git-journal.sqlite');
-      const store = new GitMemoryStore({ repositoryPath: join(stage, 'memory.git'), statePath: journal });
-      try { const result = await store.restore(join(source, 'authoritative', 'git')); if (!result.ok) fail('integrity-error', result.error.message); }
+      const store = openGitWorkspaceStore(stage, config.gitRemote);
+      try {
+        const backup = join(source, 'authoritative', 'git');
+        const result = await store.restore(backup);
+        if (!result.ok) fail(result.error.code === 'conflict' ? 'conflict' : 'integrity-error', result.error.message);
+        // The backend checks every saved ref. A pre-publication backup has no
+        // ref for its project, so also verify that absence on the bound remote.
+        if (config.gitRemote !== undefined) {
+          const git = (args: string[]) => execFileSync('git', ['--git-dir', join(stage, 'memory.git'), ...args],
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+          const ref = 'refs/heads/memory/' + config.projectId;
+          if (!git(['for-each-ref', '--format=%(objectname)', ref]).trim() && git(['ls-remote', '--refs', 'origin', ref]).trim())
+            fail('conflict', 'Remote differs from empty backup');
+        }
+      }
       finally { await store.close(); }
       const db = new Database(journal);
-      try { db.prepare('UPDATE metadata SET value=? WHERE key=?').run(canonicalJson({ format: 1, repositoryPath: join(workspace, 'memory.git'), prefix: 'refs/heads/memory/', remote: null }), 'identity'); }
+      try { db.prepare('UPDATE metadata SET value=? WHERE key=?').run(canonicalJson({ format: 1, repositoryPath: join(workspace, 'memory.git'), prefix: 'refs/heads/memory/', remote: config.gitRemote === undefined ? null : 'origin' }), 'identity'); }
       finally { db.close(); }
     }
     await rename(stage, workspace); installed = true;

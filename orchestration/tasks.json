@@ -325,7 +325,7 @@
         "See docs/acceptance-status.md and docs/acceptance/W08.md.",
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings.",
-        "2026-11-13:73 real Responses calls completed (capture+72 cells), exact response model gpt-6.1-sol; both conditions6/36 frozen exact scores, critical regressions0, interval±0.7841002756996854,costnull. W34 audited bindings and report; no publication. See docs/acceptance-status.md.",
+        "2026-11-13:73 real Responses calls completed (capture+72 cells), exact response model gpt-6.1-sol; both conditions6/36 frozen exact scores, critical regressions0, interval\u00b10.7841002756996854,costnull. W34 audited bindings and report; no publication. See docs/acceptance-status.md.",
         "Conservative v2: gpt-4.1-mini-2025-04-14 response identity matched; capture blocked after1call,216input/141outputtokens,$0.000312estimated; no retry/evaluation/publication.",
         "Fresh structured mini captureREADY; frozenade3f5457788f4f70dea0ae8f4687a8aa18362a581ad77ccec123d7ff1fd8ef2;73requestmax512output;matrixrunning. Priorartifactsunchanged.",
         "Structured run completed all 73 requests, no execution failures. W38 verified full schema-inclusive request/evidence bindings and report. Estimated API spend $0.0126164; actual cost remains null. No publication.",
@@ -355,10 +355,12 @@
         "Propose duplicate, contradiction and staleness changes without publication authority.",
         "Test restart, overlapping sessions, timeout and recursive-hook prevention."
       ],
-      "status": "todo",
+      "status": "cancelled",
       "owner": null,
       "attempt": 0,
-      "evidence": []
+      "evidence": [
+        "Removed from delivery scope on 2026-12-09. Current publisher acceptance is defined in docs/product-spec.md."
+      ]
     },
     {
       "id": "W10",
@@ -377,10 +379,12 @@
         "Do not reward frequency or infer note causality from bundle outcomes.",
         "Version policy and provide explanations and stale/conflict evidence for review."
       ],
-      "status": "todo",
+      "status": "cancelled",
       "owner": null,
       "attempt": 0,
-      "evidence": []
+      "evidence": [
+        "Removed from delivery scope on 2026-12-09. Current publisher acceptance is defined in docs/product-spec.md."
+      ]
     },
     {
       "id": "W11",
@@ -401,10 +405,12 @@
         "Evaluate agent-only, memory-only and combined changes; record consumed versions.",
         "Coordinate required dashboard/service contract extensions through root-owned follow-up tasks."
       ],
-      "status": "todo",
+      "status": "cancelled",
       "owner": null,
       "attempt": 0,
-      "evidence": []
+      "evidence": [
+        "Removed from delivery scope on 2026-12-09. Current publisher acceptance is defined in docs/product-spec.md."
+      ]
     },
     {
       "id": "W12",
@@ -424,10 +430,12 @@
         "Demonstrate sleep proposals and agent-governance dashboard actions end to end.",
         "Verify both stores, security boundaries, backups and custom-adapter behavior; record remaining limits."
       ],
-      "status": "todo",
+      "status": "cancelled",
       "owner": null,
       "attempt": 0,
-      "evidence": []
+      "evidence": [
+        "Removed from delivery scope on 2026-12-09. Current publisher acceptance is defined in docs/product-spec.md."
+      ]
     },
     {
       "id": "W13",
@@ -1342,7 +1350,7 @@
       "evidence": [
         "Independent pre-execution review: no blockers; schema maps snapshotted, bound to identity, answer neutral; wrapper planning estimate $0.4176768 is not a billing cap.",
         "Final audit verified all 73 accepted attempts/responses, 72 schema-inclusive request digests and cell/measurement/grade bindings, exact report recomputation. No evidence-integrity mismatch.",
-        "Both conditions 6/36, critical regressions 0, interval ±0.7841002756996854; candidate paths all ../_samples versus expected ./_samples. No publication. Total 26937 input /1151 output tokens, estimated $0.0126164; report cost null.",
+        "Both conditions 6/36, critical regressions 0, interval \u00b10.7841002756996854; candidate paths all ../_samples versus expected ./_samples. No publication. Total 26937 input /1151 output tokens, estimated $0.0126164; report cost null.",
         "Reviewed working-tree code digest 9b4e87c61faeab5539d855d78bcf8baac376ae68e43cfabcb9acd4b71543d36d; exact implementation commit pending. Reviewer made no edits, secret reads or model calls.",
         "Completion recorded at implementation revision 824a962ed64246dc5eb047c750955725e821b58f. W38 reviewed the integrated W35/W37 changes and final evidence; executable fingerprint unchanged from verified run. Historical W36 audit remains specific to its earlier frozen experiment."
       ],
@@ -2242,6 +2250,261 @@
         "Independent review checked legacy digest replay and truthful generation claims. Re-review cleared the Codex fixture guard and reported-generation wording."
       ],
       "verified_revision": "b6d94ae4c98439d1304824b97d325927e1d5b97a"
+    },
+    {
+      "id": "W67",
+      "milestone": 1,
+      "role": "evaluation",
+      "title": "Verify frozen real publication evaluation artifacts",
+      "depends_on": [
+        "W63"
+      ],
+      "allowed_paths": [
+        "src/project/evaluation.ts",
+        "tests/project/publication-evidence.integration.test.ts",
+        "tests/project/evaluation.integration.test.ts"
+      ],
+      "acceptance": [
+        "Read-only historical evaluation replay, complete real response records and report binding required."
+      ],
+      "status": "review",
+      "owner": "/root/evidence",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-09T16:02:34.139390+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "27 project tests passed, including mocked Responses publication verification on SQLite and Git."
+      ]
+    },
+    {
+      "id": "W68",
+      "milestone": 1,
+      "role": "storage",
+      "title": "Read confirmed publication records without changing storage",
+      "depends_on": [
+        "W01",
+        "W02"
+      ],
+      "allowed_paths": [
+        "src/storage/verify-publication.ts",
+        "tests/storage/publication-readback.test.ts"
+      ],
+      "acceptance": [
+        "Return authoritative receipt, manifest and notes using physically read-only storage operations on both backends."
+      ],
+      "status": "review",
+      "owner": "/root/storage",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-09T16:03:10.337591+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "Four disposable backend readback tests passed."
+      ]
+    },
+    {
+      "id": "W69",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review read-only publication verifier",
+      "depends_on": [
+        "W63"
+      ],
+      "review_targets": [
+        "W67",
+        "W68"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/project/",
+        "src/storage/",
+        "src/cli/",
+        "tests/project/",
+        "tests/storage/",
+        "docs/product-spec.md"
+      ],
+      "acceptance": [
+        "Review authorization, exact publication binding, evidence readback, read-only operation and tests."
+      ],
+      "status": "review",
+      "owner": "/root/reviewer",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-09T16:07:11.390930+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "Independent review found inconsistent provider token totals could pass. Re-review cleared replay checks for safe counts, totals and the frozen output-token budget. CLI tests cover success and denial on both backends."
+      ]
+    },
+    {
+      "id": "W70",
+      "milestone": 1,
+      "role": "storage",
+      "title": "Configure a publication remote throughout the Git workspace lifecycle",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/domain/index.ts",
+        "src/administration/index.ts",
+        "tests/administration/",
+        "tests/domain/application.test.ts"
+      ],
+      "acceptance": [
+        "Configure a publication remote throughout the Git workspace lifecycle"
+      ],
+      "status": "review",
+      "owner": "/root/storage",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T06:23:33.474108+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "Implemented optional bound Git remote across initialization, publishing and workspace backup/restore. Typecheck passed.",
+        "14 domain tests and 9 workspace administration tests passed with disposable Git remotes, including rejected push, retry, endpoint drift, and restore."
+      ]
+    },
+    {
+      "id": "W71",
+      "milestone": 1,
+      "role": "evaluation",
+      "title": "Expose best-case publication feasibility before paid execution",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/evaluation/feasibility.ts",
+        "tests/evaluation/feasibility.test.ts"
+      ],
+      "acceptance": [
+        "Expose best-case publication feasibility before paid execution"
+      ],
+      "status": "review",
+      "owner": "/root/evidence",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T06:23:33.474190+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "Six feasibility tests and the 33-test evaluation suite passed; fixture evidence only."
+      ]
+    },
+    {
+      "id": "W72",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review publisher implementation against product acceptance",
+      "depends_on": [
+        "W04"
+      ],
+      "review_targets": [
+        "W70",
+        "W71"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "src/",
+        "tests/",
+        "docs/product-spec.md"
+      ],
+      "acceptance": [
+        "Inspect remote publication and recovery, feasibility and provenance checks, and authenticated release-bundle readback."
+      ],
+      "status": "review",
+      "owner": "/root/reviewer",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T06:31:32.128257+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "Independent review found potential overlap with baseline-only sources and repeated observed run IDs. Re-review cleared the corrections across planning, publication and historical record verification."
+      ]
+    },
+    {
+      "id": "W73",
+      "milestone": 1,
+      "role": "service",
+      "title": "Implement Maple Street circulation policy and deterministic checker",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "examples/maple-library-desk/POLICY.md",
+        "examples/maple-library-desk/cases/",
+        "examples/maple-library-desk/check.mjs",
+        "tests/library/check.test.ts",
+        "examples/maple-library-desk/check.test.mjs"
+      ],
+      "acceptance": [
+        "Implement Maple Street circulation policy and deterministic checker"
+      ],
+      "status": "review",
+      "owner": "/root/storage",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T06:56:05.137582+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "Seven standalone policy tests and two checker CLI tests passed."
+      ]
+    },
+    {
+      "id": "W74",
+      "milestone": 1,
+      "role": "automation",
+      "title": "Capture Maple Street agent tasks and optional candidate drafts",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "examples/maple-library-desk/desk.mjs",
+        "tests/library/capture.integration.test.ts"
+      ],
+      "acceptance": [
+        "Capture Maple Street agent tasks and optional candidate drafts"
+      ],
+      "status": "review",
+      "owner": "/root/evidence",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T06:56:05.138986+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "Capture integration tests passed on SQLite and Git."
+      ]
+    },
+    {
+      "id": "W75",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review Maple Street capture and draft workflow",
+      "depends_on": [
+        "W04"
+      ],
+      "review_targets": [
+        "W73",
+        "W74"
+      ],
+      "allowed_paths": [],
+      "read_paths": [
+        "examples/maple-library-desk/",
+        "scripts/library-demo.mjs",
+        "tests/library/",
+        "docs/product-spec.md"
+      ],
+      "acceptance": [
+        "Review capture provenance, reference decisions, draft submission and retry behavior."
+      ],
+      "status": "review",
+      "owner": "/root/reviewer",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T07:00:28.818466+00:00",
+      "base_revision": "fa91d38f1cd605c2aa28ec04f09b8d0a76da3a68",
+      "attempt": 1,
+      "evidence": [
+        "Independent review cleared retry after failed submission, concurrent calls, lost receipts and changed candidate versions. Both backend regression cases passed."
+      ]
     }
   ]
 }

@@ -140,7 +140,9 @@ memnote project init \
   --context repository-policy
 ```
 
-Use `--backend git` instead if you want Git to be the authoritative memory store. This is a dedicated memory repository, not an ordinary branch in your source repository.
+Use `--backend git` for a dedicated Git memory repository. To publish to a remote as well, pass `--git-remote ENDPOINT` when initializing the workspace. Supply an absolute path to a bare Git repository, an HTTPS repository URL, or an SSH repository URL. Keep credentials in the Git credential helper or SSH agent. A configured remote must confirm publication before Memnote returns a receipt.
+
+Both `init` and `project init` accept `--policy FILE` for a project-specific evaluation policy. Choose the policy before collecting evaluation results.
 
 Initialization does not scan the repository, call a model, install hooks, or publish notes. It refuses to overwrite an existing workspace. It creates private credentials, `project.json`, `codex-hooks.proposed.json`, and `eval-spec.template.json` alongside the workspace databases.
 
@@ -189,6 +191,8 @@ memnote draft show \
 ```
 
 Replace `CANDIDATE_ID` with the returned value.
+
+For a lesson derived from a recorded incident, add `--source-run RUN_ID` to the note command. Memnote preserves the ID with the note. Project evaluation preparation rejects an observed task if its source run appears in the candidate or the baseline release. Each observed run counts as at most one independent task. Group related requests before freezing the suite.
 
 ## 6. Review the draft in the dashboard
 
@@ -277,7 +281,7 @@ memnote project evaluate inspect \
   --directory "$MEMNOTE_WORKSPACE/evaluation-001"
 ```
 
-Preparation makes zero API calls. Before continuing, inspect the required request count, token bounds, candidate/current release, repository revision, selected file digests, policy, runner identity, and `model-inputs.json` containing the exact model-visible inputs.
+Preparation and inspection include a best-case feasibility assessment using the frozen policy and the task count. Check whether even a perfect result could qualify, and whether the policy requires cost data that this runner cannot supply. Independent task selection remains the reviewer’s responsibility. Preparation makes zero API calls. Before continuing, inspect the required request count, token bounds, candidate/current release, repository revision, selected file digests, policy, runner identity, and `model-inputs.json` containing the exact model-visible inputs.
 
 Do not edit or resume a frozen experiment after its source, candidate, or implementation changes. Prepare a fresh directory instead.
 

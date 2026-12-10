@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Approval, Candidate, canonicalJson, digest, EvaluationReport, Measurement, Principal, ProjectPolicy, PublishReceipt, PublishRequest, ReleaseManifest, RetrievalRequest, validatePublication, validateSnapshot, validateRelease, validateRevision } from '../../src/contracts/index.js';
+import { InitializeWorkspace } from '../../src/contracts/application.js';
 import { candidate, hash, manifest, measurement, release, report, revision } from './fixtures.js';
 
 describe('content identity and untrusted input', () => {
@@ -19,6 +20,12 @@ describe('content identity and untrusted input', () => {
     expect(Candidate.safeParse({ ...candidate, approved: true }).success).toBe(false);
     expect(PublishRequest.safeParse({ requestId: 'r', projectId: 'project_1', expectedHead: { releaseId: null, generation: 0 }, release, revisions: [revision], role: 'reviewer' }).success).toBe(false);
     expect(Principal.safeParse({ subject: 'a', role: 'root', projects: ['project_1'] }).success).toBe(false);
+  });
+  it('accepts explicit Git destinations and rejects credentials and incompatible backends', () => {
+    const parse = (gitRemote: string, backend = 'git') => InitializeWorkspace.safeParse({ projectId: 'test', backend, gitRemote }).success;
+    for (const endpoint of ['/tmp/memory.git', 'https://example.test/memory.git', 'ssh://git@example.test/memory.git']) expect(parse(endpoint)).toBe(true);
+    for (const endpoint of ['relative-path', 'https://user:pass@example.test/r', 'https://example.test/r?token=secret', 'custom::helper']) expect(parse(endpoint)).toBe(false);
+    expect(parse('/tmp/memory.git', 'sqlite')).toBe(false);
   });
   it('rejects cross-project, duplicate, and simultaneously retired notes', () => {
     expect(Candidate.safeParse({ ...candidate, projectId: 'other' }).success).toBe(false);

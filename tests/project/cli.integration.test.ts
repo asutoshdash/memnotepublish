@@ -22,13 +22,21 @@ for (const backend of ['sqlite', 'git']) it(`${backend}: real project CLI prepar
   execFileSync('git', ['-C', repository, 'add', 'CONVENTIONS.md']);
   execFileSync('git', ['-C', repository, '-c', 'user.name=Synthetic test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Fixture']);
   const workspace = join(parent, 'memory');
-  const initialized = cli(['project', 'init', '--repo', repository, '--workspace', workspace, '--project', 'cli_project', '--backend', backend, '--context', 'repository-policy']).value;
+  const policyFile = join(parent, 'policy.json');
+  writeFileSync(policyFile, JSON.stringify({ schemaVersion: 1, criticalFailureDefinition: 'Incorrect critical task',
+    maxNewCriticalRegressions: 0, maxQualityLoss: 0, maxCostUsd: null, requireMeasuredCost: false, repeatsPerTask: 3, minimumTasks: 2 }));
+  const remote = join(parent, 'published.git');
+  if (backend === 'git') execFileSync('git', ['init', '--bare', '-q', remote]);
+  const initialized = cli(['project', 'init', '--repo', repository, '--workspace', workspace, '--project', 'cli_project', '--backend', backend, '--policy', policyFile, ...(backend === 'git' ? ['--git-remote', remote] : []), '--context', 'repository-policy']).value;
   expect(initialized.projectId).toBe('cli_project');
+  if (backend === 'git') expect(execFileSync('git', ['--git-dir', join(workspace, 'memory.git'), 'remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim()).toBe(remote);
   const agent = join(workspace, 'credentials/agent.token');
   const reviewer = join(workspace, 'credentials/reviewer.token');
+  expect(cli(['status', '--workspace', workspace, '--credential-file', reviewer]).value.policy.criticalFailureDefinition).toBe('Incorrect critical task');
   expect(existsSync(join(repository, '.codex/hooks.json'))).toBe(false);
-  const note = cli(['note', 'add', '--workspace', workspace, '--credential-file', agent, '--title', 'Local convention', '--experience', 'The repository documents its test convention.', '--lesson', 'Use the blue convention for this repository.', '--scope', 'repository-policy', '--source', 'CONVENTIONS.md']).value;
+  const note = cli(['note', 'add', '--workspace', workspace, '--credential-file', agent, '--title', 'Local convention', '--experience', 'The repository documents its test convention.', '--lesson', 'Use the blue convention for this repository.', '--scope', 'repository-policy', '--source', 'CONVENTIONS.md', '--source-run', 'incident_1']).value;
   expect(note.candidate.projectId).toBe('cli_project');
+  expect(note.candidate.revisions[0].content.evidence[0].sourceRunId).toBe('incident_1');
   expect(note.report).toBeNull(); expect(note.approval).toBeNull();
   expect(cli(['project', 'doctor', '--workspace', workspace, '--credential-file', agent]).ok).toBe(true);
   cli(['project', 'hooks', '--workspace', workspace, '--credential-file', reviewer], false);
@@ -41,10 +49,18 @@ for (const backend of ['sqlite', 'git']) it(`${backend}: real project CLI prepar
   const directory = join(parent, 'evaluation');
   cli(['project', 'evaluate', 'prepare', '--workspace', workspace, '--credential-file', agent, '--candidate', note.candidate.candidateId, '--version', '1', '--spec', specFile, '--directory', directory], false);
   expect(existsSync(directory)).toBe(false);
-  cli(['project', 'evaluate', 'prepare', '--workspace', workspace, '--credential-file', reviewer, '--candidate', note.candidate.candidateId, '--version', '1', '--spec', specFile, '--directory', directory]);
+  const checks = JSON.parse(readFileSync(specFile, 'utf8'));
+  writeFileSync(specFile, JSON.stringify({ ...checks, tasks: checks.tasks.map((t: { taskId: string }, i: number) =>
+    i === 0 ? { ...t, taskOrigin: { kind: 'observed-incident', sourceRunId: 'incident_1' } } : t) }));
+  cli(['project', 'evaluate', 'prepare', '--workspace', workspace, '--credential-file', reviewer, '--candidate', note.candidate.candidateId, '--version', '1', '--spec', specFile, '--directory', directory], false);
+  expect(existsSync(directory)).toBe(false);
+  writeFileSync(specFile, JSON.stringify(checks));
+  const prepared = cli(['project', 'evaluate', 'prepare', '--workspace', workspace, '--credential-file', reviewer, '--candidate', note.candidate.candidateId, '--version', '1', '--spec', specFile, '--directory', directory]);
   expect(existsSync(join(directory, 'model-inputs.json'))).toBe(true);
   expect(readFileSync(join(directory, 'model-inputs.json'), 'utf8')).not.toContain(readFileSync(reviewer, 'utf8').trim());
-  cli(['project', 'evaluate', 'inspect', '--workspace', workspace, '--credential-file', reviewer, '--directory', directory]);
+  const inspected = cli(['project', 'evaluate', 'inspect', '--workspace', workspace, '--credential-file', reviewer, '--directory', directory]);
+  expect(inspected.value.feasibility).toEqual(prepared.value.feasibility);
+  expect(prepared.value.feasibility).toMatchObject({ possible: false, taskCount: 2, requestCount: 12 });
   cli(['project', 'evaluate', 'run', '--workspace', workspace, '--credential-file', reviewer, '--directory', directory], false);
   const draft = cli(['draft', 'show', '--workspace', workspace, '--credential-file', reviewer, '--candidate', note.candidate.candidateId]).value;
   expect(draft.report).toBeNull(); expect(draft.approval).toBeNull(); expect(draft.receipt).toBeNull();

@@ -6,9 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { ActiveHead, Approval, Candidate, DEFAULT_RANKING, DeliveryTrace, NoteContent, Principal, ProjectPolicy, PublishReceipt, Release, SessionPin, canonicalJson, digest, revisionDigest, validatePublication, validateRelease, validateRevision } from '../contracts/index.js';
 import type { MemoryStore, PublishRequest, Result, Revision } from '../contracts/index.js';
-import { ApplicationCommand, InitializeWorkspace } from '../contracts/application.js';
+import { ApplicationCommand, InitializeWorkspace, WorkspaceConfig } from '../contracts/application.js';
 import type { WorkspaceApplication, WorkspaceInitialization } from '../contracts/application.js';
-import { createEvaluationPlan, evaluateMeasurements, recomputeStoredReport, validateEvaluationPlan } from '../evaluation/index.js';
+import { checkHeldOutSources, createEvaluationPlan, evaluateMeasurements, recomputeStoredReport, validateEvaluationPlan } from '../evaluation/index.js';
 import type { EvaluationPlan, Report } from '../evaluation/index.js';
 import { SQLiteMemoryStore } from '../storage/sqlite/index.js';
 import { GitMemoryStore } from '../storage/git/index.js';
@@ -19,8 +19,7 @@ export class DomainError extends Error {
 }
 const fail = (code: string, message: string): never => { throw new DomainError(code, message); };
 const now = () => new Date().toISOString();
-const Config = z.strictObject({ schemaVersion: z.literal(1), projectId: z.string(), backend: z.enum(['sqlite', 'git']), policy: ProjectPolicy });
-type Config = z.infer<typeof Config>;
+type Config = z.infer<typeof WorkspaceConfig>;
 type Head = z.infer<typeof ActiveHead>;
 type ApprovalRecord = z.infer<typeof Approval>;
 type Receipt = z.infer<typeof PublishReceipt>;
@@ -37,8 +36,35 @@ export interface DraftRecord {
 }
 const DEFAULT_POLICY = ProjectPolicy.parse({ schemaVersion: 1, criticalFailureDefinition: 'A new critical failure on any held-out task', maxNewCriticalRegressions: 0, maxQualityLoss: 0, maxCostUsd: null, requireMeasuredCost: false, repeatsPerTask: 3, minimumTasks: 2 });
 function result<T>(value: Result<T>): T { if (!value.ok) throw new DomainError(value.error.code, value.error.message); return value.value; }
-function storeFor(home: string, backend: Config['backend']): MemoryStore {
-  return backend === 'sqlite' ? new SQLiteMemoryStore(join(home, 'memory.sqlite')) : new GitMemoryStore({ repositoryPath: join(home, 'memory.git'), statePath: join(home, 'git-journal.sqlite') });
+function workspaceGit(home: string, args: string[]): string {
+  return execFileSync('git', ['--git-dir', join(home, 'memory.git'), ...args], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  });
+}
+
+export function initializeGitRepository(home: string, endpoint?: string): void {
+  execFileSync('git', ['init', '--bare', join(home, 'memory.git')], { stdio: 'pipe', timeout: 15000 });
+  if (endpoint !== undefined) workspaceGit(home, ['remote', 'add', 'origin', endpoint]);
+}
+
+function checkPublicationRemote(home: string, endpoint: string): void {
+  try {
+    const fetch = workspaceGit(home, ['remote', 'get-url', '--all', 'origin']);
+    const push = workspaceGit(home, ['remote', 'get-url', '--push', '--all', 'origin']);
+    if (fetch === endpoint + '\n' && push === fetch) return;
+  } catch { /* Avoid exposing possibly credential-bearing replacement URLs. */ }
+  fail('integrity-error', 'Git origin differs from the configured publication endpoint');
+}
+
+export function openGitWorkspaceStore(home: string, endpoint?: string): GitMemoryStore {
+  if (endpoint !== undefined) checkPublicationRemote(home, endpoint);
+  return new GitMemoryStore({ repositoryPath: join(home, 'memory.git'), statePath: join(home, 'git-journal.sqlite'),
+    ...(endpoint === undefined ? {} : { remote: 'origin' }) });
+}
+
+function storeFor(home: string, config: Config): MemoryStore {
+  return config.backend === 'sqlite' ? new SQLiteMemoryStore(join(home, 'memory.sqlite')) : openGitWorkspaceStore(home, config.gitRemote);
 }
 
 /** Local-owner bootstrap. Protect the entire directory from agent filesystem access. */
@@ -60,7 +86,8 @@ export async function initializeWorkspace(homeValue: string, value: InitializeWo
       CREATE TABLE audit(sequence INTEGER PRIMARY KEY AUTOINCREMENT,body TEXT NOT NULL);
       CREATE TABLE operation_lock(id INTEGER PRIMARY KEY CHECK(id=1),pid INTEGER NOT NULL,token TEXT NOT NULL);
       PRAGMA user_version=1;`);
-    const config: Config = { schemaVersion: 1, projectId: input.projectId, backend: input.backend, policy: input.policy ?? DEFAULT_POLICY };
+    const config = WorkspaceConfig.parse({ schemaVersion: 1, projectId: input.projectId, backend: input.backend,
+      policy: input.policy ?? DEFAULT_POLICY, ...(input.gitRemote === undefined ? {} : { gitRemote: input.gitRemote }) });
     const credentials = {} as WorkspaceInitialization['credentials'];
     db.transaction(() => {
       db.prepare('INSERT INTO metadata VALUES (?,?)').run('config', canonicalJson(config));
@@ -72,8 +99,8 @@ export async function initializeWorkspace(homeValue: string, value: InitializeWo
         writeFileSync(path, credential + '\n', { mode: 0o600, flag: 'wx' }); credentials[role] = path;
       }
     }).immediate();
-    if (input.backend === 'git') execFileSync('git', ['init', '--bare', join(home, 'memory.git')], { stdio: 'pipe', timeout: 15000 });
-    const store = storeFor(home, input.backend); await store.close();
+    if (input.backend === 'git') initializeGitRepository(home, config.gitRemote);
+    const store = storeFor(home, config); await store.close();
     chmodSync(join(home, 'application.sqlite'), 0o600);
     db.prepare('INSERT INTO metadata VALUES (?,?)').run('ready', '1');
     return { workspace: home, projectId: input.projectId, backend: input.backend, credentials };
@@ -91,13 +118,13 @@ export async function openWorkspace(homeValue: string, onDraftSubmitted?: DraftO
     if (db.pragma('user_version', { simple: true }) !== 1) fail('integrity-error', 'Unsupported workspace version');
     const row = db.prepare('SELECT value FROM metadata WHERE key=?').get('config') as { value: string } | undefined;
     if (!row) fail('integrity-error', 'Workspace configuration missing');
-    const config = Config.parse(JSON.parse(row!.value));
+    const config = WorkspaceConfig.parse(JSON.parse(row!.value));
     const ready = db.prepare('SELECT value FROM metadata WHERE key=?').get('ready') as { value: string } | undefined;
     if (ready?.value !== '1') fail('integrity-error', 'Workspace initialization did not complete');
     const required = config.backend === 'sqlite' ? [join(home, 'memory.sqlite')] : [join(home, 'memory.git', 'HEAD'), join(home, 'git-journal.sqlite')];
     if (required.some(path => !existsSync(path))) fail('integrity-error', 'Initialized authoritative storage is missing; restore a complete workspace backup');
     db.pragma('journal_mode = WAL'); db.pragma('synchronous = FULL');
-    return new Application(db, storeFor(home, config.backend), config, onDraftSubmitted);
+    return new Application(db, storeFor(home, config), config, home, onDraftSubmitted);
   } catch (error) { db.close(); throw error; }
 }
 
@@ -112,7 +139,7 @@ export function authenticateWorkspace(db: Database.Database, projectId: string, 
 
 class Application implements WorkspaceApplication {
   private active = false;
-  constructor(private readonly db: Database.Database, private readonly store: MemoryStore, private readonly config: Config, private readonly onDraftSubmitted?: DraftObserver) {}
+  constructor(private readonly db: Database.Database, private readonly store: MemoryStore, private readonly config: Config, private readonly home: string, private readonly onDraftSubmitted?: DraftObserver) {}
   private require(principal: Principal, roles: Principal['role'][]) { if (!roles.includes(principal.role)) fail('forbidden', 'This operation requires a separate authorized credential'); }
   private acquire(): string {
     const token = randomUUID();
@@ -166,14 +193,19 @@ class Application implements WorkspaceApplication {
     if (canonicalJson(stored) !== canonicalJson(release)) fail('integrity-error', 'Approved release differs from storage');
     return release;
   }
-  private report(draft: DraftRecord): Report {
+  private async report(draft: DraftRecord): Promise<Report> {
     if (!draft.plan || !draft.report) return fail('evidence-insufficient', 'Record a complete evaluation before review');
     const plan = validateEvaluationPlan(draft.plan);
+    await this.checkEvaluationSources(draft, plan.suite.tasks);
     if (digest(plan.candidate) !== digest(draft.candidate) || digest(plan.policy) !== digest(this.config.policy)) return fail('approval-invalid', 'Evaluation does not match the current candidate or policy');
     const computed = recomputeStoredReport(plan, draft.report);
     if (!computed.eligibleForApproval) return fail('evidence-insufficient', 'Evaluation is simulated, incomplete, inconclusive or fails project policy');
     if (!draft.attestation) return fail('evidence-insufficient', 'Measured evidence requires reviewer attestation');
     return computed;
+  }
+  private async checkEvaluationSources(draft: DraftRecord, tasks: EvaluationPlan['suite']['tasks']) {
+    if (!tasks.some(task => task.taskOrigin?.kind === 'observed-incident')) return;
+    checkHeldOutSources(draft.candidate, tasks, await this.currentClosure(draft.baseHead));
   }
   private async unchangedHead(draft: DraftRecord) { if (canonicalJson(await this.head()) !== canonicalJson(draft.baseHead)) fail('conflict', 'Active release changed; create a new candidate against the current release'); }
 
@@ -183,6 +215,7 @@ class Application implements WorkspaceApplication {
       if (!this.db.open) fail('storage-unavailable', 'Workspace is closed');
       const principal = authenticateWorkspace(this.db, this.config.projectId, credential); const command = ApplicationCommand.parse(value);
       lock = this.acquire(); this.active = true;
+      if (this.config.gitRemote !== undefined) checkPublicationRemote(this.home, this.config.gitRemote);
       return await this.dispatch(principal, command);
     } catch (error) {
       if (error instanceof DomainError) throw error;
@@ -227,6 +260,7 @@ class Application implements WorkspaceApplication {
       }
       case 'evaluation.plan': {
         this.require(principal, ['reviewer']); const draft = this.editable(command.candidateId, command.expectedVersion); await this.unchangedHead(draft);
+        await this.checkEvaluationSources(draft, command.suite.tasks);
         const plan = createEvaluationPlan({ candidate: draft.candidate, suite: command.suite, runner: command.runner, policy: this.config.policy, simulated: command.simulated, plannedAt: now() });
         this.invalidate(draft); draft.plan = plan; this.db.transaction(() => { this.saveDraft(draft); this.audit(principal, command.command, { planDigest: plan.planDigest }); }).immediate(); return plan;
       }
@@ -239,7 +273,7 @@ class Application implements WorkspaceApplication {
         this.db.transaction(() => { this.saveDraft(draft); this.audit(principal, command.command, { candidateId: command.candidateId, planDigest: command.planDigest, reportDigest: digest(report), attestation: draft.attestation }); }).immediate(); return report;
       }
       case 'review.approve': {
-        this.require(principal, ['reviewer']); const draft = this.editable(command.candidateId, command.expectedVersion); await this.unchangedHead(draft); const report = this.report(draft);
+        this.require(principal, ['reviewer']); const draft = this.editable(command.candidateId, command.expectedVersion); await this.unchangedHead(draft); const report = await this.report(draft);
         const approval = Approval.parse({ reviewer: principal.subject, candidateDigest: digest(draft.candidate), evaluationDigest: digest(report), binding: report.binding, approvedAt: now(), reason: command.reason });
         draft.approval = approval; draft.status = 'approved'; this.db.transaction(() => { this.saveDraft(draft); this.audit(principal, command.command, approval); }).immediate(); return approval;
       }
@@ -279,7 +313,7 @@ class Application implements WorkspaceApplication {
       if (request.requestId !== command.requestId || request.projectId !== this.config.projectId || canonicalJson(request.expectedHead) !== canonicalJson(draft.baseHead) || request.release.manifest.candidateDigest !== digest(draft.candidate)) return fail('integrity-error', 'Publication intent differs from current candidate identity');
       if (row.receipt) return this.confirmReceipt(row.receipt, request.requestId, request.release.releaseId, request.expectedHead.generation + 1);
     } else {
-      draft = this.editable(command.candidateId, command.expectedVersion); await this.unchangedHead(draft); const report = this.report(draft);
+      draft = this.editable(command.candidateId, command.expectedVersion); await this.unchangedHead(draft); const report = await this.report(draft);
       if (!draft.approval || draft.status !== 'approved' || draft.approval.candidateDigest !== digest(draft.candidate) || draft.approval.evaluationDigest !== digest(report) || canonicalJson(draft.approval.binding) !== canonicalJson(report.binding)) return fail('approval-invalid', 'Exact current candidate and evidence require human approval');
       const manifest = { schemaVersion: 1 as const, projectId: this.config.projectId, parentReleaseId: draft.candidate.baseReleaseId, candidateDigest: digest(draft.candidate), evaluationDigest: digest(report), approval: draft.approval, notes: draft.candidate.revisions.map(r => ({ noteId: r.content.noteId, revisionId: r.revisionId })), createdAt: draft.approval.approvedAt };
       request = validatePublication({ requestId: command.requestId, projectId: this.config.projectId, expectedHead: draft.baseHead, release: { releaseId: digest(manifest), manifest }, revisions: draft.candidate.revisions });

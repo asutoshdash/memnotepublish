@@ -1,0 +1,11 @@
+{
+  "question": "Can I renew A Walk Along Mill Creek?",
+  "loan": {
+    "readerId": "reader-linden",
+    "bookTitle": "A Walk Along Mill Creek",
+    "renewalsRemaining": 1,
+    "holds": [
+      { "readerId": "reader-oak", "status": "active" }
+    ]
+  }
+}

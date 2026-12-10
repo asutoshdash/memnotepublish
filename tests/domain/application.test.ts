@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import Database from 'better-sqlite3';
@@ -12,12 +13,14 @@ import type { EvaluationPlan, Report } from '../../src/evaluation/index.js';
 
 const directories: string[] = []; const apps: WorkspaceApplication[] = [];
 afterEach(async () => { for (const app of apps.splice(0)) await app.close(); for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true }); });
-async function setup(backend: 'sqlite' | 'git' = 'sqlite') {
+async function setup(backend: 'sqlite' | 'git' = 'sqlite', withRemote = false) {
   const parent = mkdtempSync(join(tmpdir(), 'domain-memory-')); directories.push(parent); const home = join(parent, 'workspace');
-  const initialization = await initializeWorkspace(home, { projectId: 'project_1', backend });
+  const remote = join(parent, 'remote.git');
+  if (withRemote) execFileSync('git', ['init', '--bare', remote], { stdio: 'pipe' });
+  const initialization = await initializeWorkspace(home, { projectId: 'project_1', backend, gitRemote: withRemote ? remote : undefined });
   const app = await openWorkspace(home); apps.push(app);
   const credentials = { agent: readFileSync(initialization.credentials.agent, 'utf8').trim(), reviewer: readFileSync(initialization.credentials.reviewer, 'utf8').trim(), administrator: readFileSync(initialization.credentials.administrator, 'utf8').trim() };
-  return { home, app, credentials, initialization };
+  return { home, app, credentials, initialization, remote };
 }
 const suite = { suiteId: 'held_out', frozenAt: '2026-01-01T00:00:00.000Z', tasks: Array.from({ length: 12 }, (_, i) => ({ taskId: `task_${i}`, inputDigest: digest(`input_${i}`), graderDigest: digest(`grader_${i}`) })) };
 const runner = { adapter: 'test-fixture-only', runnerVersion: '1', model: 'synthetic-numerical-data', instructionsDigest: digest('instructions'), toolsDigest: digest('tools'), agentConfigDigest: digest('config') };
@@ -195,4 +198,30 @@ it('rejects operational receipt corruption instead of returning a false cached p
   const altered = JSON.parse((db.prepare('SELECT receipt FROM operations WHERE id=?').get(rollback.requestId) as { receipt: string }).receipt); altered.generation = 99;
   db.prepare('UPDATE operations SET receipt=? WHERE id=?').run(JSON.stringify(altered), rollback.requestId); db.close();
   await expect(app.execute(credentials.reviewer, rollback)).rejects.toMatchObject({ code: 'integrity-error' });
+});
+
+it('withholds publication after a rejected origin push and retries the same request after reopening', async () => {
+  const { home, app, credentials, remote } = await setup('git', true);
+  const reviewer = credentials.reviewer;
+  const repo = join(home, 'memory.git');
+  const draft = await submit(app, credentials.agent); await evidence(app, reviewer, draft); await approve(app, reviewer, draft);
+  const opts = { stdio: 'pipe' as const, encoding: 'utf8' as const };
+  // Change both fetch and push URLs together so a comparison between those two alone would pass.
+  execFileSync('git', ['-C', repo, 'remote', 'set-url', 'origin', join(home, 'other.git')], opts);
+  await expect(publish(app, reviewer, draft)).rejects.toMatchObject({ code: 'integrity-error' });
+  await expect(openWorkspace(home)).rejects.toMatchObject({ code: 'integrity-error' });
+  execFileSync('git', ['-C', repo, 'remote', 'set-url', 'origin', remote], opts);
+  const hook = join(remote, 'hooks', 'pre-receive');
+  writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  await expect(publish(app, reviewer, draft)).rejects.toMatchObject({ code: 'publication-pending' });
+  expect(await app.execute(reviewer, { command: 'release.list' })).toEqual([]);
+  expect(execFileSync('git', ['-C', remote, 'for-each-ref', 'refs/heads/memory/project_1'], opts)).toBe('');
+  await app.close();
+  unlinkSync(hook);
+  const reopened = await openWorkspace(home); apps.push(reopened);
+  const receipt = await publish(reopened, reviewer, draft);
+  expect(receipt).toMatchObject({ gitCommit: execFileSync('git', ['-C', remote, 'rev-parse', 'refs/heads/memory/project_1'], opts).trim() });
+  expect(await publish(reopened, reviewer, draft)).toEqual(receipt);
+  expect(await reopened.execute(reviewer, { command: 'release.bundle', releaseId: receipt.releaseId }))
+    .toMatchObject({ revisions: draft.candidate.revisions });
 });

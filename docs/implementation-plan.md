@@ -1,5 +1,15 @@
 # Implementation work packages
 
+Current delivery ends at [publication acceptance](product-spec.md#publication-acceptance). W08, W25 and W28 track the historical pilot separately. W09–W12 have been cancelled.
+
+## Publisher implementation
+
+W67–W69 cover read-only publication verification against the frozen Responses experiment and authoritative storage. W70–W72 cover publication to a configured remote, evaluation feasibility and independent review. The CLI and MCP can return a complete release by ID. Use the [product specification](product-spec.md#validation) for real acceptance and [progress](progress.md) for verification results.
+
+W73–W75 cover the Maple Street Library reference checker, task capture, optional source-linked draft submission, and independent review. The [reference project](../examples/maple-library-desk/README.md) documents the runnable example and the conditions for a real evaluation.
+
+## Original work packages
+
 The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W07 and W17 are implemented with independent review. W19/W20 decomposed transports, W22 integrated dashboard serving/builds/demos, and W23 reviewed W06/W07/W22. The current working tree implements the remaining workspace administration and complete W08 v4 harness. Codex CLI 0.169's generated schema now supplies thread-scoped backend usage grouped by executed model; the adapter binds that evidence to a fresh one-turn thread, exact model/configuration and matching positive token totals. This source path is reviewed but has not been exercised by a real turn. W08 remains incomplete pending separately authorized SQLite/Git evidence and human publication/rollback gates. Synthetic checks do not demonstrate model benefit. See docs/progress.md for the tested checkpoint and limitations.
 
 Use `node scripts/orchestration.mjs status` for state and `ready` for dispatchable work. The root alone updates the board. Task packets provide paths and acceptance criteria.

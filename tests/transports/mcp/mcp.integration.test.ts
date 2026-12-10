@@ -89,6 +89,9 @@ describe('official SDK stdio MCP agent adapter', () => {
     expect((await call(second.client, 'memory_trace_list', { sessionId: 'mcp_session' })).value).toEqual(traces);
     expect((await call(second.client, 'memory_release_list')).value).toHaveLength(1);
     expect((await call(second.client, 'memory_release_show', { releaseId: published.releaseId })).value.releaseId).toBe(published.releaseId);
+    expect((await call(second.client, 'memory_release_bundle', { releaseId: published.releaseId })).value).toMatchObject({
+      release: { releaseId: published.releaseId }, revisions: [{ content: changed }],
+    });
     // Existing sessions retain the no-memory release until an explicit refresh.
     expect((await call(second.client, 'memory_retrieve', { sessionId: 'mcp_session', query: 'fixture' })).value.notes).toEqual([]);
     expect((await call(second.client, 'memory_session_pin', { sessionId: 'mcp_session', refresh: true })).value.releaseId).toBe(published.releaseId);

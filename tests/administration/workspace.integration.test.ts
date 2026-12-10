@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { execFileSync } from 'node:child_process';
 import { chmod, mkdtemp, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,10 +12,12 @@ import { release, revision } from '../contracts/fixtures.js';
 import { rotateCredential } from '../../src/domain/rotation.js';
 
 const roots: string[] = [];
-async function setup(backend: 'sqlite'|'git') {
+async function setup(backend: 'sqlite'|'git', withRemote = false) {
   const root = await mkdtemp(join(tmpdir(), 'workspace-admin-')); roots.push(root);
   const workspace = join(root, 'workspace');
-  const initialized = await initializeWorkspace(workspace, { projectId: 'project_1', backend });
+  const remote = join(root, 'origin.git');
+  if (withRemote) execFileSync('git', ['init', '--bare', remote], { stdio: 'pipe' });
+  const initialized = await initializeWorkspace(workspace, { projectId: 'project_1', backend, gitRemote: withRemote ? remote : undefined });
   const administrator = (await readFile(initialized.credentials.administrator, 'utf8')).trim();
   const agent = (await readFile(initialized.credentials.agent, 'utf8')).trim();
   const app = await openWorkspace(workspace);
@@ -22,13 +25,13 @@ async function setup(backend: 'sqlite'|'git') {
   finally { await app.close(); }
   const store = backend === 'sqlite'
     ? new SQLiteMemoryStore(join(workspace, 'memory.sqlite'))
-    : new GitMemoryStore({ repositoryPath: join(workspace, 'memory.git'), statePath: join(workspace, 'git-journal.sqlite') });
+    : new GitMemoryStore({ repositoryPath: join(workspace, 'memory.git'), statePath: join(workspace, 'git-journal.sqlite'), ...(withRemote && { remote: 'origin' }) });
   const publication = await store.publish({ requestId: 'workspace_backup', projectId: 'project_1', expectedHead: { releaseId: null, generation: 0 }, release, revisions: [revision] });
   expect(publication.ok).toBe(true); await store.close();
   const hooks = new Database(join(workspace, 'codex-hooks.sqlite'));
   hooks.exec('CREATE TABLE events(value TEXT); INSERT INTO events VALUES (\'guard-state\')'); hooks.close();
   await writeFile(join(workspace, 'operator-note.txt'), 'retained operational artifact\n', { mode: 0o600 });
-  return { root, workspace, backup: join(root, 'backup'), initialized, administrator, agent };
+  return { root, workspace, remote, backup: join(root, 'backup'), initialized, administrator, agent };
 }
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 
@@ -126,4 +129,30 @@ it('backs up the active rotated credential set and restores only the replacement
     await expect(app.execute(value.agent, { command: 'status' })).rejects.toMatchObject({ code: 'unauthenticated' });
     expect(await app.execute(nextAgent, { command: 'status' })).toMatchObject({ principal: { role: 'agent', subject: rotated.subject } });
   } finally { await app.close(); }
+});
+
+it('preserves the configured Git destination and refuses to restore over changed remote history', async () => {
+  const v = await setup('git', true);
+  const repo = join(v.workspace, 'memory.git');
+  const git = (repository: string, ...args: string[]) => execFileSync('git', ['-C', repository, ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+  const backup = { workspace: v.workspace, destination: v.backup, administratorCredential: v.administrator };
+  const restore = { workspace: v.workspace, source: v.backup, administratorCredential: v.administrator };
+  git(repo, 'remote', 'set-url', '--push', 'origin', join(v.root, 'other.git'));
+  await expect(backupWorkspace(backup)).rejects.toMatchObject({ code: 'integrity-error' });
+  git(repo, 'config', '--unset', 'remote.origin.pushurl');
+  const ref = 'refs/heads/memory/project_1';
+  const expected = git(v.remote, 'rev-parse', ref);
+  await backupWorkspace(backup);
+  await rm(v.workspace, { recursive: true });
+  git(v.remote, 'update-ref', '-d', ref);
+  await expect(restoreWorkspace(restore)).rejects.toMatchObject({ code: 'conflict' });
+  await expect(stat(v.workspace)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(git(v.remote, 'for-each-ref', ref)).toBe('');
+  git(v.remote, 'update-ref', ref, expected);
+  await restoreWorkspace(restore);
+  expect(git(repo, 'remote', 'get-url', '--push', 'origin')).toBe(v.remote);
+  expect(git(repo, 'rev-parse', ref)).toBe(expected);
+  const app = await openWorkspace(v.workspace);
+  try { expect(await app.execute(v.agent, { command: 'status' })).toMatchObject({ head: { releaseId: release.releaseId } }); }
+  finally { await app.close(); }
 });

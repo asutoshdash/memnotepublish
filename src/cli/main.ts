@@ -11,6 +11,7 @@ import { rotateCredential } from '../domain/rotation.js';
 import { backupWorkspace, restoreWorkspace } from '../administration/index.js';
 import { onboardProject, doctorProject, configureProjectHooks, addProjectNote } from '../project/onboarding.js';
 import { prepareProjectEvaluation, runProjectEvaluation, inspectProjectEvaluation } from '../project/evaluation.js';
+import { verifyProjectPublication } from '../project/verify-publication.js';
 
 const HELP = `memnote — local, human-reviewed agent memory
 
@@ -24,20 +25,21 @@ Common options:
   --help                  Show this help
 
 Workspace and examples:
-  init --project ID [--backend sqlite|git] [--policy FILE]
+  init --project ID [--backend sqlite|git] [--git-remote ENDPOINT] [--policy FILE]
   workspace backup --destination DIR
   workspace restore --source DIR
   example --out DIR --project ID
   status
 
 Real repository workflow:
-  project init --repo DIR --project ID [--backend sqlite|git] [--context LABEL ...]
+  project init --repo DIR --project ID [--backend sqlite|git] [--git-remote ENDPOINT] [--policy FILE] [--context LABEL ...]
   project doctor --credential-file FILE
   project hooks --credential-file AGENT_FILE [--apply]
   note add --title TEXT --experience TEXT --lesson TEXT --scope LABEL --source TEXT
-           [--note-id ID] [--prerequisite LABEL ...] [--exception TEXT ...]
+           [--note-id ID] [--source-run ID] [--prerequisite LABEL ...] [--exception TEXT ...]
   project evaluate prepare --candidate ID --version N --spec FILE --directory DIR [--simulated]
   project evaluate inspect --directory DIR
+  project verify-publication --directory DIR --release HASH
   project evaluate run --directory DIR --allow-real --confirm-budget --confirm-inputs
 
 Project setup makes no model calls. Hooks require review and trust in Codex /hooks.
@@ -65,6 +67,7 @@ Evaluation and review (reviewer credential required):
 Approved memory:
   releases list
   releases show --release HASH
+  releases bundle --release HASH
   rollback --release HASH --expected-release HASH|none --generation N --request ID --reason TEXT
   session start --session ID
   session refresh --session ID
@@ -96,9 +99,9 @@ const optionTypes = {
   release: { type: 'string' }, 'expected-release': { type: 'string' }, generation: { type: 'string' },
   session: { type: 'string' }, query: { type: 'string' }, context: { type: 'string', multiple: true }, budget: { type: 'string' },
   repo: { type: 'string' }, apply: { type: 'boolean' }, title: { type: 'string' }, experience: { type: 'string' },
-  lesson: { type: 'string' }, scope: { type: 'string' }, source: { type: 'string' }, 'note-id': { type: 'string' },
+  lesson: { type: 'string' }, scope: { type: 'string' }, source: { type: 'string' }, 'note-id': { type: 'string' }, 'source-run': { type: 'string' },
   prerequisite: { type: 'string', multiple: true }, exception: { type: 'string', multiple: true },
-  spec: { type: 'string' }, directory: { type: 'string' }, 'allow-real': { type: 'boolean' },
+  'git-remote': { type: 'string' }, spec: { type: 'string' }, directory: { type: 'string' }, 'allow-real': { type: 'boolean' },
   'confirm-budget': { type: 'boolean' }, 'confirm-inputs': { type: 'boolean' },
   note: { type: 'string', multiple: true }, role: { type: 'string' },
   destination: { type: 'string' },
@@ -151,14 +154,22 @@ function credentialFile(options: Options): string {
   return file;
 }
 
+async function workspaceSettings(options: Options) {
+  return InitializeWorkspace.parse({
+    projectId: required(options, 'project'), backend: options.backend ?? 'sqlite',
+    ...(options['git-remote'] === undefined ? {} : { gitRemote: options['git-remote'] }),
+    ...(options.policy === undefined ? {} : { policy: await jsonFile(options, 'policy') }),
+  });
+}
+
 async function projectCommand(key: string, workspace: string, options: Options): Promise<unknown> {
   switch (key) {
     case 'project init':
-      allow(options, ['repo', 'project', 'backend', 'context', 'query'], false);
-      if (options.backend && !['sqlite', 'git'].includes(options.backend)) throw new CliError('invalid-input', 'Choose sqlite or git storage.');
-      return onboardProject({ workspace, repository: required(options, 'repo'), projectId: required(options, 'project'),
-        backend: (options.backend ?? 'sqlite') as 'sqlite' | 'git', contexts: options.context ?? ['repository'],
-        ...(options.query === undefined ? {} : { query: options.query }) });
+      allow(options, ['repo', 'project', 'backend', 'git-remote', 'policy', 'context', 'query'], false);
+      return onboardProject({
+        ...await workspaceSettings(options), workspace, repository: required(options, 'repo'),
+        contexts: options.context ?? ['repository'], ...(options.query === undefined ? {} : { query: options.query }),
+      });
     case 'project doctor':
       allow(options, []);
       return doctorProject(workspace, credentialFile(options));
@@ -166,16 +177,20 @@ async function projectCommand(key: string, workspace: string, options: Options):
       allow(options, ['apply']);
       return configureProjectHooks(workspace, credentialFile(options), options.apply ?? false);
     case 'note add':
-      allow(options, ['title', 'experience', 'lesson', 'scope', 'source', 'note-id', 'prerequisite', 'exception']);
+      allow(options, ['title', 'experience', 'lesson', 'scope', 'source', 'source-run', 'note-id', 'prerequisite', 'exception']);
       return addProjectNote({ workspace, credentialFile: credentialFile(options), title: required(options, 'title'),
         experience: required(options, 'experience'), lesson: required(options, 'lesson'), scope: required(options, 'scope'),
-        source: required(options, 'source'), prerequisites: options.prerequisite ?? [], exceptions: options.exception ?? [],
+        source: required(options, 'source'),
+        ...(options['source-run'] === undefined ? {} : { sourceRunId: options['source-run'] }), prerequisites: options.prerequisite ?? [], exceptions: options.exception ?? [],
         ...(options['note-id'] === undefined ? {} : { noteId: options['note-id'] }) });
     case 'project evaluate prepare':
       allow(options, ['candidate', 'version', 'spec', 'directory', 'simulated']);
       return prepareProjectEvaluation({ workspace, credentialFile: credentialFile(options), candidateId: required(options, 'candidate'),
         expectedVersion: integer(options, 'version'), specFile: required(options, 'spec'), directory: required(options, 'directory'),
         simulated: options.simulated ?? false });
+    case 'project verify-publication':
+      allow(options, ['release', 'directory']);
+      return verifyProjectPublication({ workspace, credential: await credential(options), releaseId: required(options, 'release'), directory: required(options, 'directory') });
     case 'project evaluate inspect':
       allow(options, ['directory']);
       return inspectProjectEvaluation({ workspace, credentialFile: credentialFile(options), directory: required(options, 'directory') });
@@ -235,7 +250,7 @@ async function command(options: Options, words: string[]): Promise<ApplicationCo
     case 'approve': allow(options, ['candidate', 'version', 'reason']); value = { command: 'review.approve', ...candidateVersion(), reason: required(options, 'reason') }; break;
     case 'publish': allow(options, ['candidate', 'version', 'request']); value = { command: 'publish', ...candidateVersion(), requestId: required(options, 'request') }; break;
     case 'releases list': allow(options, []); value = { command: 'release.list' }; break;
-    case 'releases show': allow(options, ['release']); value = { command: 'release.show', releaseId: required(options, 'release') }; break;
+    case 'releases show': case 'releases bundle': allow(options, ['release']); value = { command: key === 'releases bundle' ? 'release.bundle' : 'release.show', releaseId: required(options, 'release') }; break;
     case 'rollback': { allow(options, ['release', 'expected-release', 'generation', 'request', 'reason']); const expected = required(options, 'expected-release'); value = { command: 'rollback', targetReleaseId: required(options, 'release'), expectedHead: { releaseId: expected === 'none' ? null : expected, generation: integer(options, 'generation') }, requestId: required(options, 'request'), reason: required(options, 'reason') }; break; }
     case 'session start': case 'session refresh': allow(options, ['session']); value = { command: 'session.pin', sessionId: required(options, 'session'), refresh: key === 'session refresh' }; break;
     case 'retrieve': allow(options, ['session', 'query', 'context', 'budget']); value = { command: 'retrieve', sessionId: required(options, 'session'), query: required(options, 'query'), applicabilityContext: options.context ?? [], tokenBudget: integer(options, 'budget', 2000) }; break;
@@ -254,8 +269,8 @@ async function main() {
   if (key.startsWith('project ') || key === 'note add') value = await projectCommand(key, workspace, options);
   else if (key === 'example') value = await example(options);
   else if (key === 'init') {
-    allow(options, ['project', 'backend', 'policy'], false);
-    value = await initializeWorkspace(workspace, InitializeWorkspace.parse({ projectId: required(options, 'project'), backend: options.backend ?? 'sqlite', ...(options.policy === undefined ? {} : { policy: await jsonFile(options, 'policy') }) }));
+    allow(options, ['project', 'backend', 'policy', 'git-remote'], false);
+    value = await initializeWorkspace(workspace, await workspaceSettings(options));
   } else if (key === 'workspace backup') {
     allow(options, ['destination']);
     value = await backupWorkspace({ workspace, destination: required(options, 'destination'), administratorCredential: await credential(options) });

@@ -10,7 +10,7 @@ const unique = (items: string[]) => new Set(items).size === items.length;
 export const Role = z.enum(['agent', 'reviewer', 'administrator']);
 // Constructed by authentication, NEVER accepted from request bodies.
 export const Principal = z.strictObject({ subject: Id, role: Role, projects: z.array(Id).min(1) });
-export const Evidence = z.strictObject({ source: Text, digest: Digest.nullable(), verification: z.enum(['unverified', 'verified', 'contradicted']), observedAt: Timestamp });
+export const Evidence = z.strictObject({ source: Text, sourceRunId: Id.optional(), digest: Digest.nullable(), verification: z.enum(['unverified', 'verified', 'contradicted']), observedAt: Timestamp });
 export const Applicability = z.strictObject({ scope: Text, prerequisites: Labels, exceptions: Labels });
 export const NoteContent = z.strictObject({
   noteId: Id, projectId: Id, kind: z.enum(['lesson', 'procedure', 'decision', 'pitfall']),
