@@ -2,34 +2,37 @@
 
 AI agents often lose useful corrections when a session ends, rediscover established knowledge, or repeat an earlier mistake. Saving every transcript does not solve that problem: a future agent still cannot tell which lesson is correct, where it applies, or whether following it actually helps.
 
-Memnote turns agent experience into **reviewed, versioned notes**. Agents propose lessons, and humans decide what to publish after reviewing the evidence. Memnote’s goal ends when the approved notes are available in an immutable release. Each user or calling service decides whether and how to use them.
-
-The [product specification](docs/product-spec.md) defines the review workflow and release requirements. After publication, [verify a release by ID](docs/product-spec.md#verifying-a-real-publication) against its evaluation evidence and reviewer approval.
+Memnote publishes lessons from agent runs as **immutable, versioned notes**. Each note carries its source and conditions of use. Publication is complete when the release ID resolves to the exact note revisions in the evaluated candidate. Each user or calling service decides how to use those notes. [Product specification](docs/product-spec.md)
 
 ## How notes are published
 
+The diagrams show the target workflow. An eligible evaluation makes a candidate ready to publish. Publication starts only when a caller requests it.
+
 ```mermaid
 flowchart TD
-    experience["Agent proposes a lesson from a run"] --> draft["Save a draft with its source and scope"]
-    draft --> evals["Compare baseline and candidate on frozen tasks"]
-    evals --> gate{"Does the evidence meet project policy?"}
-    gate -->|No| hold["Keep the current release"]
-    gate -->|Yes| review{"Does the reviewer approve this version?"}
-    review -->|Request edits| draft
-    review -->|Reject| hold
-    review -->|Approve| publish["Reviewer publishes an immutable release"]
+    run["Record the task, actual reply and outcome"] --> lesson{"A lesson worth saving?"}
+    lesson -->|No| finish["Finish the run"]
+    lesson -->|Yes| draft["Save a versioned draft with its source and scope"]
+    draft --> evaluate["Evaluate this version on frozen held-out tasks"]
+    evaluate --> gate{"Does the report meet project policy?"}
+    gate -->|No| hold["Record the reasons and keep the current release"]
+    gate -->|Yes| ready["Candidate ready to publish"]
+    ready -->|Edit| draft
+    ready -->|Explicit publish request| publish["Recheck the version and eligibility, then publish"]
+    publish --> receipt["Return a receipt after storage confirms"]
+    receipt --> verify["Read by release ID and verify the exact note revisions"]
 ```
 
-1. **Capture an experience.** An agent records what happened, the lesson, its source, scope, prerequisites, and exceptions.
-2. **Evaluate the candidate.** The same frozen tasks run without the candidate and with it while the agent configuration stays fixed.
-3. **Review the evidence.** A human sees correctness, regressions, cost, uncertainty, provenance, and the exact proposed text.
-4. **Publish an immutable release.** Only reviewer credentials can approve and publish. Agent credentials cannot.
-
-A reviewer can correct a published note in a subsequent release or roll back the active release while preserving its history.
+1. **Capture a lesson.** Keep the source run, observed outcome, scope, prerequisites and exceptions with the draft. A run can finish without producing a note.
+2. **Evaluate the candidate.** Freeze the candidate version, held-out tasks, grading rules, policy and agent configuration. An edit creates a new version that needs its own evaluation.
+3. **Request publication.** Identify the eligible candidate version and supply a stable request ID. Memnote checks the evidence and expected active release before writing to SQLite or Git. A configured Git remote must confirm the push.
+4. **Verify the release.** Repeat the same request to recover the original receipt. Use its release ID to compare the manifest and stored revisions with the evaluated snapshot, including provenance and applicability. [Publication acceptance](docs/product-spec.md#publication-acceptance)
 
 ## What works today
 
-The repository contains a local TypeScript implementation with:
+**Implementation status.** The current service and dashboard still require a separate approval before publication. Removing that gate is pending. The diagrams describe the revised specification.
+
+The local TypeScript implementation includes:
 
 - authoritative **SQLite and Git** memory backends with immutable revisions and releases;
 - an authenticated domain for drafting, evaluation, review, publication, retrieval, tracing, and rollback;
@@ -38,7 +41,7 @@ The repository contains a local TypeScript implementation with:
 - frozen paired evaluations, a separately gated Responses API runner, and explicit cost/input consent;
 - persistent onboarding for a real Git repository, including project diagnostics and hook proposals.
 
-A live OpenAI Responses API run generated a lesson from a synthetic repository’s passing tests and failing build. Memnote saved the lesson as a SQLite draft, and the reviewer CLI read it back. Evaluation, publication, and later-session use are still pending for this draft. [Sandbox run record](docs/progress.md#current-state)
+A live OpenAI Responses API run generated a lesson from a synthetic repository’s passing tests and failing build. Memnote saved the lesson as a SQLite draft, and the reviewer CLI read it back. Evaluation and publication are still pending for this draft. [Sandbox run record](docs/progress.md#current-state)
 
 ## Try the Maple Street Library desk
 
@@ -46,16 +49,11 @@ Run `npm run demo:library` after `npm ci`. A scripted desk agent handles a renew
 
 ## Run the HR scheduling sandbox
 
-For automatic dashboard sign-in, start the local server with the workspace credential file:
+Start the local dashboard for the selected workspace and open its printed URL. The target dashboard opens directly to the publication queue. Builds that show a connection screen require the workspace credential file.
 
 ```sh
-npm run dashboard -- --workspace "$MEMNOTE_WORKSPACE" --port 43126 \
-  --dashboard-credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token"
+npm run dashboard -- --workspace "$MEMNOTE_WORKSPACE" --port 43126
 ```
-
-On Windows with WSL, add `--dashboard-windows-confirm` to the command to connect from the dashboard URL. In a fresh browser, click **Connect this browser** and enter the six digits from the page into the Windows confirmation dialog. That browser remembers the workspace.
-
-Alternatively, open the private `open-dashboard.html` file generated in that workspace. The browser remembers this workspace connection for refreshes and new tabs at the same address. **Disconnect** forgets the pairing in that browser. Treat the launcher file as private because it grants the selected credential’s permissions.
 
 Open **Agents → Runs** in the local dashboard. Choose **Dashboard request** or **Employee onboarding event**, and launch the preset assignment. The scripted demo runs offline. Each run gets its own synthetic calendar. After a booking conflict, watch the next availability check, inspect the booked event, and follow the captured note into Review.
 
@@ -70,7 +68,7 @@ Alternatively, pass `--hr-openai-key-file /path/to/private/key`. Select **OpenAI
 
 ## Try Memnote on a real project
 
-The local workflow is ready to explore: capture project knowledge, review it, evaluate it, publish an approved release, and retrieve it in a later session. Start with the demo below to see how the workflow fits together, then connect a low-risk repository and decide which lessons are useful for your team.
+The local demo captures a lesson, evaluates a candidate and exercises publication with synthetic evidence. Use a low-risk repository to try the same steps with your own project.
 
 An early exploratory filesystem benchmark showed higher observed correctness with candidate memory (**32/36**, compared with **6/36** without memory) and no new critical regressions. Its conservative task-level interval still included possible quality loss, so this is encouraging early evidence—not proof that memory benefits every task or repository. Memnote keeps uncertain candidates unpublished.
 
@@ -87,34 +85,32 @@ npm run demo:cuj
 
 Add `-- --backend git` to exercise Git instead of SQLite. The demo runs one isolated journey from capture through review, publication, later delivery, revision, refresh, and rollback. It uses synthetic evidence in a disposable private workspace, makes no model calls, installs no hooks, and does not prove memory benefit.
 
-The sequence shows publication followed by an example of a caller choosing to retrieve notes.
+The sequence below follows one eligible candidate through the specified publication and verification steps.
 
 ```mermaid
 sequenceDiagram
-    participant A as First agent session
-    participant M as Local Memnote service
-    participant R as Human reviewer
-    participant S as Memory backend (SQLite or Git)
-    participant B as Later agent session
-    A->>M: Submit lesson with provenance and scope
-    R->>M: Freeze the evaluation plan for this draft
-    R->>M: Submit paired results for the frozen tasks
-    M-->>R: Show evidence and exact draft version
-    R->>M: Approve the version and request publication
-    M->>S: Publish approved revisions and release manifest
-    S-->>M: Confirm publication
-    M-->>R: Return published release ID
-    opt Caller requests notes
-        B->>M: Start session
-        M-->>B: Return pinned release ID
-        B->>M: Retrieve notes for the current task
-        M->>M: Filter by scope, apply budget, and record delivery
-        M-->>B: Return applicable notes with their provenance
-    end
-    opt Reviewer rolls back to an earlier release
-        R->>M: Select a previously approved release
-        M->>S: Restore it as the active release
-        Note over M,B: The open session keeps its pin until an explicit refresh.
+    participant C as Caller
+    participant M as Memnote
+    participant S as SQLite or Git
+    C->>M: Submit lesson with source run and scope
+    M-->>C: Candidate ID and version
+    C->>M: Freeze comparison and record paired results
+    M-->>C: Evaluation report for this version
+    C->>M: Publish candidate ID and version with request ID
+    M->>M: Recheck candidate, report and expected active release
+    alt Stale version or ineligible report
+        M-->>C: Return reason and leave release unchanged
+    else Eligible version
+        M->>M: Persist publication intent
+        M->>S: Store manifest and exact note revisions
+        S-->>M: Confirm publication including any configured Git push
+        M-->>C: Return receipt with release ID
+        C->>M: Retry identical request with same ID
+        M-->>C: Return original receipt
+        C->>M: Verify release by ID against evaluated snapshot
+        M->>S: Read manifest and note revisions
+        S-->>M: Return stored release contents
+        M-->>C: Return comparison result
     end
 ```
 
@@ -161,10 +157,10 @@ Continue in the same [step-by-step guide](docs/real-project-guide.md) to:
 
 ## Why the design is cautious
 
-- **Agents propose; humans publish.** The backend enforces role and project boundaries.
-- **Evidence binds to exact content.** Editing a candidate invalidates approval and affected evaluation evidence.
+- **Publication is explicit.** A qualifying report makes its candidate version eligible for a publish request.
+- **Evidence binds to exact content.** Editing a candidate invalidates its evaluation plan and report.
 - **Published history is immutable.** Releases use deterministic identities and retain provenance.
-- **Git publication is not an ordinary commit.** Approved manifests define memory; configured pushes must succeed before publication succeeds.
+- **Git publication is not an ordinary commit.** Published manifests identify the exact revisions, and configured pushes must succeed before publication succeeds.
 - **Inconclusive means no change.** Missing costs remain unavailable, thresholds are fixed before results, and synthetic runs are never reported as model benefit.
 - **Sessions consume exact releases.** Refreshes are explicit, retrieval is budgeted, and delivery is traced separately from use or causal benefit.
 
