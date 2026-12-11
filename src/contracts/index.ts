@@ -1,3 +1,5 @@
+import { canonicalJson } from './canonical-json.js';
+export { canonicalJson } from './canonical-json.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
@@ -27,12 +29,21 @@ export const Candidate = z.strictObject({ schemaVersion: z.literal(1), candidate
 });
 export const EvaluationBinding = z.strictObject({ candidateDigest: Digest, suiteDigest: Digest, agentConfigDigest: Digest, policyDigest: Digest });
 export const Approval = z.strictObject({ reviewer: Id, candidateDigest: Digest, evaluationDigest: Digest, binding: EvaluationBinding, approvedAt: Timestamp, reason: Text });
-export const ReleaseManifest = z.strictObject({ schemaVersion: z.literal(1), projectId: Id, parentReleaseId: Digest.nullable(),
-  candidateDigest: Digest, evaluationDigest: Digest, approval: Approval,
+const manifestFields = {
+  projectId: Id, parentReleaseId: Digest.nullable(), candidateDigest: Digest, evaluationDigest: Digest,
   notes: z.array(z.strictObject({ noteId: Id, revisionId: Digest })).max(10000), createdAt: Timestamp,
-}).superRefine((v, ctx) => {
+};
+// Historical releases retain their original canonical bytes and release IDs.
+export const ReleaseManifest = z.discriminatedUnion('schemaVersion', [
+  z.strictObject({ schemaVersion: z.literal(1), ...manifestFields, approval: Approval }),
+  z.strictObject({ schemaVersion: z.literal(2), ...manifestFields, evaluationBinding: EvaluationBinding }),
+]).superRefine((v, ctx) => {
   if (!unique(v.notes.map(n => n.noteId))) ctx.addIssue({ code: 'custom', message: 'Duplicate notes' });
-  if (v.candidateDigest !== v.approval.candidateDigest || v.candidateDigest !== v.approval.binding.candidateDigest || v.evaluationDigest !== v.approval.evaluationDigest) ctx.addIssue({ code: 'custom', message: 'Approval binding mismatch' });
+  if (v.schemaVersion === 1) {
+    if (v.candidateDigest !== v.approval.candidateDigest || v.candidateDigest !== v.approval.binding.candidateDigest || v.evaluationDigest !== v.approval.evaluationDigest) ctx.addIssue({ code: 'custom', message: 'Approval binding mismatch' });
+  } else if (v.evaluationBinding.candidateDigest !== v.candidateDigest) {
+    ctx.addIssue({ code: 'custom', message: 'Evaluation binding mismatch' });
+  }
 });
 export const Release = z.strictObject({ releaseId: Digest, manifest: ReleaseManifest });
 export const ProjectPolicy = z.strictObject({ schemaVersion: z.literal(1), criticalFailureDefinition: Text,
@@ -89,17 +100,6 @@ export type PublishRequest = z.infer<typeof PublishRequest>;
 export type PublishReceipt = z.infer<typeof PublishReceipt>;
 export type PortableSnapshot = z.infer<typeof PortableSnapshot>;
 
-/** Canonical JSON v1: sorted object keys, preserved array order, finite JSON values only. */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
-  if (typeof value === 'number' && Number.isFinite(value)) return JSON.stringify(value);
-  if (Array.isArray(value)) return '[' + Array.from(value, canonicalJson).join(',') + ']';
-  if (typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype) {
-    const record = value as Record<string, unknown>;
-    return '{' + Object.keys(record).sort().map(k => JSON.stringify(k) + ':' + canonicalJson(record[k])).join(',') + '}';
-  }
-  throw new TypeError('Expected a finite JSON value');
-}
 export function digest(value: unknown): string { return createHash('sha256').update(canonicalJson(value)).digest('hex'); }
 export function revisionDigest(revision: Omit<Revision, 'revisionId'>): string { return digest(revision); }
 export function validateRevision(value: unknown): Revision {

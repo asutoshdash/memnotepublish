@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { digest } from '../contracts/index.js';
 import { hrPersona, hrTask, type HrDraftInput, type HrRun, type HrStep } from '../contracts/hr.js';
-import { DomainError, openWorkspace, authenticateWorkspace } from '../domain/index.js';
+import { DomainError, openWorkspace, authenticateWorkspace, type WorkspaceAccess } from '../domain/index.js';
 import { safeTransportFailure } from '../transports/common.js';
 import { executeHrRun, HrRunnerError } from './runner.js';
 
@@ -54,7 +54,7 @@ export class HrRuns {
     }).immediate();
   }
 
-  async command(token:string, input:unknown) {
+  async command(token:WorkspaceAccess, input:unknown) {
     try {
       const principal = authenticateWorkspace(this.db, this.projectId, token);
       const cmd = commandSchema.parse(input);
@@ -68,7 +68,7 @@ export class HrRuns {
         if (!row) throw new DomainError('not-found','Sandbox run not found.');
         return {ok:true as const,value:decode(row)};
       }
-      if (!['reviewer','administrator'].includes(principal.role)) throw new DomainError('forbidden','A human workspace credential is required to start a sandbox run.');
+      if (!['reviewer','administrator'].includes(principal.role)) throw new DomainError('forbidden','A human reviewer or administrator credential is required to start a sandbox run.');
       const binding = digest(cmd);
       const requestKey = digest([principal.subject,cmd.requestId]);
       const task = cmd.source === 'onboarding' ? hrTask : cmd.task;

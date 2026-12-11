@@ -8,6 +8,10 @@ W67–W69 cover read-only publication verification against the frozen Responses 
 
 W73–W75 cover the Maple Street Library reference checker, task capture, optional source-linked draft submission, and independent review. The [reference project](../examples/maple-library-desk/README.md) documents the runnable example and the conditions for a real evaluation.
 
+W76–W78 add the dashboard publication queue, candidate workflow, offline feasibility planner, receipt confirmation, and exact release readback.
+
+W87 implements project selection by ID across the dashboard, CLI, HTTP service and agent adapters. Existing installations can register their records in place. Evaluations have IDs for inspection, execution and verification.
+
 ## Original work packages
 
 The authoritative task/dependency board is [orchestration/tasks.json](../orchestration/tasks.json). W00–W07 and W17 are implemented with independent review. W19/W20 decomposed transports, W22 integrated dashboard serving/builds/demos, and W23 reviewed W06/W07/W22. The current working tree implements the remaining workspace administration and complete W08 v4 harness. Codex CLI 0.169's generated schema now supplies thread-scoped backend usage grouped by executed model; the adapter binds that evidence to a fresh one-turn thread, exact model/configuration and matching positive token totals. This source path is reviewed but has not been exercised by a real turn. W08 remains incomplete pending separately authorized SQLite/Git evidence and human publication/rollback gates. Synthetic checks do not demonstrate model benefit. See docs/progress.md for the tested checkpoint and limitations.

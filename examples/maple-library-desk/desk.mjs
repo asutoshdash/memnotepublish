@@ -14,7 +14,7 @@ const outputSchema = {
 const commands = {
   begin: ['case', 'runs'],
   finish: ['runs', 'run', 'reply', 'origin'],
-  propose: ['runs', 'run', 'lesson', 'workspace', 'credential-file', 'memnote-cli'],
+  propose: ['runs', 'run', 'lesson', 'credential-file', 'memnote-cli'],
 };
 const hash = value => createHash('sha256').update(value).digest('hex');
 const load = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -120,26 +120,33 @@ function proposeLocked(args, directory, fd) {
   const result = load(join(directory, 'result.json'));
   if (start.runId !== args.run || result.runId !== args.run) throw new Error('Run identity mismatch.');
   const lesson = lessonFields(load(args.lesson));
-  const workspace = realpathSync(args.workspace);
+  const selector = args.workspace
+    ? ['--workspace', realpathSync(args.workspace)]
+    : ['--project', args.project ?? process.env.MEMNOTE_PROJECT ?? 'default'];
   const cli = (...options) => JSON.parse(execFileSync(process.execPath, [resolve(args['memnote-cli']), ...options,
-    '--workspace', workspace, '--credential-file', resolve(args['credential-file']), '--json'],
+    ...selector, '--credential-file', resolve(args['credential-file']), '--json'],
     { stdio: ['ignore', 'pipe', 'pipe', fd], encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })).value;
   const noteId = 'maple_' + args.run;
   const source = 'maple-library-desk/' + args.run;
   const experience = JSON.stringify({ origin: result.origin, question: start.agentInput.question, loan: start.agentInput.loan,
     reply: result.rawReply.slice(0, 4096), replyTruncated: result.rawReply.length > 4096, replyDigest: hash(result.rawReply), expected: result.expected, outcome: result.outcome,
     caseDigest: start.caseDigest, policyRevision: start.policyRevision, policyDigest: start.policyDigest });
-  const intent = { runId: args.run, workspace, lessonDigest: hash(JSON.stringify(lesson)), resultDigest: hash(JSON.stringify(result)) };
   const status = cli('status');
   if (status.principal.role !== 'agent') throw new Error('Use the agent credential to propose this draft.');
   const intentPath = join(directory, 'proposal-intent.json');
   const previous = optionalRecord(intentPath);
+  // Older intents bind the original store path. Only accept them for that store.
+  const legacyStore = args.workspace ? selector[1] : dirname(dirname(realpathSync(args['credential-file'])));
+  const target = previous?.workspace
+    ? { workspace: legacyStore }
+    : { projectId: status.projectId, agent: status.principal.subject };
+  const intent = { runId: args.run, ...target, lessonDigest: hash(JSON.stringify(lesson)), resultDigest: hash(JSON.stringify(result)) };
   const receipt = optionalRecord(join(directory, 'proposal.json'));
   if (receipt) {
     if (!isDeepStrictEqual(previous, intent)) throw new Error('A different proposal was already submitted for this run.');
     return receipt;
   }
-  if (previous && previous.workspace !== workspace) throw new Error('Recover the original proposal in its workspace.');
+  if (previous && (previous.workspace !== target.workspace || previous.projectId !== target.projectId || previous.agent !== target.agent)) throw new Error('Recover the original proposal in its project.');
   const candidates = cli('draft', 'list').map(record => record.candidate)
     .filter(candidate => candidate.revisions.some(({ content }) => content.noteId === noteId));
   let submitted;
@@ -177,7 +184,8 @@ try {
   const [command, ...argv] = process.argv.slice(2);
   if (!Object.hasOwn(commands, command)) throw new Error('Usage: node desk.mjs begin|finish|propose [options]');
   const required = commands[command];
-  const { values } = parseArgs({ args: argv, options: Object.fromEntries(required.map(key => [key, { type: 'string' }])) });
+  const { values } = parseArgs({ args: argv, options: Object.fromEntries([...required, ...(command === 'propose' ? ['project', 'workspace'] : [])].map(key => [key, { type: 'string' }])) });
+  if (values.project && values.workspace) throw new Error('Supply only one project selector.');
   if (required.some(key => !values[key])) throw new Error('Required options: ' + required.map(key => '--' + key).join(' '));
   const result = { begin, finish, propose }[command](values);
   console.log(JSON.stringify(result));

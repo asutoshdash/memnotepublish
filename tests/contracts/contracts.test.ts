@@ -16,6 +16,14 @@ describe('content identity and untrusted input', () => {
     expect(() => validateRevision({ ...revision, content: { ...revision.content, lesson: 'Changed' } })).toThrow();
     expect(() => validateRelease({ ...release, manifest: { ...manifest, createdAt: '2026-11-13T00:00:00Z' } })).toThrow();
   });
+  it('validates evidence-bound releases and preserves legacy manifest IDs', () => {
+    const { approval, ...fields } = manifest;
+    const current = { ...fields, schemaVersion: 2, evaluationBinding: approval.binding };
+    expect(validateRelease({ releaseId: digest(current), manifest: current }).manifest).toEqual(current);
+    expect(ReleaseManifest.safeParse({ ...current, candidateDigest: hash }).success).toBe(false);
+    expect(ReleaseManifest.safeParse({ ...current, approval }).success).toBe(false);
+    expect(validateRelease(release).releaseId).toBe(release.releaseId);
+  });
   it('rejects schema extensions and credential claims in bodies', () => {
     expect(Candidate.safeParse({ ...candidate, approved: true }).success).toBe(false);
     expect(PublishRequest.safeParse({ requestId: 'r', projectId: 'project_1', expectedHead: { releaseId: null, generation: 0 }, release, revisions: [revision], role: 'reviewer' }).success).toBe(false);

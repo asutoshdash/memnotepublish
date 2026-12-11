@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -13,11 +14,11 @@ const { values } = parseArgs({ options: { backend: { type: 'string', default: 's
 assert.ok(['sqlite', 'git'].includes(values.backend), 'Backend must be sqlite or git');
 mkdirSync(join(root, '.local'), { recursive: true });
 const directory = values.directory ? resolve(values.directory) : mkdtempSync(join(root, '.local', `transports-${values.backend}-`));
-const workspace = join(directory, 'workspace');
+const projectId = 'transport-demo-' + randomUUID();
 const examples = join(directory, 'examples');
 const cliEntry = join(root, 'dist/cli/main.js');
 function cli(args, credential) {
-  const child = spawnSync(process.execPath, [cliEntry, ...args, '--workspace', workspace, '--json', ...(credential ? ['--credential-file', credential] : [])], { encoding: 'utf8', timeout: 30000 });
+  const child = spawnSync(process.execPath, [cliEntry, ...args, '--project', projectId, '--json', ...(credential ? ['--credential-file', credential] : [])], { encoding: 'utf8', timeout: 30000 });
   if (child.error) throw child.error;
   assert.equal(child.status, 0, `CLI failed: ${child.stderr}`);
   const result = JSON.parse(child.stdout);
@@ -30,13 +31,13 @@ let client;
 let transport;
 try {
   console.log(`CLI + HTTP + MCP walkthrough (${values.backend}); synthetic note, no model calls or publication.`);
-  const init = cli(['init', '--project', 'transport_demo', '--backend', values.backend]);
-  cli(['example', '--project', 'transport_demo', '--out', examples]);
+  const init = cli(['init', '--backend', values.backend]);
+  cli(['example', '--out', examples]);
   const note = JSON.parse(readFileSync(join(examples, 'note.json'), 'utf8'));
   const draft = cli(['draft', 'add', '--file', join(examples, 'note.json')], init.credentials.agent);
   const candidateId = draft.candidate.candidateId;
   show('1. Note submitted through CLI', note);
-  server = await startHttpServer({ workspace, port: 0 });
+  server = await startHttpServer({ projectId, port: 0 });
   const agentToken = readFileSync(init.credentials.agent, 'utf8').trim();
   const reviewerToken = readFileSync(init.credentials.reviewer, 'utf8').trim();
   async function http(command, token = agentToken) {
@@ -50,12 +51,13 @@ try {
   assert.equal(read.status, 200);
   assert.deepEqual(read.result.value.candidate.revisions[0].content, note);
   console.log('2. HTTP returned the same persisted note.');
-  const denied = await http({ command: 'review.approve', candidateId, expectedVersion: 1, reason: 'Walkthrough role check' });
+  const denied = await http({ command: 'publish', candidateId, expectedVersion: 1, requestId: 'role_check' });
   assert.equal(denied.status, 403);
   assert.equal(denied.result.error.code, 'forbidden');
   show('Agent approval denied over HTTP', denied.result);
 
-  transport = new StdioClientTransport({ command: process.execPath, args: [join(root, 'dist/mcp/main.js'), '--workspace', workspace, '--credential-file', init.credentials.agent], stderr: 'pipe' });
+  const storageEnv = Object.fromEntries(['XDG_DATA_HOME', 'LOCALAPPDATA'].filter(key => process.env[key]).map(key => [key, process.env[key]]));
+  transport = new StdioClientTransport({ env: storageEnv, command: process.execPath, args: [join(root, 'dist/mcp/main.js'), '--project', projectId, '--credential-file', init.credentials.agent], stderr: 'pipe' });
   // Drain diagnostics without printing private paths or credentials.
   transport.stderr?.on('data', () => {});
   client = new Client({ name: 'memnote-walkthrough', version: '0.1.0' });
@@ -72,14 +74,14 @@ try {
   assert.equal(saved.candidate.version, 2);
   assert.deepEqual(saved.candidate.revisions[0].content, editedNote);
   show('4. Actual saved note after MCP edit, read back through CLI', saved.candidate.revisions[0].content);
-  const blocked = await http({ command: 'review.approve', candidateId, expectedVersion: 2, reason: 'Walkthrough evidence check' }, reviewerToken);
+  const blocked = await http({ command: 'publish', candidateId, expectedVersion: 2, requestId: 'evidence_check' }, reviewerToken);
   assert.equal(blocked.result.error.code, 'evidence-insufficient');
-  show('5. Reviewer approval blocked without qualifying evidence', blocked.result);
+  show('5. Publication blocked without qualifying evidence', blocked.result);
   const status = cli(['status'], init.credentials.agent);
   assert.equal(status.head.releaseId, null);
-  console.log(`\nWalkthrough passed. Workspace retained: ${workspace}`);
+  console.log(`\nWalkthrough passed. Project: ${projectId}`);
   console.log(`Candidate: ${candidateId}; version: 2; no release published.`);
-  console.log('Inspect using memnote draft show with the candidate above, --workspace and --credential-file.');
+  console.log('Inspect using memnote draft show with the candidate above, --project and --credential-file.');
   console.log(`Reviewer credential file: ${init.credentials.reviewer}`);
 } finally {
   await client?.close();

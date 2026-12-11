@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
@@ -14,7 +14,7 @@ const local = join(root, '.local');
 await mkdir(local, { recursive: true, mode: 0o700 });
 const directory = await mkdtemp(join(local, 'maple-library-'));
 const repository = join(directory, 'maple-library-desk');
-const workspace = join(directory, 'workspace');
+const projectId = basename(directory);
 const runs = join(directory, 'runs');
 const desk = join(repository, 'desk.mjs');
 
@@ -36,8 +36,8 @@ run('git', ['-c', 'user.name=Maple Street Library Demo', '-c', 'user.email=maple
   '-c', 'commit.gpgSign=false', 'commit', '-qm', 'Add circulation policy, development cases and checker']);
 run(process.execPath, ['--test', 'check.test.mjs']);
 
-const provision = json(cli, ['project', 'init', '--workspace', workspace, '--repo', repository,
-  '--project', 'maple-library-desk', '--backend', values.backend, '--context', 'print-book-renewals', '--json']).value;
+const provision = json(cli, ['project', 'init', '--project', projectId, '--repo', repository,
+  '--backend', values.backend, '--context', 'print-book-renewals', '--json']).value;
 const started = json(desk, ['begin', '--case', 'cases/cancelled-hold.json', '--runs', runs]);
 
 // This intentionally flawed scripted desk agent mistakes a cancelled hold for an active one.
@@ -64,14 +64,18 @@ await writeFile(lessonFile, JSON.stringify({
   exceptions: ['An active hold from another reader blocks renewal.', 'A borrower with no renewals left must return the book.'],
 }), { flag: 'wx', mode: 0o600 });
 const proposed = json(desk, ['propose', '--runs', runs, '--run', started.runId, '--lesson', lessonFile,
-  '--workspace', workspace, '--credential-file', provision.credentials.agent, '--memnote-cli', cli]);
-const draft = json(cli, ['draft', 'show', '--workspace', workspace, '--credential-file', provision.credentials.reviewer,
+  '--project', projectId, '--credential-file', provision.credentials.agent, '--memnote-cli', cli]);
+const draft = json(cli, ['draft', 'show', '--project', projectId, '--credential-file', provision.credentials.reviewer,
   '--candidate', proposed.candidateId, '--json']).value;
 if (draft.status !== 'draft' || !draft.candidate.revisions.some(revision =>
   revision.content.evidence.some(evidence => evidence.sourceRunId === started.runId))) {
   throw new Error('Reviewer readback failed to find the source-linked draft.');
 }
 console.log('Recorded development run:', started.runId);
+console.log('Memnote project:', projectId);
+console.log('Agent credential file:', provision.credentials.agent);
+console.log('Reviewer credential file:', provision.credentials.reviewer);
+console.log('Open the project with: npm run dashboard -- --project ' + projectId);
 console.log('Reviewable draft:', proposed.candidateId);
 console.log('Lesson:', draft.candidate.revisions[0].content.lesson);
-console.log('This offline example uses a scripted agent. Evaluation and human publication are separate steps.');
+console.log('This offline example uses a scripted agent. A qualifying evaluation and an explicit publish request are required to release the draft.');

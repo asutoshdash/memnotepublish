@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { digest } from '../../src/contracts/index.js';
 
-type Fixture = { url: string; workspace: string; credentials: { reviewer: string; agent: string } };
+type Fixture = { url: string; projectId: string; credentials: { reviewer: string; agent: string } };
 const fixture = (backend: string): Fixture => JSON.parse(readFileSync('.local/dashboard-e2e.json', 'utf8'))[backend];
 const runner = { adapter: 'synthetic-browser-fixture', runnerVersion: '1', model: 'not-a-model', instructionsDigest: digest('instructions'), toolsDigest: digest('tools'), agentConfigDigest: digest('config') };
 const suite = { suiteId: 'synthetic_browser_suite', frozenAt: '2026-01-01T00:00:00.000Z', tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, taskOrigin: { kind: 'constructed-case' }, inputDigest: digest(`input_${i}`), graderDigest: digest(`grader_${i}`) })) };
@@ -11,8 +11,9 @@ async function api(config: Fixture, command: object, role: 'reviewer' | 'agent' 
   const response = await fetch(`${config.url}/v1/commands`, { method: 'POST', headers: { Authorization: `Bearer ${readFileSync(config.credentials[role], 'utf8').trim()}`, 'Content-Type': 'application/json', 'X-Memnote-Request': '1' }, body: JSON.stringify(command) });
   const result = await response.json(); expect(result.ok).toBe(true); return result.value;
 }
-async function connect(page: Page, config: Fixture, role: 'reviewer' | 'agent' = 'reviewer') {
-  await page.goto(config.url); await page.getByLabel('Credential file').setInputFiles(config.credentials[role]); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.getByText('Connected as')).toBeVisible();
+async function connect(page: Page, config: Fixture) {
+  await page.goto(config.url);
+  await expect(page.getByRole('heading', { name: 'Publication queue' })).toBeVisible();
 }
 async function createNote(page: Page, noteId: string, title: string) {
   await page.getByRole('button', { name: 'Memory', exact: true }).click(); await page.getByRole('button', { name: 'Add a human note', exact: true }).click();
@@ -22,14 +23,14 @@ async function createNote(page: Page, noteId: string, title: string) {
   await form.getByLabel('Lesson *', { exact: true }).fill('Resolve paths from the test file.');
   await form.getByLabel('Applicability scope *', { exact: true }).fill('repository-tests');
   await form.getByLabel('Provenance *', { exact: true }).fill('Synthetic browser fixture, not real model evidence.');
-  await form.getByLabel('Evidence JSON *', { exact: true }).fill(JSON.stringify([{ source: 'synthetic:browser', digest: null, verification: 'unverified', observedAt: '2026-01-01T00:00:00.000Z' }]));
+  await form.getByLabel('Evidence JSON *', { exact: true }).fill(JSON.stringify([{ source: 'synthetic:browser', sourceRunId: 'source_' + noteId, digest: null, verification: 'unverified', observedAt: '2026-01-01T00:00:00.000Z' }]));
   await form.getByRole('button', { name: 'Submit draft' }).click(); await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
 }
 async function evaluateAndPublish(page: Page, config: Fixture, simulated: boolean) {
   await page.getByText('Prepare evaluation', { exact: true }).click();
   const form = page.getByRole('form', { name: 'Prepare evaluation' });
   await form.getByLabel('Frozen suite JSON *', { exact: true }).fill(JSON.stringify(suite)); await form.getByLabel('Runner identity JSON *', { exact: true }).fill(JSON.stringify(runner));
-  await form.getByLabel('Simulated protocol check (never approval eligible)').setChecked(simulated);
+  await form.getByLabel('Simulated protocol check (ineligible for publication)').setChecked(simulated);
   await form.getByRole('button', { name: 'Freeze evaluation plan' }).click();
   await expect(page.getByText('Inspect frozen evaluation plan', { exact: true })).toBeVisible();
   const draft = (await api(config, { command: 'draft.list' }))[0];
@@ -45,22 +46,63 @@ async function evaluateAndPublish(page: Page, config: Fixture, simulated: boolea
   await expect(page.getByText('Inspect full evaluation report', { exact: true })).toBeVisible();
   const origins = page.getByText('Task and response origins', { exact: true });
   await origins.click();
-  const expectedOrigin = simulated ? 'Scripted fixture' : 'Reviewer-attested (generation unspecified)';
+  const expectedOrigin = simulated ? 'Scripted fixture' : 'Attested (generation unspecified)';
   await expect(page.getByRole('row', { name: `task_0 Constructed case ${expectedOrigin}`, exact: true })).toBeVisible();
   await origins.click();
-  await page.getByLabel('Decision reason *', { exact: true }).fill('Synthetic acceptance of review workflow.');
-  if (simulated) { await expect(page.getByRole('button', { name: 'Approve candidate' })).toBeDisabled(); return; }
-  await page.getByRole('button', { name: 'Approve candidate' }).click();
-  await expect(page.getByRole('button', { name: 'Publish approved release' })).toBeVisible();
-  await page.getByRole('button', { name: 'Publish approved release' }).click();
+  await expect(page.getByRole('button', { name: /approve candidate|reject candidate/i })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Human decision' })).toHaveCount(0);
+  const publish = page.getByRole('button', { name: 'Publish eligible candidate', exact: true });
+  if (simulated) { await expect(publish).toHaveCount(0); return; }
+  const before = await api(config, { command: 'draft.show', candidateId: draft.candidate.candidateId });
+  expect(before.receipt).toBeNull();
+  await publish.click();
   await expect(page.getByText('Publication receipt', { exact: true })).toBeVisible();
+  const published = await api(config, { command: 'draft.show', candidateId: draft.candidate.candidateId });
+  const bundle = await api(config, { command: 'release.bundle', releaseId: published.receipt.releaseId });
+  expect(bundle.release.manifest).toMatchObject({
+    schemaVersion: 2, evaluationDigest: digest(before.report), evaluationBinding: before.report.binding,
+  });
+  expect(bundle.release.manifest).not.toHaveProperty('approval');
+  await page.getByRole('button', { name: 'Confirm original receipt' }).click();
+  await expect(page.getByText('The identical retry returned the original receipt.')).toBeVisible();
+  await page.getByRole('button', { name: 'Check published notes' }).click();
+  await expect(page.getByText('Published notes match the evaluated candidate.')).toBeVisible();
+  await page.route('**/v1/dashboard/commands', async route => {
+    if (route.request().postDataJSON().command !== 'release.bundle') return route.continue();
+    const response = await route.fetch();
+    const body = await response.json();
+    body.value.revisions[0].content.lesson = 'Unexpected revision contents';
+    await route.fulfill({ response, json: body });
+  });
+  await page.getByRole('button', { name: 'Check published notes' }).click();
+  await expect(page.getByRole('alert')).toContainText('differ');
+  await expect(page.getByText('Published notes match the evaluated candidate.')).toHaveCount(0);
+  await page.unroute('**/v1/dashboard/commands');
 }
 
-for (const backend of ['sqlite', 'git']) test(`${backend}: real browser draft/edit/evaluate/review/publish/rollback/reject`, async ({ page }) => {
+for (const backend of ['sqlite', 'git']) test(`${backend}: real browser draft/edit/evaluate/publish/verify/rollback`, async ({ page }) => {
   const config = fixture(backend); const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await connect(page, config); await expect(page.getByRole('heading', { name: 'No memory published yet' })).toBeVisible();
   if (backend === 'sqlite') await page.screenshot({ path: '.local/dashboard-desktop.png', fullPage: true });
   await createNote(page, 'fixture_paths', 'Resolve fixture paths');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  const queue = page.getByRole('region', { name: 'Publication queue' });
+  await queue.getByRole('button', { name: /Resolve fixture paths/ }).click();
+  await expect(page.locator('#workflow-source')).toContainText('source_fixture_paths');
+  await expect(page.getByRole('region', { name: 'Publication workflow' })).toContainText('Design a held-out comparison');
+  const commands = page.locator('details.pub-commands');
+  await commands.locator('summary').click();
+  await expect(commands).toContainText('prepare --project ' + config.projectId);
+  await expect(commands).toContainText('inspect --project ' + config.projectId + ' --evaluation EVALUATION_ID');
+  await expect(commands).not.toContainText(/--workspace|--directory/);
+  await page.getByRole('link', { name: 'Open evaluation' }).click();
+  await expect(page.locator('#workflow-evaluation')).toBeFocused();
+  await page.getByText('Plan a held-out comparison', { exact: true }).click();
+  await page.getByLabel('Independent held-out tasks').fill('3');
+  await expect(page.getByText('This comparison cannot qualify as configured')).toBeVisible();
+  await page.getByLabel('Independent held-out tasks').fill('8');
+  await expect(page.getByText('A qualifying result is mathematically possible')).toBeVisible();
+  await expect(page.getByText('48 requests', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit fixture_paths' }).click();
   const edit = page.getByRole('form', { name: 'Edit note' }); await edit.getByLabel('Lesson *', { exact: true }).fill('Resolve fixture paths relative to the test module, preserving exceptions.');
   await expect(page.getByText('Unsaved changes compared with saved note', { exact: true })).toBeVisible();
@@ -73,7 +115,7 @@ for (const backend of ['sqlite', 'git']) test(`${backend}: real browser draft/ed
   await page.getByRole('button', { name: 'Edit simulated', exact: true }).click();
   const reevaluate = page.getByRole('form', { name: 'Edit note' }); await reevaluate.getByLabel('Lesson *', { exact: true }).fill('Edited lesson needs a fresh evaluation.'); await reevaluate.getByRole('button', { name: 'Save note changes' }).click();
   await expect(page.getByText('Insufficient evidence. No evaluation report has been recorded for this version.')).toBeVisible(); await expect(page.getByText('Inspect full evaluation report', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Reject candidate' }).click(); await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish eligible candidate' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Agents', exact: true }).click(); await page.getByLabel('Session ID *', { exact: true }).fill('browser_session'); await page.getByRole('button', { name: 'Inspect session traces' }).click(); await expect(page.locator('pre').first()).toHaveText('[]');
   expect(errors).toEqual([]);
 });
@@ -90,7 +132,7 @@ test('review shows task and response origins for mixed, historical and unmeasure
     { taskId: 'legacy' },
     { taskId: 'pending' },
   ];
-  await page.route('**/v1/commands', async route => {
+  await page.route('**/v1/dashboard/commands', async route => {
     if (route.request().postDataJSON().command !== 'draft.list') return route.continue();
     const response = await route.fetch();
     const body = await response.json();
@@ -115,12 +157,12 @@ test('review shows task and response origins for mixed, historical and unmeasure
   const table = page.getByRole('table', { name: 'Origins by evaluation task' });
   await expect(table.getByRole('row', { name: 'cancel Observed incident fixture_run_1 Scripted fixture' })).toBeVisible();
   await expect(table.getByRole('row', { name: 'schedule Constructed case Reported real agent run' })).toBeVisible();
-  await expect(table.getByRole('row', { name: 'legacy Unknown Reviewer-attested (generation unspecified)' })).toBeVisible();
+  await expect(table.getByRole('row', { name: 'legacy Unknown Attested (generation unspecified)' })).toBeVisible();
   await expect(table.getByRole('row', { name: 'pending Unknown No response recorded' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('stale reviews preserve edits; text stays inert; narrow keyboard flow and credentials stay ephemeral', async ({ page }) => {
+test('stale reviews preserve edits; text stays inert; narrow keyboard flow and reload returns to review', async ({ page }) => {
   const config = fixture('sqlite'); await connect(page, config);
   await createNote(page, 'hostile_text', '<img src=x onerror=alert(1)>');
   await expect(page.getByRole('heading', { name: '<img src=x onerror=alert(1)>' })).toBeVisible(); expect(await page.locator('.note img').count()).toBe(0);
@@ -134,14 +176,14 @@ test('stale reviews preserve edits; text stays inert; narrow keyboard flow and c
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: '.local/dashboard-mobile.png', fullPage: true });
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
-  await page.reload(); await expect(page.getByRole('heading', { name: 'Open your workspace' })).toBeVisible();
-  await page.getByLabel('Credential file').setInputFiles({ name: 'invalid.token', mimeType: 'text/plain', buffer: Buffer.from('invalid-credential') }); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.getByRole('alert')).toContainText('unauthenticated');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Publication queue' })).toBeVisible();
 });
 
 test('memory library searches, filters by status, and opens proposal details with keyboard', async ({ page }) => {
   const config = fixture('sqlite'); await connect(page, config);
   await page.getByRole('button', { name: 'Memory', exact: true }).click();
-  await expect(page.getByText(/Human-authored notes enter the same review queue/)).toBeVisible();
+  await expect(page.getByText(/Human-authored notes enter the same publication queue/)).toBeVisible();
   await page.getByRole('button', { name: 'Add a human note', exact: true }).click();
   await expect(page.getByText(/This note will be saved as a draft/)).toBeVisible();
   await page.getByRole('button', { name: 'Close note editor' }).click();
@@ -162,10 +204,12 @@ test('memory library searches, filters by status, and opens proposal details wit
   await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
 });
 
-test('agent credential cannot review and network errors are visible', async ({ page }) => {
+test('a fresh browser can retry opening the publication queue after a network error', async ({ page }) => {
   const config = fixture('sqlite');
-  await api(config, { command: 'draft.submit', content: { noteId: 'agent_only', projectId: 'browser_fixture', kind: 'lesson', title: 'Agent boundary proposal', experience: 'Synthetic browser fixture.', lesson: 'Humans review proposals.', evidence: [{ source: 'synthetic:browser', digest: null, verification: 'unverified', observedAt: '2026-01-01T00:00:00.000Z' }], applicability: { scope: 'repository-tests', prerequisites: [], exceptions: [] }, expiresAt: null, provenance: 'Synthetic protocol test.' } }, 'agent');
-  await connect(page, config, 'agent'); await page.getByRole('button', { name: 'Review', exact: true }).click(); await page.getByRole('button', { name: /Agent boundary proposal/ }).click();
-  await expect(page.getByText('A separate reviewer credential is required to approve, reject or publish.')).toBeVisible(); await expect(page.getByRole('button', { name: 'Approve candidate' })).toHaveCount(0);
-  await page.route('**/v1/commands', route => route.abort()); await page.getByRole('button', { name: 'Refresh workspace' }).click(); await expect(page.getByRole('alert')).toBeVisible(); await page.getByRole('button', { name: 'Disconnect', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Open your workspace' })).toBeVisible();
+  await page.route('**/v1/dashboard/commands', route => route.abort());
+  await page.goto(config.url);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.unroute('**/v1/dashboard/commands');
+  await page.getByRole('button', { name: /retry/i }).click();
+  await expect(page.getByRole('heading', { name: 'Publication queue' })).toBeVisible();
 });

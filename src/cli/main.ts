@@ -2,6 +2,7 @@
 import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ApplicationCommand, InitializeWorkspace } from '../contracts/application.js';
 import { NoteContent, digest } from '../contracts/index.js';
@@ -9,8 +10,9 @@ import { validateEvaluationPlan, runEvaluation } from '../evaluation/index.js';
 import { initializeWorkspace, openWorkspace } from '../domain/index.js';
 import { rotateCredential } from '../domain/rotation.js';
 import { backupWorkspace, restoreWorkspace } from '../administration/index.js';
-import { onboardProject, doctorProject, configureProjectHooks, addProjectNote } from '../project/onboarding.js';
+import { managedInitialization, onboardProject, doctorProject, configureProjectHooks, addProjectNote } from '../project/onboarding.js';
 import { prepareProjectEvaluation, runProjectEvaluation, inspectProjectEvaluation } from '../project/evaluation.js';
+import { adoptExistingProject, managedProjectDirectory, managedProjectId } from '../project/location.js';
 import { verifyProjectPublication } from '../project/verify-publication.js';
 
 const HELP = `memnote — local, human-reviewed agent memory
@@ -19,28 +21,29 @@ Usage: memnote <command> [options]
        npm run cli -- <command> [options]
 
 Common options:
-  --workspace DIR         Workspace directory (default: .local/memory)
+  --project ID            Project ID (default: MEMNOTE_PROJECT or default)
   --credential-file FILE  Credential file; or set MEMNOTE_CREDENTIAL_FILE
   --json                  Machine-readable success/error envelopes
   --help                  Show this help
 
-Workspace and examples:
-  init --project ID [--backend sqlite|git] [--git-remote ENDPOINT] [--policy FILE]
-  workspace backup --destination DIR
-  workspace restore --source DIR
-  example --out DIR --project ID
+Projects and examples:
+  init [--project ID] [--backend sqlite|git] [--git-remote ENDPOINT] [--policy FILE]
+  project adopt --credential-file EXISTING_ADMIN_FILE
+  project backup --destination DIR
+  project restore --source DIR
+  example --out DIR [--project ID]
   status
 
 Real repository workflow:
-  project init --repo DIR --project ID [--backend sqlite|git] [--git-remote ENDPOINT] [--policy FILE] [--context LABEL ...]
+  project init --repo REPO [--project ID] [--backend sqlite|git] [--git-remote ENDPOINT] [--policy FILE] [--context LABEL ...]
   project doctor --credential-file FILE
   project hooks --credential-file AGENT_FILE [--apply]
   note add --title TEXT --experience TEXT --lesson TEXT --scope LABEL --source TEXT
            [--note-id ID] [--source-run ID] [--prerequisite LABEL ...] [--exception TEXT ...]
-  project evaluate prepare --candidate ID --version N --spec FILE --directory DIR [--simulated]
-  project evaluate inspect --directory DIR
-  project verify-publication --directory DIR --release HASH
-  project evaluate run --directory DIR --allow-real --confirm-budget --confirm-inputs
+  project evaluate prepare --candidate ID --version N --spec FILE [--simulated]
+  project evaluate inspect --evaluation ID
+  project verify-publication --evaluation ID --release HASH
+  project evaluate run --evaluation ID --allow-real --confirm-budget --confirm-inputs
 
 Project setup makes no model calls. Hooks require review and trust in Codex /hooks.
 Evaluation uses selected tracked files and declarative JSON checks, not shell commands.
@@ -61,7 +64,7 @@ Evaluation and review (reviewer credential required):
   evaluation plan --candidate ID --version N --suite FILE --runner FILE --simulated|--real
   evaluation simulate --candidate ID --version N
   evaluation record --candidate ID --version N --plan DIGEST --measurements FILE [--attestation TEXT]
-  approve --candidate ID --version N --reason TEXT
+  approve --candidate ID --version N --reason TEXT  (legacy compatibility; optional)
   publish --candidate ID --version N --request ID
 
 Approved memory:
@@ -75,10 +78,11 @@ Approved memory:
   traces --session ID
 
 Quick start:
-  memnote init --workspace .local/try-memory --project example --backend sqlite
-  memnote example --out .local/try-inputs --project example
-  memnote draft add --workspace .local/try-memory --credential-file .local/try-memory/credentials/agent.token --file .local/try-inputs/note.json
+  memnote init --project example
+  memnote example --out try-inputs --project example
+  memnote draft add --project example --credential-file AGENT_FILE --file try-inputs/note.json
 
+Replace AGENT_FILE with the agent credential file reported by init.
 Use the returned candidate ID and version for later commands. Initialization
 returns credential file paths, never credential values. Keep reviewer credentials
 away from agent processes. Examples and simulate create synthetic evidence only;
@@ -101,7 +105,7 @@ const optionTypes = {
   repo: { type: 'string' }, apply: { type: 'boolean' }, title: { type: 'string' }, experience: { type: 'string' },
   lesson: { type: 'string' }, scope: { type: 'string' }, source: { type: 'string' }, 'note-id': { type: 'string' }, 'source-run': { type: 'string' },
   prerequisite: { type: 'string', multiple: true }, exception: { type: 'string', multiple: true },
-  'git-remote': { type: 'string' }, spec: { type: 'string' }, directory: { type: 'string' }, 'allow-real': { type: 'boolean' },
+  'git-remote': { type: 'string' }, spec: { type: 'string' }, evaluation: { type: 'string' }, directory: { type: 'string' }, 'allow-real': { type: 'boolean' },
   'confirm-budget': { type: 'boolean' }, 'confirm-inputs': { type: 'boolean' },
   note: { type: 'string', multiple: true }, role: { type: 'string' },
   destination: { type: 'string' },
@@ -125,7 +129,7 @@ function integer(options: Options, name: 'version' | 'generation' | 'budget', fa
   return Number(text);
 }
 function allow(options: Options, names: string[], authenticated = true) {
-  const allowed = new Set(['workspace', 'json', 'help', ...(authenticated ? ['credential-file'] : []), ...names]);
+  const allowed = new Set(['workspace', 'project', 'json', 'help', ...(authenticated ? ['credential-file'] : []), ...names]);
   if (Object.keys(options).some(name => !allowed.has(name))) throw new CliError('invalid-input', 'An option is not supported by this command. Use --help for usage.');
 }
 async function jsonFile(options: Options, name: keyof Options): Promise<unknown> {
@@ -154,25 +158,43 @@ function credentialFile(options: Options): string {
   return file;
 }
 
-async function workspaceSettings(options: Options) {
+async function projectSettings(options: Options) {
   return InitializeWorkspace.parse({
-    projectId: required(options, 'project'), backend: options.backend ?? 'sqlite',
+    projectId: managedProjectId(options.project), backend: options.backend ?? 'sqlite',
     ...(options['git-remote'] === undefined ? {} : { gitRemote: options['git-remote'] }),
     ...(options.policy === undefined ? {} : { policy: await jsonFile(options, 'policy') }),
   });
 }
 
+function evaluationLocation(workspace: string, options: Options, prepare = false) {
+  if (options.directory !== undefined) {
+    if (options.evaluation !== undefined) throw new CliError('invalid-input', 'Use one evaluation selector.');
+    return { directory: required(options, 'directory'), evaluationId: null };
+  }
+  const evaluationId = prepare ? randomUUID() : z.uuid().parse(required(options, 'evaluation'));
+  return { directory: join(workspace, 'evaluation-' + evaluationId), evaluationId };
+}
+
 async function projectCommand(key: string, workspace: string, options: Options): Promise<unknown> {
   switch (key) {
-    case 'project init':
+    case 'project init': {
       allow(options, ['repo', 'project', 'backend', 'git-remote', 'policy', 'context', 'query'], false);
-      return onboardProject({
-        ...await workspaceSettings(options), workspace, repository: required(options, 'repo'),
+      const { backend: selectedBackend, ...settings } = await projectSettings(options);
+      const initialized = await onboardProject({
+        ...settings, ...(options.backend === undefined ? {} : { backend: selectedBackend }), workspace, repository: required(options, 'repo'),
         contexts: options.context ?? ['repository'], ...(options.query === undefined ? {} : { query: options.query }),
       });
-    case 'project doctor':
+      if (options.workspace !== undefined) return initialized;
+      const { projectId, backend, credentials, artifacts } = initialized;
+      return { projectId, backend, credentials, artifacts };
+    }
+    case 'project doctor': {
       allow(options, []);
-      return doctorProject(workspace, credentialFile(options));
+      const result = await doctorProject(workspace, credentialFile(options));
+      if (options.workspace !== undefined) return result;
+      const { workspace: _storage, ...configuration } = result.configuration;
+      return { ...result, configuration };
+    }
     case 'project hooks':
       allow(options, ['apply']);
       return configureProjectHooks(workspace, credentialFile(options), options.apply ?? false);
@@ -183,29 +205,53 @@ async function projectCommand(key: string, workspace: string, options: Options):
         source: required(options, 'source'),
         ...(options['source-run'] === undefined ? {} : { sourceRunId: options['source-run'] }), prerequisites: options.prerequisite ?? [], exceptions: options.exception ?? [],
         ...(options['note-id'] === undefined ? {} : { noteId: options['note-id'] }) });
-    case 'project evaluate prepare':
+    case 'project evaluate prepare': {
       allow(options, ['candidate', 'version', 'spec', 'directory', 'simulated']);
-      return prepareProjectEvaluation({ workspace, credentialFile: credentialFile(options), candidateId: required(options, 'candidate'),
-        expectedVersion: integer(options, 'version'), specFile: required(options, 'spec'), directory: required(options, 'directory'),
+      const { evaluationId, directory } = evaluationLocation(workspace, options, true);
+      const result = await prepareProjectEvaluation({ workspace, credentialFile: credentialFile(options), candidateId: required(options, 'candidate'),
+        expectedVersion: integer(options, 'version'), specFile: required(options, 'spec'), directory,
         simulated: options.simulated ?? false });
-    case 'project verify-publication':
-      allow(options, ['release', 'directory']);
-      return verifyProjectPublication({ workspace, credential: await credential(options), releaseId: required(options, 'release'), directory: required(options, 'directory') });
+      if (!evaluationId) return result;
+      const { directory: _storage, modelInputs: _file, nextSteps: _steps, ...summary } = result;
+      return { ...summary, evaluationId, nextSteps: ['Inspect the evaluation by ID to review model inputs and budget before execution.'] };
+    }
+    case 'project verify-publication': {
+      allow(options, ['release', 'evaluation', 'directory']);
+      const { directory } = evaluationLocation(workspace, options);
+      return verifyProjectPublication({ workspace, credential: await credential(options), releaseId: required(options, 'release'), directory });
+    }
     case 'project evaluate inspect':
-      allow(options, ['directory']);
-      return inspectProjectEvaluation({ workspace, credentialFile: credentialFile(options), directory: required(options, 'directory') });
-    case 'project evaluate run':
-      allow(options, ['directory', 'allow-real', 'confirm-budget', 'confirm-inputs']);
-      return runProjectEvaluation({ workspace, credentialFile: credentialFile(options), directory: required(options, 'directory'),
-        allowReal: options['allow-real'] ?? false, confirmBudget: options['confirm-budget'] ?? false,
-        confirmInputs: options['confirm-inputs'] ?? false });
+    case 'project evaluate run': {
+      const execute = key === 'project evaluate run';
+      allow(options, ['evaluation', 'directory', ...(execute ? ['allow-real', 'confirm-budget', 'confirm-inputs'] : [])]);
+      const { evaluationId, directory } = evaluationLocation(workspace, options);
+      const input = { workspace, directory, credentialFile: credentialFile(options) };
+      const result = execute
+        ? await runProjectEvaluation({ ...input, allowReal: options['allow-real'] ?? false,
+          confirmBudget: options['confirm-budget'] ?? false, confirmInputs: options['confirm-inputs'] ?? false })
+        : await inspectProjectEvaluation(input, Boolean(evaluationId));
+      if (!evaluationId) return result;
+      const { directory: _storage, modelInputs, ...summary } = result;
+      return { ...summary, evaluationId, ...(execute ? {} : { modelInputs }) };
+    }
+    case 'project backup': {
+      allow(options, ['destination']);
+      const { destination, manifest } = await backupWorkspace({ workspace, destination: required(options, 'destination'), administratorCredential: await credential(options) });
+      return { destination, projectId: manifest.projectId, backend: manifest.backend, createdAt: manifest.createdAt };
+    }
+    case 'project restore': {
+      allow(options, ['source']);
+      const { projectId, backend } = await restoreWorkspace({ source: required(options, 'source'), workspace,
+        expectedProjectId: managedProjectId(options.project), administratorCredential: await credential(options) });
+      return { projectId, backend };
+    }
     default: throw new CliError('invalid-input', 'Unknown project command. Use --help.');
   }
 }
 
 async function example(options: Options) {
   allow(options, ['out', 'project'], false);
-  const projectId = required(options, 'project');
+  const projectId = managedProjectId(options.project);
   const now = new Date().toISOString();
   const hash = digest('synthetic-example');
   const content = NoteContent.parse({
@@ -264,13 +310,37 @@ async function main() {
   const { values: options, positionals: words } = argumentsFor(process.argv.slice(2));
   if (options.help || words.length === 0 || words.join(' ') === 'help') { process.stdout.write(HELP); return; }
   const key = words.join(' ');
-  const workspace = resolve(options.workspace ?? '.local/memory');
+  const value = key === 'project adopt'
+    ? await adoptProject(options)
+    : await executeCommand(key, words, options);
+  if (options.json) process.stdout.write(JSON.stringify({ ok: true, value }) + '\n');
+  else process.stdout.write(`${key} succeeded\n${JSON.stringify(value, null, 2)}\n`);
+}
+
+async function adoptProject(options: Options) {
+  allow(options, []);
+  if (options.workspace !== undefined) throw new CliError('invalid-input', 'Adoption uses the original administrator credential file.');
+  return adoptExistingProject(credentialFile(options), options.project);
+}
+
+async function executeCommand(key: string, words: string[], options: Options) {
+  if (options.workspace !== undefined && options.project !== undefined && !['init', 'project init', 'example'].includes(key)) {
+    throw new CliError('invalid-input', 'Use a single project selector.');
+  }
+  const workspace = options.workspace === undefined
+    ? managedProjectDirectory(options.project, key === 'project restore' ? { forRestore: true } : undefined)
+    : resolve(required(options, 'workspace'));
   let value: unknown;
   if (key.startsWith('project ') || key === 'note add') value = await projectCommand(key, workspace, options);
   else if (key === 'example') value = await example(options);
   else if (key === 'init') {
     allow(options, ['project', 'backend', 'policy', 'git-remote'], false);
-    value = await initializeWorkspace(workspace, await workspaceSettings(options));
+    const settings = await projectSettings(options);
+    const initialized = options.workspace === undefined
+      ? await managedInitialization(workspace, settings, options.backend === undefined ? undefined : settings.backend)
+      : await initializeWorkspace(workspace, settings);
+    const { projectId, backend, credentials } = initialized;
+    value = options.workspace === undefined ? { projectId, backend, credentials } : initialized;
   } else if (key === 'workspace backup') {
     allow(options, ['destination']);
     value = await backupWorkspace({ workspace, destination: required(options, 'destination'), administratorCredential: await credential(options) });
@@ -306,14 +376,13 @@ async function main() {
       } else value = await application.execute(token, parsed!);
     } finally { await application.close(); }
   }
-  if (options.json) process.stdout.write(JSON.stringify({ ok: true, value }) + '\n');
-  else process.stdout.write(`${key} succeeded\n${JSON.stringify(value, null, 2)}\n`);
+  return value;
 }
 
 void main().catch((error: unknown) => {
   const known = error instanceof CliError || (error instanceof Error && 'code' in error && typeof error.code === 'string' && ['invalid-input', 'unauthenticated', 'forbidden', 'not-found', 'conflict', 'approval-invalid', 'evidence-insufficient', 'storage-unavailable', 'publication-pending', 'integrity-error'].includes(error.code));
   const code = known ? (error as CliError).code : error instanceof z.ZodError ? 'invalid-input' : 'storage-unavailable';
-  const message = known ? (error as Error).message : error instanceof z.ZodError ? 'Input does not match the command schema. Check IDs, required fields and integer ranges; use --help and example for valid inputs.' : 'The local operation could not complete. Check the workspace and file access; no credentials or internal stack were printed.';
+  const message = known ? (error as Error).message : error instanceof z.ZodError ? 'Input does not match the command schema. Check IDs, required fields and integer ranges; use --help and example for valid inputs.' : 'The local operation could not complete. Check the project and file access; no credentials or internal stack were printed.';
   if (process.argv.includes('--json')) process.stderr.write(JSON.stringify({ ok: false, error: { code, message } }) + '\n');
   else process.stderr.write(`${code}: ${message}\n`);
   process.exitCode = 1;

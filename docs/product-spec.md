@@ -45,11 +45,11 @@ Show quality, new regressions and their severity, costs, and uncertainty separat
 
 ### Published releases and storage
 
-Each project selects SQLite or Git as its authoritative memory backend. Both must support publication, retrieval, rollback, portable export/import, and backup/restore. Git publication checks for concurrent changes and requires any configured remote push to succeed before acknowledging success. Its search index must be rebuildable from published manifests. Retirement removes a note from future releases while retaining inspectable history. [Storage decisions](decisions/0002-storage-and-evaluation.md)
+Memnote manages persistence for each project using its configured SQLite or Git backend. Reviewers identify proposals by candidate ID and version, and publications by release ID. Both backends must support publication, retrieval, rollback, portable export/import, and backup/restore. Git publication checks for concurrent changes and requires any configured remote push to succeed before acknowledging success. Its search index must be rebuildable from published manifests. Retirement removes a note from future releases while retaining inspectable history. [Storage decisions](decisions/0002-storage-and-evaluation.md)
 
 ### Interfaces
 
-Opening the local dashboard shows the publication queue for the selected workspace. Opening or reloading the page only reads workspace state. The dashboard and CLI expose draft inspection, candidate evaluation, explicit publication and release verification by ID. Keep loopback, host, origin, and request validation on dashboard commands. Paid evaluations require explicit consent for the inputs and spend.
+Opening the dashboard shows the project’s publication queue immediately. Opening or reloading the page only reads the queue and its supporting records. The dashboard and CLI expose draft inspection, candidate evaluation, explicit publication and release verification by ID. Keep loopback, host, origin, and request validation on dashboard commands. Paid evaluations require explicit consent for the inputs and spend.
 
 ## Validation
 
@@ -82,9 +82,9 @@ The case is deliberately constructed. Label authored evaluation tasks `construct
 #### Execution order
 
 1. **Capture the development run.** Use the reference project above and obtain authorization before any paid capture call. Save the reader’s request, loan record, actual reply, policy revision, checker result, and source run ID. Draft a scoped lesson only if the run supports one. For example, if the agent refused a renewal solely because a cancelled hold appeared in the record, propose the scoped hold-status note above. If the agent handled the case correctly, retain that outcome and record whether there is any lesson worth proposing.
-2. **Design the comparison offline.** Reserve unseen tasks and private grading keys before exposing the tasks to the lesson author. Include cases where the hold-status lesson matters and cases decided by the renewal limit. Changing a book title, reader name, or date on the same loan scenario does not create an independent case. If this narrow policy yields too few independent cases, record a hold at the feasibility step. Group retries and related requests, exclude incidents disclosed in candidate or baseline notes, and include controls where the lesson is irrelevant or misleading. Freeze the same lesson, suite, model settings, policy, and graders for both backend runs before inspecting either result. Each workspace retains its own candidate, plan, and evidence.
+2. **Design the comparison offline.** Reserve unseen tasks and private grading keys before exposing the tasks to the lesson author. Include cases where the hold-status lesson matters and cases decided by the renewal limit. Changing a book title, reader name, or date on the same loan scenario does not create an independent case. If this narrow policy yields too few independent cases, record a hold at the feasibility step. Group retries and related requests, exclude incidents disclosed in candidate or baseline notes, and include controls where the lesson is irrelevant or misleading. Freeze the same lesson, suite, model settings, policy, and graders for both backend runs before inspecting either result. Retain the candidate, frozen plan, and evidence separately for each backend run.
 3. **Check feasibility before spending.** As a planning example, 12 independent tasks × 3 repeats × 2 conditions (candidate notes versus no memory for a first release) require **72 requests per backend**, or **144 evaluation requests** if both runs proceed. Budget any development capture separately. At zero tolerated quality loss, 8 tasks are the mathematical minimum for a perfect result to qualify. At 12 tasks the observed mean paired gain must reach about 0.784 on the 0–1 quality scale. Estimate the achievable gain including controls where both conditions should succeed. If the representative suite cannot plausibly reach that bound, record a hold. Keep the frozen thresholds and the representative controls. [Feasibility calculation](../src/evaluation/feasibility.ts) · [Interval calculation](../src/evaluation/index.ts)
-4. **Inspect both frozen plans.** In fresh private SQLite and Git workspaces, run `project evaluate prepare` and `project evaluate inspect`. Record each plan digest, `feasibility.possible`, exact model-visible inputs, request count, output-token cap, estimated spend, and any Git destination. Proceed only with a feasible plan and explicit consent for those inputs and spend. A policy requiring measured dollar cost remains on hold with the current Responses runner. [Preparation and consent commands](real-project-guide.md#9-freeze-and-inspect-without-making-a-call)
+4. **Inspect both frozen plans.** For each backend, begin with an empty release history and run `project evaluate prepare` and `project evaluate inspect`. Record each plan digest, `feasibility.possible`, exact model-visible inputs, request count, output-token cap, estimated spend, and any Git destination. Proceed only with a feasible plan and explicit consent for those inputs and spend. A policy requiring measured dollar cost remains on hold with the current Responses runner. [Preparation and consent commands](real-project-guide.md#9-freeze-and-inspect-without-making-a-call)
 5. **Execute SQLite first, then Git.** Follow the evidence procedure below in SQLite. An ineligible report, failed publication, or failed readback leaves that backend open. Record the reason and pause before spending on Git. After SQLite passes, run the independently frozen Git experiment within its authorized budget. If the Git report qualifies, publish that candidate and verify its receipt. If the candidate, suite, or policy changes, identify the new attempt explicitly and retain the previous results.
 
 **Signoff record.** Keep a private row per backend with the implementation revision, source run ID, candidate ID and version, plan and report digests, publication request and release IDs, retry receipt, and verifier output. Include the Git commit for the Git row. Mark a row **verified** only after the retry returns the same receipt and the verifier confirms exact readback. Otherwise mark it **on hold** with the failed step and the evidence or decision needed to resume. Product signoff requires two verified rows and ends at publication readback.
@@ -95,7 +95,7 @@ The Overview queue groups candidates by their next action. Opening a candidate s
 
 ### Verifying a real publication
 
-**Open verification item.** Automated tests cover the publication mechanism with artificial measurements. To close the real-publication item, retain the following evidence chain in a private workspace for each backend. Start with an empty release history so the first comparison and manifest have an unambiguous baseline.
+**Open verification item.** Automated tests cover the publication mechanism with artificial measurements. To close the real-publication item, retain a private record of the following evidence chain for each backend. Start with an empty release history so the first comparison and manifest have an unambiguous baseline.
 
 | Step | Action | Evidence to retain |
 | --- | --- | --- |
@@ -107,20 +107,7 @@ The Overview queue groups candidates by their next action. Opening a candidate s
 
 For repository evaluations, both prepare and inspect report whether the frozen task count and the runner’s available measurements give the candidate any chance of qualifying. This is an upper bound assuming ideal results. The real-project guide provides the commands and input and budget controls. [Real evaluation procedure](real-project-guide.md#9-freeze-and-inspect-without-making-a-call)
 
-For readback, `memnote releases show --release <release-id>` returns the manifest when supplied with the workspace and credential file. For the full revision contents with the same credentials, use `memnote releases bundle --release <release-id>`. HTTP clients can send `{"command":"release.bundle","releaseId":"<release-id>"}` to the authenticated local HTTP command endpoint. The response contains the release and its revisions. Neither operation requires a consumer session. [HTTP request and authentication example](transports.md)
-
-For a publication evaluated with the project Responses runner, run the read-only verifier from the built checkout. Use the original workspace and frozen evaluation directory, and take the release ID from the publication receipt.
-
-```sh
-npm run build:service
-npm run --silent cli -- project verify-publication \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_CREDENTIAL_FILE" \
-  --directory "$MEMNOTE_WORKSPACE/evaluation-001" \
-  --release "$RELEASE_ID" --json
-```
-
-A successful check exits zero and returns `value.verified`, the backend, receipt, candidate version, plan and evaluation digests, and note/revision IDs. Run it once per backend with that workspace’s own receipt and evidence. A nonzero exit means the chain could not be verified. Keep the output with the private acceptance record.
+Read the manifest and revision contents using the release ID from the receipt. For a publication evaluated with the project Responses runner, run the read-only verifier for each backend using that run’s receipt and frozen evidence. A successful check reports the backend, candidate version, plan and evaluation digests, and note and revision IDs. Retain the result with the private acceptance record. [Verification command](real-project-guide.md#11-review-publish-retrieve-and-roll-back) · [Release readback over HTTP](transports.md)
 
 The verifier regrades the saved observations, matches the recomputed report to the requested candidate version, and reads the published revisions from authoritative storage. Step 4 exercises the publication retry separately. Verification ends at readback and requires zero model calls or consumer sessions.
 

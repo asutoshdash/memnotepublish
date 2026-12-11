@@ -12,13 +12,13 @@ assert.ok(['sqlite', 'git'].includes(values.backend), 'Choose sqlite or git');
 const backend = values.backend;
 mkdirSync(join(root, '.local'), { recursive: true });
 const directory = mkdtempSync(join(root, '.local', `cuj-demo-${backend}-`));
-const workspace = join(directory, 'workspace');
+const projectId = 'cuj_fixture';
 const started = Date.now();
 const notice = 'SYNTHETIC ONLY: continuous CLI/adapter protocol fixture; artificial reviewer-intake numbers are NOT real model evidence. No model calls or activated hooks.';
-const summary = { synthetic: true, noRealModelEvidence: true, syntheticOnly: true, notice, backend, directory, workspace, passed: false, modelCalls: 0, stages: [], gates: {}, releases: {}, pins: {}, notes: [], traces: {} };
+const summary = { synthetic: true, noRealModelEvidence: true, syntheticOnly: true, notice, backend, directory, projectId, passed: false, modelCalls: 0, stages: [], gates: {}, releases: {}, pins: {}, notes: [], traces: {} };
 function save(name, value) { writeFileSync(join(directory, name), JSON.stringify(value, null, 2) + '\n', { mode: 0o600 }); }
 save('SYNTHETIC-ONLY.json', { syntheticOnly: true, notice });
-const env = { ...process.env };
+const env = { ...process.env, XDG_DATA_HOME: directory, MEMNOTE_PROJECT: projectId };
 // These are direct synthetic adapter events, not an installed hook or evaluation child.
 for (const key of ['MEMNOTE_CREDENTIAL_FILE', 'MEMNOTE_CAPTURE_DISABLED', 'MEMNOTE_JOB_KIND']) delete env[key];
 let sequence = 0;
@@ -35,11 +35,11 @@ function run(label, entry, args, expected = 0, input) {
 }
 let credentials;
 function cli(label, args, role = 'agent', expected = 0) {
-  const output = run(label, 'dist/cli/main.js', [...args, '--workspace', workspace, '--json', ...(credentials && role ? ['--credential-file', credentials[role]] : [])], expected);
+  const output = run(label, 'dist/cli/main.js', [...args, '--json', ...(credentials && role ? ['--credential-file', credentials[role]] : [])], expected);
   assert.equal(output.ok, expected === 0); return expected ? output.error : output.value;
 }
 function adapter(label, command, args = [], event) {
-  const output = run(label, 'dist/adapters/codex/main.js', [command, '--workspace', workspace, '--credential-file', credentials.agent, '--context', 'repository-tests', '--query', 'fixture paths', ...args], 0, event);
+  const output = run(label, 'dist/adapters/codex/main.js', [command, '--credential-file', credentials.agent, '--context', 'repository-tests', '--query', 'fixture paths', ...args], 0, event);
   if (command === 'capture') { assert.equal(output.ok, true); return output.value; }
   return output;
 }
@@ -63,9 +63,9 @@ function retrieve(label, session, receipt, note) {
 console.log(notice);
 console.log(`Retained artifacts: ${directory}`);
 try {
-  const init = cli('initialize', ['init', '--project', 'cuj_fixture', '--backend', backend]); credentials = init.credentials;
-  writeFileSync(join(workspace, 'SYNTHETIC-ONLY.json'), JSON.stringify({ syntheticOnly: true, notice }) + '\n', { mode: 0o600 });
-  const examples = cli('example', ['example', '--project', 'cuj_fixture', '--out', join(directory, 'examples')], null);
+  const init = cli('initialize', ['init', '--backend', backend]); credentials = init.credentials;
+  writeFileSync(join(dirname(dirname(credentials.agent)), 'SYNTHETIC-ONLY.json'), JSON.stringify({ syntheticOnly: true, notice }) + '\n', { mode: 0o600 });
+  const examples = cli('example', ['example', '--out', join(directory, 'examples')], null);
   const files = examples.files;
   startup('old-empty-start', 'old_empty', null);
   const source = JSON.parse(readFileSync(files.note, 'utf8'));
@@ -84,15 +84,14 @@ try {
   }
   const first = capture('first', 'one');
   assert.equal(first.note.lesson, source.lesson);
-  assert.equal(cli('agent-approval-refused', ['approve', ...first.args, '--reason', 'Artificial role-denial check'], 'agent', 1).code, 'forbidden');
+  assert.equal(cli('agent-publication-refused', ['publish', ...first.args, '--request', 'agent_denied'], 'agent', 1).code, 'forbidden');
   cli('synthetic-plan', ['evaluation', 'plan', ...first.args, '--suite', files.suite, '--runner', files.runner, '--simulated'], 'reviewer');
   const simulated = cli('synthetic-evaluation', ['evaluation', 'simulate', ...first.args], 'reviewer');
   assert.equal(simulated.eligibleForApproval, false);
   assert.ok(simulated.measurements.every(item => item.simulated));
-  assert.equal(cli('synthetic-approval-refused', ['approve', ...first.args, '--reason', 'Synthetic evidence must not approve'], 'reviewer', 1).code, 'evidence-insufficient');
-  cli('synthetic-publication-refused', ['publish', ...first.args, '--request', 'synthetic_denied'], 'reviewer', 1);
+  assert.equal(cli('synthetic-publication-refused', ['publish', ...first.args, '--request', 'simulation_denied'], 'reviewer', 1).code, 'evidence-insufficient');
   summary.gates.syntheticPublicationRefused = true;
-  summary.gates.agentApprovalRefused = true;
+  summary.gates.agentPublicationRefused = true;
   assert.equal(cli('head-before-publication', ['status']).head.releaseId, null);
   retrieve('unpublished-excluded', 'old_empty', null);
   function publishFixture(label, captured) {
@@ -103,9 +102,8 @@ try {
     cli(`${label}-unattested-intake-refused`, ['evaluation', 'record', ...captured.args, '--plan', plan.planDigest, '--measurements', join(directory, name)], 'reviewer', 1);
     const report = cli(`${label}-artificial-intake`, ['evaluation', 'record', ...captured.args, '--plan', plan.planDigest, '--measurements', join(directory, name), '--attestation', notice], 'reviewer');
     assert.equal(report.eligibleForApproval, true);
-    cli(`${label}-fixture-approval`, ['approve', ...captured.args, '--reason', notice], 'reviewer');
     const receipt = cli(`${label}-fixture-publication`, ['publish', ...captured.args, '--request', `publish_${label}`], 'reviewer');
-    summary.gates[`${label}ArtificialIntakeApproved`] = true;
+    summary.gates[`${label}ArtificialIntakePublished`] = true;
     summary.releases[label] = receipt;
     console.log(`${label}: artificial reviewer-intake fixture published ${receipt.releaseId}`);
     return receipt;

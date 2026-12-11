@@ -230,7 +230,7 @@ export async function runLifecycleStage(directory: string, stage: Stage, reviewe
 export async function reviewLifecycleStage(directory: string, stage: Stage, reviewerFile: string, reason: string, requestId: string) {
   return locked(directory, async () => {
     const m = await manifest(directory); const s = await state(directory); const target = s[stage];
-    if (!target.evaluation?.report.eligibleForApproval || !target.candidateId || !target.candidateVersion) throw new Error('Stage report is not eligible for explicit human approval');
+    if (!target.evaluation?.report.eligibleForApproval || !target.candidateId || !target.candidateVersion) throw new Error('Stage report is not eligible for publication');
     if (m.testOnly && process.env.NODE_ENV !== 'test') throw new Error('Test-only lifecycle cannot publish outside tests');
     const savedIntent = target.publication as { status?: string; requestId?: string; reason?: string } | undefined;
     if (savedIntent?.status === 'complete') return inspectLifecycle(directory);
@@ -239,8 +239,6 @@ export async function reviewLifecycleStage(directory: string, stage: Stage, revi
       const intent = target.publication as { status?: string; requestId?: string; reason?: string } | undefined;
       if (intent && (intent.requestId !== requestId || intent.reason !== reason)) throw new Error('Publication retry differs from durable intent');
       if (!intent) { target.publication = { status: 'attempted', requestId, reason }; await saveState(directory, s); }
-      const draft = await app.execute(credential, { command: 'draft.show', candidateId: target.candidateId }) as DraftRecord;
-      if (['draft', 'evaluated'].includes(draft.status)) await app.execute(credential, { command: 'review.approve', candidateId: target.candidateId, expectedVersion: target.candidateVersion, reason });
       const receipt = await app.execute(credential, { command: 'publish', candidateId: target.candidateId, expectedVersion: target.candidateVersion, requestId }) as { releaseId: string };
       target.publication = { status: 'complete', requestId, reason, receipt }; target.releaseId = receipt.releaseId; await saveState(directory, s);
     } finally { await app.close(); }
@@ -281,7 +279,7 @@ export async function consumeLifecycleStageA(directory: string, allowReal: boole
 export async function rollbackLifecycle(directory: string, reviewerFile: string, requestId: string, reason: string) {
   return locked(directory, async () => {
     const m = await manifest(directory); const s = await state(directory);
-    if (!s.a.releaseId || !s.b.releaseId) throw new Error('Rollback requires two independently approved releases');
+    if (!s.a.releaseId || !s.b.releaseId) throw new Error('Rollback requires two published releases');
     const saved = s.rollback as { status?: string; requestId?: string; reason?: string; expectedHead?: { releaseId: string|null; generation: number } } | undefined;
     if (saved?.status === 'complete') return inspectLifecycle(directory);
     if (saved && (saved.requestId !== requestId || saved.reason !== reason || !saved.expectedHead)) throw new Error('Rollback retry differs from durable intent');

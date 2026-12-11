@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ApplicationCommand } from '../contracts/application.js';
-import type { WorkspaceApplication } from '../contracts/application.js';
 import { ErrorCode, Failure } from '../contracts/index.js';
 import type { Result } from '../contracts/index.js';
 import { DomainError } from '../domain/index.js';
@@ -26,7 +25,7 @@ export function safeTransportFailure(error: unknown, requestId: string = randomU
 }
 
 /** Both network and agent transports delegate to the same authenticated domain. */
-export async function executeTransportCommand(application: WorkspaceApplication, credential: string, input: unknown, requestId: string = randomUUID()): Promise<Result<unknown>> {
+export async function executeTransportCommand<Access>(application: { execute(access: Access, command: ApplicationCommand): Promise<unknown> }, credential: NoInfer<Access>, input: unknown, requestId: string = randomUUID()): Promise<Result<unknown>> {
   try { return { ok: true, value: await application.execute(credential, ApplicationCommand.parse(input)) }; }
   catch (error) { return safeTransportFailure(error, requestId); }
 }

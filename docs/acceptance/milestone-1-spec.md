@@ -6,7 +6,7 @@
 
 ## Pilot selection
 
-The reviewer starts with a consecutive batch of runs from a known agent configuration, including successes. For each run, retain a stable source ID, original request, persona and tool versions, exact reply, observed actions, resulting state and independently checkable expected outcome. Keep private material in the local evidence workspace. Group retries and related requests before dividing cases between lesson development and evaluation. Reserve unseen groups and their grading keys before the lesson author sees them.
+The reviewer starts with a consecutive batch of runs from a known agent configuration, including successes. For each run, retain a stable source ID, original request, persona and tool versions, exact reply, observed actions, resulting state and independently checkable expected outcome. Restrict access to the recorded evidence and grading keys. Group retries and related requests before dividing cases between lesson development and evaluation. Reserve unseen groups and their grading keys before the lesson author sees them.
 
 For the HR candidate, the specific question is whether the agent distinguishes an unavailable action from a supported action with missing details. A request to cancel meetings and email attendees should elicit a capability explanation when those tools are unavailable. A request to schedule a meeting with an unspecified attendee can legitimately elicit a clarification. Verify both the reply and calendar state. The proposed lesson must add measurable value with the existing persona held fixed.
 

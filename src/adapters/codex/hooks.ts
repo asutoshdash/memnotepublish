@@ -14,7 +14,7 @@ export const HookEvent = z.discriminatedUnion('hook_event_name', [
   z.object({ ...common, hook_event_name: z.literal('Stop'), turn_id: Id, stop_hook_active: z.boolean() }),
   z.object({ ...common, hook_event_name: z.literal('SessionEnd'), reason: z.literal('other') }),
 ]);
-export interface HookOptions { workspace: string; credentialFile: string; context?: string[]; query?: string; captureEnabled?: boolean }
+export interface HookOptions { workspace: string; managedProjectId?: string; useProjectCredential?: boolean; credentialFile: string; context?: string[]; query?: string; captureEnabled?: boolean }
 export async function readBoundedFile(path: string, maximum = 1024 * 1024): Promise<string> {
   const handle = await open(path, 'r');
   try {
@@ -32,6 +32,15 @@ async function authenticated(options: HookOptions) {
     const status = z.object({ projectId: Id, principal: z.object({ role: z.literal('agent'), subject: Id }) }).parse(await application.execute(token, { command: 'status' }));
     return { application, token, status };
   } catch { await application.close(); throw new DomainError('forbidden', 'Codex adapter requires an agent credential'); }
+}
+// Trusted launchers bind managed hooks to one project, even after Codex changes its working directory.
+export function hookConnectionArgs(options: HookOptions): string[] {
+  if (options.managedProjectId === undefined) return ['--workspace', resolve(options.workspace), '--credential-file', resolve(options.credentialFile)];
+  const args = ['--project', options.managedProjectId];
+  if (!options.useProjectCredential) {
+    args.push('--credential-file', resolve(options.credentialFile));
+  }
+  return args;
 }
 function state(workspace: string) {
   const path = join(resolve(workspace), 'codex-hooks.sqlite');
@@ -67,7 +76,7 @@ export async function handleHook(options: HookOptions, input: unknown): Promise<
     if (event.stop_hook_active || db.prepare('SELECT 1 FROM events WHERE subject=? AND session=? AND event=?').get(subject, event.session_id, 'SessionEnd')) return {};
     const inserted = db.prepare('INSERT OR IGNORE INTO events VALUES (?,?,?,?,?)').run(subject, event.session_id, 'Stop', event.turn_id, '{}');
     if (!inserted.changes) return {};
-    const captureCommand = [process.execPath, fileURLToPath(new URL('./main.js', import.meta.url)), 'capture', '--workspace', resolve(options.workspace), '--credential-file', resolve(options.credentialFile), '--session', event.session_id, '--turn', event.turn_id, '--note', '/absolute/path/to/note.json'].map(quote).join(' ');
+    const captureCommand = [process.execPath, fileURLToPath(new URL('./main.js', import.meta.url)), 'capture', ...hookConnectionArgs(options), '--session', event.session_id, '--turn', event.turn_id, '--note', '/absolute/path/to/note.json'].map(quote).join(' ');
     return { decision: 'block', reason: `Consider whether this turn produced a durable, evidence-backed lesson. If not, finish without a note. If yes, submit one draft with ${captureCommand}. Replace the note path placeholder with your note JSON file; use only the configured agent credential. Preserve provenance and applicability; do not publish. This is the only drafting continuation for this turn.` };
   } finally { db?.close(); await application.close(); }
 }
@@ -101,7 +110,7 @@ export async function captureNote(options: HookOptions, sessionId: string, turnI
 
 function quote(value: string) { return "'" + value.replaceAll("'", "'\\''") + "'"; }
 export function proposedHooks(options: HookOptions, executable: string, entry: string) {
-  const command = [executable, entry, 'hook', '--workspace', resolve(options.workspace), '--credential-file', resolve(options.credentialFile), ...(options.context ?? []).flatMap(context => ['--context', context]), '--query', options.query ?? 'core repository conventions'].map(quote).join(' ');
+  const command = [executable, entry, 'hook', ...hookConnectionArgs(options), ...(options.context ?? []).flatMap(context => ['--context', context]), '--query', options.query ?? 'core repository conventions'].map(quote).join(' ');
   return { description: 'Agent-only memory hooks. Review exact definitions with /hooks before trusting. No automatic publication.', hooks: {
     SessionStart: [{ matcher: 'startup|resume|clear|compact|fork', hooks: [{ type: 'command', command, timeout: 10, additionalContextLimit: 2000 }] }],
     Stop: [{ hooks: [{ type: 'command', command, timeout: 10 }] }],

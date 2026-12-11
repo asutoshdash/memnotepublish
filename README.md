@@ -12,14 +12,14 @@ The diagrams show the target workflow. An eligible evaluation makes a candidate 
 flowchart TD
     run["Record the task, actual reply and outcome"] --> lesson{"A lesson worth saving?"}
     lesson -->|No| finish["Finish the run"]
-    lesson -->|Yes| draft["Save a versioned draft with its source and scope"]
+    lesson -->|Yes| draft["Return a candidate ID and version for the source-linked draft"]
     draft --> evaluate["Evaluate this version on frozen held-out tasks"]
     evaluate --> gate{"Does the report meet project policy?"}
     gate -->|No| hold["Record the reasons and keep the current release"]
     gate -->|Yes| ready["Candidate ready to publish"]
     ready -->|Edit| draft
     ready -->|Explicit publish request| publish["Recheck the version and eligibility, then publish"]
-    publish --> receipt["Return a receipt after storage confirms"]
+    publish --> receipt["Return the release ID in the publication receipt after storage confirms"]
     receipt --> verify["Read by release ID and verify the exact note revisions"]
 ```
 
@@ -30,7 +30,7 @@ flowchart TD
 
 ## What works today
 
-**Implementation status.** The current service and dashboard still require a separate approval before publication. Removing that gate is pending. The diagrams describe the revised specification.
+The service and dashboard publish an eligible candidate on explicit request and verify its release by ID. Existing releases retain their original identifiers.
 
 The local TypeScript implementation includes:
 
@@ -49,22 +49,22 @@ Run `npm run demo:library` after `npm ci`. A scripted desk agent handles a renew
 
 ## Run the HR scheduling sandbox
 
-Start the local dashboard for the selected workspace and open its printed URL. The target dashboard opens directly to the publication queue. Builds that show a connection screen require the workspace credential file.
+Start the dashboard and open the printed URL to review the default project’s publication queue. To open a named project, add `--project PROJECT_ID`. If you already have records from an earlier version, register them before starting the dashboard. [Open an existing project](docs/real-project-guide.md#open-a-project-created-with-an-earlier-version)
 
 ```sh
-npm run dashboard -- --workspace "$MEMNOTE_WORKSPACE" --port 43126
+npm run dashboard -- --port 43126
 ```
 
 Open **Agents → Runs** in the local dashboard. Choose **Dashboard request** or **Employee onboarding event**, and launch the preset assignment. The scripted demo runs offline. Each run gets its own synthetic calendar. After a booking conflict, watch the next availability check, inspect the booked event, and follow the captured note into Review.
 
-To use a real OpenAI model with the same tools, start the dashboard for an initialized workspace with the API key in `OPENAI_API_KEY`:
+To use a real OpenAI model with the same tools, start the dashboard for your project with the API key in `OPENAI_API_KEY`:
 
 ```sh
 npm run build
-npm run dashboard -- --workspace "$MEMNOTE_WORKSPACE" --port 43123 --hr-openai
+npm run dashboard -- --port 43123 --hr-openai
 ```
 
-Alternatively, pass `--hr-openai-key-file /path/to/private/key`. Select **OpenAI Responses API** and confirm the task and budget in the dashboard before starting a run. A live session allows up to eight requests, 512 output tokens per request, and 90 seconds in total. The model receives the task and synthetic tool results. Calendar changes stay in the sandbox. Captured notes enter the workspace as reviewable drafts. Run detail shows the agent’s reply alongside the recorded calendar outcome. A request for more information and a request outside the sandbox’s capabilities have distinct statuses.
+Alternatively, pass `--hr-openai-key-file /path/to/private/key`. Select **OpenAI Responses API** and confirm the task and budget in the dashboard before starting a run. A live session allows up to eight requests, 512 output tokens per request, and 90 seconds in total. The model receives the task and synthetic tool results. Calendar changes stay in the sandbox. Captured notes appear in the publication queue as drafts. Run detail shows the agent’s reply alongside the recorded calendar outcome. A request for more information and a request outside the sandbox’s capabilities have distinct statuses.
 
 ## Try Memnote on a real project
 
@@ -72,7 +72,7 @@ The local demo captures a lesson, evaluates a candidate and exercises publicatio
 
 An early exploratory filesystem benchmark showed higher observed correctness with candidate memory (**32/36**, compared with **6/36** without memory) and no new critical regressions. Its conservative task-level interval still included possible quality loss, so this is encouraging early evidence—not proof that memory benefits every task or repository. Memnote keeps uncertain candidates unpublished.
 
-Operational workspace backup/restore, credential rotation, and reviewed note retirement are implemented. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
+Project backup/restore, credential rotation, and reviewed note retirement are implemented. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
 
 ## See the whole journey locally
 
@@ -83,7 +83,7 @@ npm ci
 npm run demo:cuj
 ```
 
-Add `-- --backend git` to exercise Git instead of SQLite. The demo runs one isolated journey from capture through review, publication, later delivery, revision, refresh, and rollback. It uses synthetic evidence in a disposable private workspace, makes no model calls, installs no hooks, and does not prove memory benefit.
+Add `-- --backend git` to exercise Git instead of SQLite. The demo runs one isolated journey from capture through review, publication, later delivery, revision, refresh, and rollback. It uses synthetic evidence in an isolated test project, makes no model calls, installs no hooks, and does not prove memory benefit.
 
 The sequence below follows one eligible candidate through the specified publication and verification steps.
 
@@ -91,8 +91,8 @@ The sequence below follows one eligible candidate through the specified publicat
 sequenceDiagram
     participant C as Caller
     participant M as Memnote
-    participant S as SQLite or Git
-    C->>M: Submit lesson with source run and scope
+    participant S as Configured storage (SQLite or Git)
+    C->>M: Submit project lesson with source run and scope
     M-->>C: Candidate ID and version
     C->>M: Freeze comparison and record paired results
     M-->>C: Evaluation report for this version
@@ -125,7 +125,7 @@ For a shorter command-line tour, use `npm run demo:cli`. To see one note pass th
 
 ## Use Memnote with your repository
 
-Start with the [step-by-step tryout guide](docs/real-project-guide.md). Its first path runs `npm run demo:project`, which creates a disposable Git project, initializes a private SQLite workspace, seeds an explicitly synthetic draft and checks, and starts the dashboard. It makes no model calls and publishes nothing. The guide then covers the complete synthetic lifecycle and an optional real-repository workflow.
+Start with the [step-by-step tryout guide](docs/real-project-guide.md). Its first path runs `npm run demo:project`, which creates a disposable Git project, initializes SQLite storage, seeds an explicitly synthetic draft and checks, and starts the dashboard. It makes no model calls and publishes nothing. The guide then covers the complete synthetic lifecycle and an optional real-repository workflow.
 
 The real workflow is intentionally different from the synthetic demos:
 
@@ -134,18 +134,16 @@ npm ci
 npm run build
 npm link
 
-MEMNOTE_WORKSPACE="$HOME/.local/share/memnote/my-repo"
 memnote project init --repo /absolute/path/to/my-repo \
-  --workspace "$MEMNOTE_WORKSPACE" \
   --project my-repo \
   --backend sqlite \
   --context repository-policy
 
-memnote project doctor --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/agent.token"
+# Set AGENT_FILE to the agent credential file reported by initialization.
+memnote project doctor --project my-repo --credential-file "$AGENT_FILE"
 ```
 
-Initialization creates a private workspace, separate agent/reviewer/admin credentials, a Codex hook proposal, and an empty evaluation template. It does not scan repository contents, install trusted hooks, make model calls, or publish memory.
+Initialization creates separate agent/reviewer/admin credentials, a Codex hook proposal, and an empty evaluation template. It does not scan repository contents, install trusted hooks, make model calls, or publish memory.
 
 Continue in the same [step-by-step guide](docs/real-project-guide.md) to:
 
@@ -197,7 +195,7 @@ Keep real transcripts, private memory, credentials, SQLite files, and evaluation
 
 ### Run the SQLite acceptance environment in Docker
 
-From the repository root, build the image and prepare a new experiment once per fresh evidence volume. These commands create the SQLite workspace and freeze its evaluation inputs without submitting a model turn.
+From the repository root, build the image and prepare a new experiment once per fresh evidence volume. These commands initialize SQLite and freeze the evaluation inputs without submitting a model turn.
 
 ```sh
 docker compose build
@@ -213,7 +211,7 @@ To inspect the existing experiment from a new container, run:
 docker compose run --rm memnote
 ```
 
-The `evidence` volume holds the SQLite workspace, workspace credentials, frozen manifest and run evidence. The `codex-home` volume retains the container's Codex instructions and login across runs and rebuilds. Keep both volumes private. Removing volumes with `docker compose down -v` deletes this state.
+The `evidence` volume holds the SQLite database, credentials, frozen manifest and run evidence. The `codex-home` volume retains the container's Codex instructions and login across runs and rebuilds. Keep both volumes private. Removing volumes with `docker compose down -v` deletes this state.
 
 A future authorized live probe requires a container login. Use `docker compose run --rm memnote codex login --device-auth` and follow the sign-in prompt. Check the account and resolved model configuration before starting a live turn. [Codex headless sign-in](https://learn.chatgpt.com/docs/auth#login-on-headless-devices)
 

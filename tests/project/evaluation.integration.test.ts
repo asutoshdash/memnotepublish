@@ -1,10 +1,11 @@
+import Database from 'better-sqlite3';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile, rm, symlink, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
 import { initializeWorkspace, openWorkspace, type DraftRecord } from '../../src/domain/index.js';
-import { digest } from '../../src/contracts/index.js';
+import { canonicalJson, digest } from '../../src/contracts/index.js';
 import { runner as fixtureRunner, payload } from '../contracts/fixtures.js';
 import { prepareProjectEvaluation, runProjectEvaluation, inspectProjectEvaluation, readPublicationEvidence } from '../../src/project/evaluation.js';
 import type { EvaluationPlan } from '../../src/evaluation/index.js';
@@ -126,15 +127,15 @@ it('refuses an unignored repository output directory and holds failed cells with
   expect(JSON.stringify(result)).not.toContain('private provider error');
 }, 30000);
 // Artificial reviewer-intake fixture only: this publication is not model-benefit evidence.
-async function publishFixture(f: Awaited<ReturnType<typeof setup>>) {
+async function publishFixture(f: Awaited<ReturnType<typeof setup>>, draft = f.draft) {
   const app = await openWorkspace(f.workspace); const credential = (await readFile(f.credentials.reviewer, 'utf8')).trim();
-  const version = { candidateId: f.draft.candidate.candidateId, expectedVersion: 1 };
+  const version = { candidateId: draft.candidate.candidateId, expectedVersion: draft.candidate.version };
   try {
     const suite = { suiteId: 'artificial_current_release', frozenAt: new Date().toISOString(), tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, inputDigest: digest(`task_${i}`), graderDigest: digest(`grader_${i}`) })) };
     const plan = await app.execute(credential, { command: 'evaluation.plan', ...version, suite, runner: fixtureRunner, simulated: false }) as EvaluationPlan;
-    const measurements = plan.suite.tasks.flatMap(task => Array.from({ length: 3 }, (_, repeat) => (['no-memory', 'candidate'] as const).map(condition => ({ taskId: task.taskId, inputDigest: task.inputDigest, repeat, condition, releaseId: null, candidateDigest: condition === 'candidate' ? digest(plan.candidate) : null, runner: plan.runner, simulated: false, quality: condition === 'candidate' ? 1 : 0, criticalFailures: 0, tokens: 10, toolCalls: 0, elapsedMs: 1, costUsd: 0.001 }))).flat());
+    const conditions = draft.baseHead.releaseId ? ['no-memory', 'current', 'candidate'] as const : ['no-memory', 'candidate'] as const;
+    const measurements = plan.suite.tasks.flatMap(task => Array.from({ length: 3 }, (_, repeat) => conditions.map(condition => ({ taskId: task.taskId, inputDigest: task.inputDigest, repeat, condition, releaseId: condition === 'current' ? draft.baseHead.releaseId : null, candidateDigest: condition === 'candidate' ? digest(plan.candidate) : null, runner: plan.runner, simulated: false, quality: condition === 'candidate' ? 1 : 0, criticalFailures: 0, tokens: 10, toolCalls: 0, elapsedMs: 1, costUsd: 0.001 }))).flat());
     await app.execute(credential, { command: 'evaluation.record', ...version, planDigest: plan.planDigest, measurements, attestation: 'Artificial current-release test fixture; not real model evidence.' });
-    await app.execute(credential, { command: 'review.approve', ...version, reason: 'Artificial protocol fixture only' });
     return await app.execute(credential, { command: 'publish', ...version, requestId: 'current_fixture' }) as { releaseId: string };
   } finally { await app.close(); }
 }
@@ -185,9 +186,31 @@ it('prepares a private evaluation inside an ignored repository directory', async
   expect(JSON.parse(await readFile(join(directory, 'frozen.json'), 'utf8')).payload.directory).toBe(directory);
 });
 
+// Recreate the persisted request produced by the v1 writer just before storage commit.
+// The ordinary publication recovery path then writes the historical release and receipt.
+function stageLegacyIntent(workspace: string, draft: DraftRecord, requestId: string) {
+  const { candidate, approval } = draft;
+  if (!approval) throw new Error('Fixture requires a recorded approval');
+  const manifest = { schemaVersion: 1, projectId: candidate.projectId, parentReleaseId: candidate.baseReleaseId,
+    candidateDigest: approval.candidateDigest, evaluationDigest: approval.evaluationDigest, approval,
+    notes: candidate.revisions.map(r => ({ noteId: r.content.noteId, revisionId: r.revisionId })), createdAt: approval.approvedAt };
+  const binding = { candidateId: candidate.candidateId, expectedVersion: candidate.version, reviewer: approval.reviewer };
+  const request = { requestId, projectId: candidate.projectId, expectedHead: draft.baseHead,
+    release: { releaseId: digest(manifest), manifest }, revisions: candidate.revisions };
+  const db = new Database(join(workspace, 'application.sqlite'));
+  try {
+    db.transaction(() => {
+      db.prepare('INSERT INTO operations VALUES (?,?,?,NULL)').run(requestId, 'publish', canonicalJson({ binding, request }));
+      db.prepare('UPDATE drafts SET body=? WHERE id=?').run(canonicalJson({ ...draft, status: 'publishing' }), candidate.candidateId);
+    })();
+  } finally { db.close(); }
+}
+
 // This exercises real-mode record formats using a completely local fetch stub and fake key.
 // It verifies the checker and produces no evidence about a provider or model.
-it.each(['sqlite', 'git'] as const)('%s: verifies a published release from recorded Responses artifacts, offline', async backend => {
+it.each([
+  { backend: 'sqlite', legacy: false }, { backend: 'git', legacy: false }, { backend: 'sqlite', legacy: true },
+] as const)('$backend: verifies a published release from recorded Responses artifacts, offline (legacy=$legacy)', async ({ backend, legacy }) => {
   const f = await setup(backend);
   const tasks = Array.from({ length: 8 }, (_, i) => ({
     ...f.spec.tasks[0]!, taskId: `comparison_${i}`, prompt: `Check fixture case ${i}`, critical: false,
@@ -223,7 +246,11 @@ it.each(['sqlite', 'git'] as const)('%s: verifies a published release from recor
   const version = { candidateId: f.draft.candidate.candidateId, expectedVersion: f.draft.candidate.version };
   let receipt;
   try {
-    await app.execute(credential, { command: 'review.approve', ...version, reason: 'Synthetic publication verifier test' });
+    if (legacy) {
+      await app.execute(credential, { command: 'review.approve', ...version, reason: 'Historical approval fixture' });
+      const approved = await app.execute(credential, { command: 'draft.show', candidateId: version.candidateId }) as DraftRecord;
+      stageLegacyIntent(f.workspace, approved, 'verify_fixture');
+    }
     receipt = await app.execute(credential, { command: 'publish', ...version, requestId: 'verify_fixture' }) as { releaseId: string };
   } finally { await app.close(); }
   const verify = (releaseId: string, credentialFile = f.credentials.reviewer) => {
@@ -233,7 +260,35 @@ it.each(['sqlite', 'git'] as const)('%s: verifies a published release from recor
     if (result.error) throw result.error;
     return { status: result.status, ...JSON.parse(result.status === 0 ? result.stdout : result.stderr) };
   };
-  expect(verify(receipt.releaseId)).toMatchObject({ status: 0, ok: true, value: { verified: true, backend, receipt } });
+  const later = await openWorkspace(f.workspace);
+  let next: DraftRecord;
+  try {
+    next = await later.execute(credential, { command: 'draft.submit', content: { ...payload.content, lesson: 'Second fixture release' } }) as DraftRecord;
+  } finally { await later.close(); }
+  const newer = await publishFixture(f, next);
+  expect(newer.releaseId).not.toBe(receipt.releaseId);
+  const original = verify(receipt.releaseId);
+  expect(original).toMatchObject({ status: 0, ok: true, value: { verified: true, backend, receipt, publishedBy: expect.any(String) } });
+  if (legacy) expect(original.value).toHaveProperty('approvedAt');
+  else expect(original.value).not.toHaveProperty('approvedAt');
+
+  const db = new Database(join(f.workspace, 'application.sqlite'));
+  try {
+    if (legacy) {
+      db.prepare("DELETE FROM audit WHERE json_extract(body,'$.command')='review.approve'").run();
+      expect(verify(receipt.releaseId)).toMatchObject({ status: 1, ok: false, error: { code: 'integrity-error' } });
+      return;
+    }
+    const saved = db.prepare("SELECT sequence,body FROM audit WHERE json_extract(body,'$.command')='publish' AND json_extract(body,'$.detail.releaseId')=?").get(receipt.releaseId) as {sequence: number; body: string};
+    expect(db.prepare("SELECT count(*) FROM audit WHERE json_extract(body,'$.command')='review.approve'").pluck().get()).toBe(0);
+    const update = db.prepare('UPDATE audit SET body=? WHERE sequence=?');
+    const event = JSON.parse(saved.body);
+    for (const invalid of [{ ...event, subject: 'unrelated_publisher' }, { ...event, detail: { ...event.detail, releaseId: newer.releaseId } }]) {
+      update.run(canonicalJson(invalid), saved.sequence);
+      expect(verify(receipt.releaseId)).toMatchObject({ status: 1, ok: false, error: { code: 'integrity-error' } });
+    }
+    update.run(saved.body, saved.sequence);
+  } finally { db.close(); }
   expect(verify(receipt.releaseId, f.credentials.agent)).toMatchObject({ status: 1, ok: false, error: { code: 'forbidden' } });
   expect(verify(digest('another release'))).toMatchObject({ status: 1, ok: false });
   const cells = await readdir(join(options.directory, 'cells'));

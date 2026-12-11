@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { ActiveHead, Approval, Candidate, Digest, Id, PublishReceipt, canonicalJson, digest, validatePublication, validateRelease } from '../contracts/index.js';
+import { ActiveHead, Approval, Candidate, Digest, Id, PublishReceipt, Timestamp, canonicalJson, digest, validatePublication, validateRelease } from '../contracts/index.js';
 import { authenticateWorkspace, DomainError } from '../domain/index.js';
 import { readPublishedBundle } from '../storage/verify-publication.js';
 import { readPublicationEvidence } from './evaluation.js';
@@ -35,15 +35,15 @@ export async function verifyProjectPublication(input: VerifyPublication) {
     try {
       evidence = await readPublicationEvidence(input);
     } catch {
-      throw new DomainError('evidence-insufficient', 'The evaluation directory must contain a complete, eligible, internally consistent real-run record for this workspace.');
+      throw new DomainError('evidence-insufficient', 'Verification requires a complete, eligible, internally consistent evaluation record for this project.');
     }
     const { candidate, plan, report } = evidence;
     const candidateDigest = digest(candidate);
     const evaluationDigest = digest(report);
     const publication = db.transaction(() => {
       const draft = z.object({
-        status: z.literal('published'), candidate: Candidate, baseHead: ActiveHead, approval: Approval,
-        attestation: z.object({ statement: z.string().min(1), reviewer: Id }), plan: z.unknown(),
+        status: z.literal('published'), candidate: Candidate, baseHead: ActiveHead, approval: z.unknown().optional(),
+        attestation: z.object({ statement: z.string().min(1), reviewer: Id, recordedAt: Timestamp }), plan: z.unknown(),
         report: z.unknown(), receipt: PublishReceipt,
       }).parse(readRecord(db, 'SELECT body FROM drafts WHERE id=?', candidate.candidateId));
       const release = validateRelease(readRecord(db, 'SELECT body FROM releases WHERE id=?', releaseId));
@@ -51,17 +51,30 @@ export async function verifyProjectPublication(input: VerifyPublication) {
       check(digest(draft.candidate) === candidateDigest
         && digest(draft.plan) === digest(plan) && digest(draft.report) === evaluationDigest,
       'The published candidate and its recorded evaluation must match the frozen experiment.');
-      const approval = draft.approval;
-      check(manifest.candidateDigest === candidateDigest && manifest.evaluationDigest === evaluationDigest
-        && canonicalJson(approval) === canonicalJson(manifest.approval) && canonicalJson(report.binding) === canonicalJson(approval.binding),
-      'The release approval does not bind this candidate and eligible report.');
-      const approvalEvent = db.prepare("SELECT 1 FROM audit WHERE json_extract(body,'$.command')='review.approve' AND json_extract(body,'$.subject')=? AND json_extract(body,'$.detail')=? LIMIT 1")
-        .get(approval.reviewer, canonicalJson(approval));
-      check(!!approvalEvent, 'The reviewer approval event is missing.');
+      check(manifest.candidateDigest === candidateDigest && manifest.evaluationDigest === evaluationDigest,
+        'The release does not identify this candidate and eligible report.');
+      let legacyApproval;
+      if (manifest.schemaVersion === 1) {
+        const approval = Approval.parse(draft.approval);
+        check(canonicalJson(approval) === canonicalJson(manifest.approval)
+          && canonicalJson(report.binding) === canonicalJson(approval.binding), 'The historical release approval differs from its evidence.');
+        const approvalEvent = db.prepare("SELECT 1 FROM audit WHERE json_extract(body,'$.command')='review.approve' AND json_extract(body,'$.subject')=? AND json_extract(body,'$.detail')=? LIMIT 1")
+          .get(approval.reviewer, canonicalJson(approval));
+        check(!!approvalEvent, 'The reviewer approval event is missing.');
+        legacyApproval = { reviewer: approval.reviewer, approvedAt: approval.approvedAt };
+      } else {
+        const evaluationEvent = db.prepare(`SELECT 1 FROM audit WHERE json_extract(body,'$.command')='evaluation.record'
+          AND json_extract(body,'$.subject')=? AND json_extract(body,'$.detail')=? LIMIT 1`)
+          .get(draft.attestation.reviewer, canonicalJson({ candidateId: candidate.candidateId,
+            planDigest: plan.planDigest, reportDigest: evaluationDigest, attestation: draft.attestation }));
+        check(!!evaluationEvent, 'The recorded evaluation event differs from the frozen evaluation.');
+        check(canonicalJson(manifest.evaluationBinding) === canonicalJson(report.binding),
+          'The release evaluation binding differs from the eligible report.');
+      }
       const receipt = draft.receipt;
       check(release.releaseId === releaseId && receipt.releaseId === releaseId && receipt.projectId === config.projectId
         && candidate.projectId === config.projectId && receipt.backend === config.backend && receipt.generation === draft.baseHead.generation + 1,
-      'The receipt does not identify this release in the selected workspace.');
+      'The receipt does not identify this release in this project.');
       const operation = db.prepare("SELECT body,receipt FROM operations WHERE id=? AND kind='publish'").get(receipt.requestId) as {body: string; receipt: string | null} | undefined;
       check(!!operation?.receipt && digest(JSON.parse(operation.receipt)) === digest(receipt), 'The completed publication receipt is missing or inconsistent.');
       const intent = JSON.parse(operation.body);
@@ -69,17 +82,23 @@ export async function verifyProjectPublication(input: VerifyPublication) {
       check(intent.binding?.candidateId === candidate.candidateId && intent.binding.expectedVersion === candidate.version
         && request.requestId === receipt.requestId && digest(request.expectedHead) === digest(draft.baseHead)
         && manifest.parentReleaseId === candidate.baseReleaseId && digest(request.release) === digest(release)
-        && digest(request.revisions) === digest(candidate.revisions), 'The saved publication request differs from the approved candidate.');
-      return { receipt, release, approval };
+        && digest(request.revisions) === digest(candidate.revisions), 'The saved publication request differs from the evaluated candidate.');
+      const publisher = Id.parse(intent.binding.reviewer);
+      if (manifest.schemaVersion === 2) {
+        const event = db.prepare("SELECT 1 FROM audit WHERE json_extract(body,'$.command')='publish' AND json_extract(body,'$.subject')=? AND json_extract(body,'$.detail')=? LIMIT 1")
+          .get(publisher, canonicalJson(receipt));
+        check(!!event, 'The publication event differs from the saved publisher and receipt.');
+      }
+      return { receipt, release, publisher, legacyApproval };
     })();
     const bundle = await readPublishedBundle(input.workspace, publication.receipt);
     check(digest(bundle.release) === digest(publication.release) && digest(bundle.revisions) === digest(candidate.revisions),
-      'Authoritative storage differs from the approved release or revisions.');
+      'Authoritative storage differs from the published release or revisions.');
     return {
       verified: true, projectId: config.projectId, backend: config.backend, receipt: publication.receipt,
       candidateId: candidate.candidateId, version: candidate.version, candidateDigest, planDigest: plan.planDigest,
-      evaluationDigest, measurements: report.measurements.length, reviewer: publication.approval.reviewer,
-      approvedAt: publication.approval.approvedAt, notes: publication.release.manifest.notes,
+      evaluationDigest, measurements: report.measurements.length, publishedBy: publication.publisher,
+      publishedAt: publication.receipt.committedAt, ...publication.legacyApproval, notes: publication.release.manifest.notes,
     };
   } finally { db.close(); }
 }

@@ -2,9 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile, rm, stat, symlink, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { onboardProject, readProjectConfiguration, configureProjectHooks, doctorProject, addProjectNote } from '../../src/project/onboarding.js';
 import { openWorkspace, type DraftRecord } from '../../src/domain/index.js';
+import { adoptExistingProject } from '../../src/project/location.js';
 import { digest } from '../../src/contracts/index.js';
 const roots: string[] = [];
 async function setup(backend: 'sqlite'|'git' = 'sqlite') {
@@ -73,4 +74,17 @@ it('rejects hook directory/file symlinks, malformed JSON and concurrent setup lo
   await writeFile(join(repository, '.codex/.memnote-hooks.lock'), 'another operation');
   await expect(configureProjectHooks(init.workspace, init.credentials.agent, true)).rejects.toMatchObject({ code: 'invalid-input' });
   expect(await readFile(join(repository, '.codex/.memnote-hooks.lock'), 'utf8')).toBe('another operation');
+});
+
+it('preserves previously reviewed hook commands after registering an existing project', async () => {
+  const { root, init, repository } = await setup();
+  const before = await configureProjectHooks(init.workspace, init.credentials.agent, true);
+  const original = await readFile(join(repository, '.codex/hooks.json'), 'utf8');
+  expect(before.changed).toBe(true);
+  vi.stubEnv('XDG_DATA_HOME', root);
+  try {
+    await adoptExistingProject(init.credentials.administrator);
+    expect(await configureProjectHooks(init.workspace, init.credentials.agent, true)).toMatchObject({ changed: false });
+    expect(await readFile(join(repository, '.codex/hooks.json'), 'utf8')).toBe(original);
+  } finally { vi.unstubAllEnvs(); }
 });

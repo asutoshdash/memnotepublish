@@ -94,7 +94,7 @@ function RunDetails({ run, reviewNote, noteStatuses }: { run: HrRun } & Pick<Pro
       })}</div>
       <button className="secondary" type="button" onClick={() => reviewNote(note.candidateId)}>Review captured note</button>
     </article>)}
-    <p className="muted">Approved notes delivered to this run: {run.deliveredCount}</p>
+    <p className="muted">Published notes delivered to this run: {run.deliveredCount}</p>
   </section>;
 }
 

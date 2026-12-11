@@ -9,7 +9,7 @@ import type { DraftRecord } from '../../src/domain/index.js';
 import type { WorkspaceApplication } from '../../src/contracts/application.js';
 import { canonicalJson, digest } from '../../src/contracts/index.js';
 import { payload } from '../contracts/fixtures.js';
-import type { EvaluationPlan, Report } from '../../src/evaluation/index.js';
+import { evaluateMeasurements, type EvaluationPlan, type Report } from '../../src/evaluation/index.js';
 
 const directories: string[] = []; const apps: WorkspaceApplication[] = [];
 afterEach(async () => { for (const app of apps.splice(0)) await app.close(); for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -84,6 +84,8 @@ describe('workspace provisioning and authenticated domain', () => {
         delete measurement.responseOrigin;
       }
       legacy.approval!.evaluationDigest = digest(legacy.report);
+      db.prepare("UPDATE audit SET body=json_set(body,'$.detail.reportDigest',?) WHERE json_extract(body,'$.command')='evaluation.record'")
+        .run(legacy.approval!.evaluationDigest);
       db.prepare('UPDATE drafts SET body=? WHERE id=?').run(canonicalJson(legacy), id);
     } finally {
       db.close();
@@ -122,24 +124,32 @@ describe('workspace provisioning and authenticated domain', () => {
 });
 
 for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real domain flow with synthetic numerical evidence`, () => {
-  it('publishes only approved content, survives restart, preserves old pins and supports audited rollback', async () => {
+  it('publishes the evaluated version directly, survives restart, preserves old pins and supports audited rollback', async () => {
     const { app, home, credentials } = await setup(backend);
     expect(await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'empty', refresh: false })).toMatchObject({ releaseId: null });
-    const first = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, first);
-    await expect(publish(app, credentials.reviewer, first)).rejects.toMatchObject({ code: 'approval-invalid' });
-    await approve(app, credentials.reviewer, first); const receipt = await publish(app, credentials.reviewer, first);
-    expect(await app.execute(credentials.agent, { command: 'release.bundle', releaseId: receipt.releaseId })).toMatchObject({
-      release: { releaseId: receipt.releaseId }, revisions: first.candidate.revisions,
-    });
+    const first = await submit(app, credentials.agent);
+    const { report } = await evidence(app, credentials.reviewer, first);
+    for (const token of [credentials.agent, credentials.administrator]) {
+      await expect(publish(app, token, first)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    const receipt = await publish(app, credentials.reviewer, first);
+    const bundle = await app.execute(credentials.agent, { command: 'release.bundle', releaseId: receipt.releaseId });
+    expect(bundle).toMatchObject({ release: { releaseId: receipt.releaseId, manifest: {
+      schemaVersion: 2, candidateDigest: digest(first.candidate), evaluationDigest: digest(report), evaluationBinding: report.binding,
+    } }, revisions: first.candidate.revisions });
+    expect(bundle).not.toHaveProperty('release.manifest.approval');
+    expect(await app.execute(credentials.reviewer, { command: 'draft.show', candidateId: first.candidate.candidateId }))
+      .toMatchObject({ status: 'published', approval: null, receipt });
     await expect(app.execute(credentials.agent, { command: 'draft.retire', retiredNoteIds: [payload.content.noteId] })).rejects.toMatchObject({ code: 'forbidden' });
     const retirement = await app.execute(credentials.reviewer, { command: 'draft.retire', retiredNoteIds: [payload.content.noteId] }) as DraftRecord;
     expect(retirement).toMatchObject({ status: 'draft', plan: null, report: null, approval: null, candidate: { baseReleaseId: receipt.releaseId, retiredNoteIds: [payload.content.noteId], revisions: [] } });
     expect(await app.execute(credentials.reviewer, { command: 'release.bundle', releaseId: receipt.releaseId })).toMatchObject({ revisions: first.candidate.revisions });
     await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'session', refresh: false });
-    const stale = await submit(app, credentials.agent, 'Stale candidate');
+    const stale = await submit(app, credentials.agent, 'Stale candidate'); await evidence(app, credentials.reviewer, stale);
     const second = await submit(app, credentials.agent, 'Always resolve fixture paths from this test file.'); await evidence(app, credentials.reviewer, second); await approve(app, credentials.reviewer, second);
     const newer = await publish(app, credentials.reviewer, second, 'publish_two');
     expect(await app.execute(credentials.reviewer, { command: 'release.bundle', releaseId: receipt.releaseId })).toMatchObject({ revisions: first.candidate.revisions });
+    await expect(publish(app, credentials.reviewer, stale, 'stale_request')).rejects.toMatchObject({ code: 'conflict' });
     await expect(evidence(app, credentials.reviewer, stale)).rejects.toMatchObject({ code: 'conflict' });
     expect(await publish(app, credentials.reviewer, first)).toEqual(receipt);
     const retrieval = await app.execute(credentials.agent, { command: 'retrieve', sessionId: 'session', query: 'fixture', applicabilityContext: [payload.content.applicability.scope], tokenBudget: 2000 }) as { releaseId: string; totalTokens: number; notes: { revision: { content: typeof payload.content } }[] };
@@ -155,8 +165,67 @@ for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real doma
     expect((await reopened.execute(credentials.agent, { command: 'trace.list', sessionId: 'session' }) as unknown[])).toHaveLength(3);
     expect(await reopened.execute(credentials.reviewer, { command: 'trace.list', sessionId: 'session' })).toEqual([]);
   });
+  it('refuses missing, simulated, altered and stale evidence before creating a publication request', async () => {
+    const { app, home, credentials } = await setup(backend);
+    const draft = await submit(app, credentials.agent);
+    const { candidateId } = draft.candidate;
+    await expect(publish(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'evidence-insufficient' });
+    await evidence(app, credentials.reviewer, draft, true);
+    await expect(publish(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'evidence-insufficient' });
+    const { plan, measurements } = await evidence(app, credentials.reviewer, draft);
+    const db = new Database(join(home, 'application.sqlite'));
+    try {
+      const saved = db.prepare('SELECT body FROM drafts WHERE id=?').pluck().get(candidateId) as string;
+      const altered = JSON.parse(saved);
+      altered.report = evaluateMeasurements(plan, measurements.map(row => ({ ...row, elapsedMs: 10 })));
+      db.prepare('UPDATE drafts SET body=? WHERE id=?').run(canonicalJson(altered), candidateId);
+      await expect(publish(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'integrity-error' });
+      db.prepare('UPDATE drafts SET body=? WHERE id=?').run(saved, candidateId);
+      await app.execute(credentials.agent, { command: 'draft.edit', candidateId, expectedVersion: 1, content: { ...payload.content, lesson: 'Revised.' } });
+      await expect(publish(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'conflict' });
+      expect(db.prepare("SELECT COUNT(*) FROM operations WHERE kind='publish'").pluck().get()).toEqual(0);
+    } finally { db.close(); }
+  });
+  it('resumes a version-one publication intent using its original release ID', async () => {
+    const { app, home, credentials } = await setup(backend);
+    const first = await submit(app, credentials.agent);
+    await evidence(app, credentials.reviewer, first);
+    const parent = await publish(app, credentials.reviewer, first);
+    const draft = await app.execute(credentials.agent, { command: 'draft.submit', content: { ...payload.content, noteId: 'second_note' } }) as DraftRecord;
+    expect(draft.candidate.revisions).toHaveLength(2);
+    await evidence(app, credentials.reviewer, draft);
+    await approve(app, credentials.reviewer, draft);
+    const approved = await app.execute(credentials.reviewer, { command: 'draft.show', candidateId: draft.candidate.candidateId }) as DraftRecord;
+    const approval = approved.approval!;
+    const manifest = { schemaVersion: 1, projectId: draft.candidate.projectId, parentReleaseId: parent.releaseId,
+      candidateDigest: approval.candidateDigest, evaluationDigest: approval.evaluationDigest, approval,
+      notes: draft.candidate.revisions.map(r => ({ noteId: r.content.noteId, revisionId: r.revisionId })), createdAt: approval.approvedAt };
+    const release = { releaseId: digest(manifest), manifest };
+    const request = { projectId: manifest.projectId, requestId: 'legacy', expectedHead: draft.baseHead, release, revisions: draft.candidate.revisions };
+    const binding = { candidateId: draft.candidate.candidateId, expectedVersion: 1, reviewer: approval.reviewer };
+    const db = new Database(join(home, 'application.sqlite'));
+    try {
+      db.prepare('UPDATE drafts SET body=? WHERE id=?').run(canonicalJson({ ...approved, status: 'publishing' }), binding.candidateId);
+      db.prepare("INSERT INTO operations VALUES (?,'publish',?,NULL)").run(request.requestId, canonicalJson({ binding, request }));
+      const update = db.prepare('UPDATE operations SET body=? WHERE id=?');
+      for (const alteredManifest of [
+        { ...manifest, approval: { ...approval, reason: 'Different approval.' } },
+        { ...manifest, notes: [...manifest.notes].reverse() },
+      ]) {
+        const alteredRequest = { ...request, release: { releaseId: digest(alteredManifest), manifest: alteredManifest } };
+        update.run(canonicalJson({ binding, request: alteredRequest }), request.requestId);
+        await expect(publish(app, credentials.reviewer, draft, 'legacy')).rejects.toMatchObject({ code: 'integrity-error' });
+        expect(await app.execute(credentials.agent, { command: 'release.list' })).toHaveLength(1);
+      }
+      update.run(canonicalJson({ binding, request }), request.requestId);
+    } finally { db.close(); }
+    const receipt = await publish(app, credentials.reviewer, draft, 'legacy');
+    expect(receipt.releaseId).toEqual(release.releaseId);
+    expect(await publish(app, credentials.reviewer, draft, 'legacy')).toEqual(receipt);
+    expect(await app.execute(credentials.agent, { command: 'release.show', releaseId: receipt.releaseId })).toEqual(release);
+  });
   it('recovers backend success when the operational receipt transaction fails', async () => {
-    const { app, home, credentials } = await setup(backend); const draft = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, draft); await approve(app, credentials.reviewer, draft);
+    const { app, home, credentials } = await setup(backend); const draft = await submit(app, credentials.agent); await evidence(app, credentials.reviewer, draft);
     const db = new Database(join(home, 'application.sqlite'));
     db.exec("CREATE TRIGGER fail_finalization BEFORE INSERT ON releases BEGIN SELECT RAISE(ABORT,'synthetic crash'); END;");
     await expect(publish(app, credentials.reviewer, draft)).rejects.toMatchObject({ code: 'storage-unavailable' });
@@ -219,6 +288,8 @@ it('withholds publication after a rejected origin push and retries the same requ
   await app.close();
   unlinkSync(hook);
   const reopened = await openWorkspace(home); apps.push(reopened);
+  expect(await reopened.execute(reviewer, { command: 'draft.show', candidateId: draft.candidate.candidateId }))
+    .toMatchObject({ status: 'publishing', pendingPublicationRequestId: 'publish_one' });
   const receipt = await publish(reopened, reviewer, draft);
   expect(receipt).toMatchObject({ gitCommit: execFileSync('git', ['-C', remote, 'rev-parse', 'refs/heads/memory/project_1'], opts).trim() });
   expect(await publish(reopened, reviewer, draft)).toEqual(receipt);

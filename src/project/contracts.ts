@@ -1,3 +1,4 @@
+import { projectEvaluationLimits } from './evaluation-limits.js';
 import { z } from 'zod';
 import { Id, TaskOrigin, Timestamp } from '../contracts/index.js';
 
@@ -20,7 +21,7 @@ export const ProjectEvaluationSpec = z.strictObject({
   suiteId: Id,
   model: z.string().trim().min(1).max(256),
   instructions: z.string().trim().min(1).max(8000),
-  maxRequests: z.number().int().min(1).max(80),
+  maxRequests: z.number().int().min(1).max(projectEvaluationLimits.maxRequests),
   maxOutputTokens: z.number().int().min(1).max(2048),
   tasks: z.array(z.strictObject({
     taskId: Id,
@@ -29,7 +30,7 @@ export const ProjectEvaluationSpec = z.strictObject({
     contextFiles: z.array(z.string().min(1).max(512)).max(10).default([]),
     expected: expectedAnswer,
     critical: z.boolean(),
-  })).min(2).max(20),
+  })).min(projectEvaluationLimits.minTasks).max(projectEvaluationLimits.maxTasks),
 }).refine(value => new Set(value.tasks.map(task => task.taskId)).size === value.tasks.length,
   { message: 'Task IDs must be unique' });
 export type ProjectEvaluationSpec = z.infer<typeof ProjectEvaluationSpec>;

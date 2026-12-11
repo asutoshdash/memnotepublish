@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, statSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { resolve, join, dirname } from 'node:path';
 import { expect, it } from 'vitest';
 
 const script = resolve('scripts/cuj-walkthrough.mjs');
@@ -16,8 +16,11 @@ it.each(['sqlite', 'git'])('%s: continuous synthetic CLI journey verifies gates,
     expect(report.directory).toContain(`/.local/cuj-demo-${backend}-`);
     expect(statSync(report.directory).mode & 0o777).toBe(0o700);
     expect(statSync(summaryPath!).mode & 0o777).toBe(0o600);
-    expect(JSON.parse(readFileSync(join(report.workspace, 'SYNTHETIC-ONLY.json'), 'utf8')).syntheticOnly).toBe(true);
-    expect(report.gates).toMatchObject({ agentApprovalRefused: true, syntheticPublicationRefused: true, firstArtificialIntakeApproved: true, secondArtificialIntakeApproved: true });
+    expect(report.projectId).toBe('cuj_fixture');
+    const initialization = JSON.parse(readFileSync(join(report.directory, '01-initialize.json'), 'utf8')).value;
+    const fixtureStore = dirname(dirname(initialization.credentials.agent));
+    expect(JSON.parse(readFileSync(join(fixtureStore, 'SYNTHETIC-ONLY.json'), 'utf8')).syntheticOnly).toBe(true);
+    expect(report.gates).toMatchObject({ agentPublicationRefused: true, syntheticPublicationRefused: true, firstArtificialIntakePublished: true, secondArtificialIntakePublished: true });
     const first = report.releases.first.releaseId, second = report.releases.second.releaseId;
     expect(first).not.toBe(second);
     expect(report.releases.rollback).toMatchObject({ releaseId: first, generation: 3 });
@@ -32,7 +35,7 @@ it.each(['sqlite', 'git'])('%s: continuous synthetic CLI journey verifies gates,
       expect(full.evidence.every((item: { verification: string }) => item.verification === 'unverified')).toBe(true);
     }
     for (const release of [first, second]) expect(report.traces.pinned.some((trace: { releaseId: string; evidenceKind: string }) => trace.releaseId === release && trace.evidenceKind === 'delivery')).toBe(true);
-    for (const label of ['synthetic-approval-refused', 'synthetic-publication-refused', 'first-unattested-intake-refused', 'second-unattested-intake-refused']) expect(report.stages.find((stage: { label: string }) => stage.label === label).exitCode).toBe(1);
+    for (const label of ['agent-publication-refused', 'synthetic-publication-refused', 'first-unattested-intake-refused', 'second-unattested-intake-refused']) expect(report.stages.find((stage: { label: string }) => stage.label === label).exitCode).toBe(1);
     expect(child.stdout).toContain('NOT real model evidence');
   }
   rmSync(report.directory, { recursive: true, force: true });

@@ -106,7 +106,7 @@ describe('Git authoritative memory storage', () => {
     expect(unwrap(await store.publish(first))).toEqual(original);
     expect(unwrap(await store.activeHead('project_1'))).toEqual({ releaseId: release.releaseId, generation: 2 });
     expect(await store.activate({ ...rollback, requestId: 'stale_rollback' }, { subject: 'reviewer', role: 'reviewer', projects: ['project_1'] })).toMatchObject({ ok: false, error: { code: 'conflict' } });
-    const changed = structuredClone(first); changed.release.manifest.approval.reason = 'Changed'; changed.release.releaseId = digest(changed.release.manifest);
+    const changed = structuredClone(first); changed.release.manifest.createdAt = '2030-01-01T00:00:00.000Z'; changed.release.releaseId = digest(changed.release.manifest);
     expect(await store.publish(changed)).toMatchObject({ ok: false, error: { code: 'conflict' } });
   });
 

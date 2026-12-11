@@ -4,13 +4,13 @@ A reader asks for another week with a print book. The loan record includes a hol
 
 ## Run the offline example
 
-The demo runs on Linux or WSL with Git, Node.js, npm, and the util-linux `flock` command. Draft submission uses `flock` to serialize retries for the same run. From the Memnote checkout, run `npm ci` and then `npm run demo:library`. Use `npm run demo:library -- --backend git` to exercise Git storage. Each invocation creates a new private directory under `.local/` with a committed reference repository, a Memnote workspace, and development run records. The demo prints the location and candidate ID.
+The demo runs on Linux or WSL with Git, Node.js, npm, and the util-linux `flock` command. Draft submission uses `flock` to serialize retries for the same run. From the Memnote checkout, run `npm ci` and then `npm run demo:library`. Use `npm run demo:library -- --backend git` to exercise Git storage. Each invocation creates a new private directory under `.local/` with a committed reference repository and development run records. The demo also creates a Memnote project and prints its ID, credential file paths, dashboard command, and draft ID.
 
 The scripted agent deliberately ignores the status of a hold. The demo grades its answer, submits a lesson, and reads the draft back with reviewer credentials. It makes zero model calls. The draft remains unpublished.
 
 ## Record a task from your agent
 
-Use the directory printed by the demo. Set `MEMNOTE_ROOT` to the absolute path of your Memnote checkout and `DEMO_DIR` to the printed directory. The example uses a fresh run in the same standalone repository.
+Use the directory printed by the demo. Set `MEMNOTE_ROOT` to the absolute path of your Memnote checkout and `DEMO_DIR` to the printed directory. Set `MEMNOTE_PROJECT` to the printed project ID and `AGENT_FILE` to the printed agent credential file. The example uses a fresh run in the same standalone repository.
 
 ```sh
 cd "$DEMO_DIR/maple-library-desk"
@@ -28,15 +28,15 @@ Inspect the actual reply, expected decision, and outcome. The run is complete he
 
 ```sh
 node desk.mjs propose --runs "$DEMO_DIR/runs" --run "$RUN_ID" \
-  --lesson "$LESSON_FILE" --workspace "$DEMO_DIR/workspace" \
-  --credential-file "$DEMO_DIR/workspace/credentials/agent.token" \
+  --lesson "$LESSON_FILE" --project "$MEMNOTE_PROJECT" \
+  --credential-file "$AGENT_FILE" \
   --memnote-cli "$MEMNOTE_ROOT/dist/cli/main.js"
 ```
 
-Use `memnote draft show` with the returned candidate ID and the workspace reviewer credential to inspect the lesson and its source. For example, if a borrower had no renewals remaining, a cancelled hold alone would be insufficient evidence for a lesson saying to grant the renewal.
+Use `memnote draft show` with the returned candidate ID and the project’s reviewer credential to inspect the lesson and its source. For example, if a borrower had no renewals remaining, a cancelled hold alone would be insufficient evidence for a lesson saying to grant the renewal.
 
 ## Evaluation design
 
 The three public cases are for development. Keep them and the source run out of a held-out suite. Before freezing a real experiment, a reviewer would need independently originating cases, private answer keys for both `decision` and `reason`, and controls covering the renewal limit and the active-hold priority. Freeze the inputs, policy revision, grading rules, model settings, and spend limit before execution.
 
-Under the default quality policy, even perfect responses need at least eight independent tasks to qualify. These three public examples do not supply them. Changing names or book titles does not add independent cases. The current reference project supports capture, checking, drafting, and review. Real-publication signoff remains on hold pending a feasible independent suite and the human decisions in the [signoff plan](../../docs/product-spec.md#real-publication-signoff-plan).
+Under the default quality policy, even perfect responses need at least eight independent tasks to qualify. These three public examples do not supply them. Changing names or book titles does not add independent cases. The current reference project supports capture, checking, drafting, and review. Real-publication signoff remains on hold pending a feasible independent suite, authorized execution and release verification as described in the [signoff plan](../../docs/product-spec.md#real-publication-signoff-plan).

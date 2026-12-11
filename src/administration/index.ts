@@ -6,7 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { Principal, canonicalJson, digest } from '../contracts/index.js';
 import { WorkspaceConfig } from '../contracts/application.js';
-import { DomainError, initializeGitRepository, openGitWorkspaceStore, openWorkspace } from '../domain/index.js';
+import { DomainError, finalizeStagedGitStore, initializeGitRepository, openGitWorkspaceStore, openWorkspace } from '../domain/index.js';
 import { SQLiteMemoryStore } from '../storage/sqlite/index.js';
 
 const Entry = z.strictObject({ path: z.string().min(1).max(4096), sha256: z.string().regex(/^[a-f0-9]{64}$/), mode: z.number().int().min(0).max(0o777) });
@@ -224,11 +224,12 @@ export async function backupWorkspace(input: { workspace: string; destination: s
   finally { if (lock) app.prepare('DELETE FROM operation_lock WHERE id=1 AND token=?').run(lock); app.close(); }
 }
 
-export async function restoreWorkspace(input: { source: string; workspace: string; administratorCredential: string }): Promise<{ workspace: string; projectId: string; backend: 'sqlite'|'git' }> {
+export async function restoreWorkspace(input: { source: string; workspace: string; administratorCredential: string; expectedProjectId?: string }): Promise<{ workspace: string; projectId: string; backend: 'sqlite'|'git' }> {
   const source = resolve(input.source); const workspace = resolve(input.workspace);
   try { if (!(await lstat(source)).isDirectory()) fail('not-found', 'Backup not found'); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') fail('not-found', 'Backup not found'); throw error; }
   const envelope = ManifestEnvelope.parse(JSON.parse(await readFile(join(source, 'manifest.json'), 'utf8')));
   const manifest = envelope.payload;
+  if (input.expectedProjectId !== undefined && manifest.projectId !== input.expectedProjectId) fail('conflict', 'Backup belongs to another project');
   if (manifest.workspace !== workspace) fail('conflict', 'Backup must be restored to its original workspace path');
   try { await lstat(workspace); fail('conflict', 'Restore target must not exist; quiesce and move the damaged workspace first'); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   await verifyEntries(source, manifest.entries);
@@ -257,7 +258,6 @@ export async function restoreWorkspace(input: { source: string; workspace: strin
       finally { await store.close(); }
     } else {
       initializeGitRepository(stage, config.gitRemote);
-      const journal = join(stage, 'git-journal.sqlite');
       const store = openGitWorkspaceStore(stage, config.gitRemote);
       try {
         const backup = join(source, 'authoritative', 'git');
@@ -274,9 +274,7 @@ export async function restoreWorkspace(input: { source: string; workspace: strin
         }
       }
       finally { await store.close(); }
-      const db = new Database(journal);
-      try { db.prepare('UPDATE metadata SET value=? WHERE key=?').run(canonicalJson({ format: 1, repositoryPath: join(workspace, 'memory.git'), prefix: 'refs/heads/memory/', remote: config.gitRemote === undefined ? null : 'origin' }), 'identity'); }
-      finally { db.close(); }
+      finalizeStagedGitStore(stage, workspace, config.gitRemote);
     }
     await rename(stage, workspace); installed = true;
     const application = await openWorkspace(workspace);

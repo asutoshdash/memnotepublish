@@ -1,9 +1,10 @@
+import { ensureManagedProject, managedProjectDirectory } from '../project/location.js';
 import type { WindowsEnrollment } from './windows-enrollment.js';
 import { DashboardPairing } from './pairing.js';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HrRuns } from '../hr/runs.js';
-import { openWorkspace } from '../domain/index.js';
+import { localDashboardReviewer, openWorkspace } from '../domain/index.js';
 import { executeTransportCommand, httpStatusFor, MAX_TRANSPORT_BYTES, transportFailure } from '../transports/common.js';
 import { dashboardHeaders, loadDashboard } from './assets.js';
 
@@ -54,14 +55,16 @@ function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-export async function startHttpServer(options: { workspace: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string; hrOpenAIKey?: string; pairing?: DashboardPairing; windowsEnrollment?: WindowsEnrollment }): Promise<{ url: string; close(): Promise<void> }> {
+export async function startHttpServer(options: { workspace?: string; projectId?: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string; hrOpenAIKey?: string; pairing?: DashboardPairing; windowsEnrollment?: WindowsEnrollment }): Promise<{ url: string; close(): Promise<void> }> {
   const port = options.port ?? 43123;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
   const origins = new Set((options.allowedOrigins ?? []).map(validateOrigin));
   const enrollment = options.windowsEnrollment;
   if (enrollment && !(options.dashboardDirectory && options.pairing)) throw new Error('Windows enrollment requires dashboard pairing');
   const dashboard = options.dashboardDirectory ? await loadDashboard(options.dashboardDirectory, Boolean(enrollment)) : undefined;
-  const application = await openWorkspace(options.workspace);
+  if (options.workspace !== undefined && options.projectId !== undefined) throw new Error('Choose one project selector');
+  const directory = options.workspace ?? (dashboard ? await ensureManagedProject(options.projectId) : managedProjectDirectory(options.projectId));
+  const application = await openWorkspace(directory);
   let hr: HrRuns | undefined;
   let authority = '';
   let closing = false;
@@ -130,8 +133,12 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
         }
         throw new Error('Invalid pairing input');
       }
-      if (request.url !== '/v1/commands') {
+      const dashboardCommand = Boolean(dashboard) && request.url === '/v1/dashboard/commands';
+      if (!dashboardCommand && request.url !== '/v1/commands') {
         respond(response, 404, transportFailure('not-found', 'Route not found')); return;
+      }
+      if (dashboardCommand && (origin !== url || request.method !== 'POST' || single(request, 'authorization') !== undefined)) {
+        throw new Error('Invalid local dashboard request');
       }
       if (request.method === 'OPTIONS') {
         const headers = single(request, 'access-control-request-headers')?.toLowerCase().split(',').map(value => value.trim());
@@ -142,7 +149,7 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
       }
       if (request.method !== 'POST') throw new Error('Invalid method');
       const credential = single(request, 'authorization');
-      if (!credential || !/^Bearer [A-Za-z0-9_-]+$/.test(credential)) {
+      if (!dashboardCommand && (!credential || !/^Bearer [A-Za-z0-9_-]+$/.test(credential))) {
         respond(response, 401, transportFailure('unauthenticated', 'A bearer credential is required')); return;
       }
       if (single(request, 'x-memnote-request') !== '1' || !/^application\/json(?:;\s*charset=utf-8)?$/i.test(single(request, 'content-type') ?? '') || single(request, 'content-encoding') !== undefined) throw new Error('Invalid request headers');
@@ -150,12 +157,12 @@ export async function startHttpServer(options: { workspace: string; port?: numbe
       if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > MAX_TRANSPORT_BYTES)) throw new Error('Invalid body size');
       const body: unknown = JSON.parse(await readBody(request));
       const isHr = typeof body === 'object' && body !== null && 'command' in body && typeof body.command === 'string' && body.command.startsWith('hr.');
-      const bearer = credential.slice(7);
+      const bearer = credential?.slice(7) ?? '';
       const sessionCredential = pairing?.resolve(bearer);
       if (sessionCredential && origin !== url) throw new Error('Browser session requires the dashboard origin');
-      const workspaceCredential = sessionCredential ?? bearer;
+      const workspaceCredential = dashboardCommand ? localDashboardReviewer : sessionCredential ?? bearer;
       const result = isHr
-        ? await (hr ??= new HrRuns(options.workspace, options.hrOpenAIKey)).command(workspaceCredential, body)
+        ? await (hr ??= new HrRuns(directory, options.hrOpenAIKey)).command(workspaceCredential, body)
         : await executeTransportCommand(application, workspaceCredential, body);
       respond(response, result.ok ? 200 : httpStatusFor(result.error.code), result);
     } catch {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -10,7 +10,7 @@ const { values } = parseArgs({ options: { backend: { type: 'string', default: 's
 assert.ok(['sqlite', 'git'].includes(values.backend), 'Choose sqlite or git');
 await mkdir(join(root, '.local'), { recursive: true });
 const directory = await mkdtemp(join(root, '.local', `codex-demo-${values.backend}-`));
-const workspace = join(directory, 'workspace');
+const projectId = basename(directory);
 function run(entry, args, input, env = process.env) {
   const child = spawnSync(process.execPath, [join(root, entry), ...args], { input: input === undefined ? undefined : JSON.stringify(input), encoding: 'utf8', timeout: 30000, env });
   if (child.error) throw child.error;
@@ -18,13 +18,13 @@ function run(entry, args, input, env = process.env) {
   return JSON.parse(child.stdout);
 }
 function cli(args, credential) {
-  const result = run('dist/cli/main.js', [...args, '--workspace', workspace, '--json', ...(credential ? ['--credential-file', credential] : [])]);
+  const result = run('dist/cli/main.js', [...args, '--project', projectId, '--json', ...(credential ? ['--credential-file', credential] : [])]);
   assert.equal(result.ok, true); return result.value;
 }
 console.log(`Codex adapter demo (${values.backend}); synthetic hook events and note, no Codex model calls, hook activation or publication.`);
-const init = cli(['init', '--project', 'codex_demo', '--backend', values.backend]);
-const examples = cli(['example', '--project', 'codex_demo', '--out', join(directory, 'examples')]);
-const adapterArgs = ['--workspace', workspace, '--credential-file', init.credentials.agent, '--context', 'repository-tests'];
+const init = cli(['init', '--backend', values.backend]);
+const examples = cli(['example', '--out', join(directory, 'examples')]);
+const adapterArgs = ['--project', projectId, '--credential-file', init.credentials.agent, '--context', 'repository-tests'];
 const adapter = (command, args = [], event, env) => run('dist/adapters/codex/main.js', [command, ...adapterArgs, ...args], event, env);
 const config = adapter('hooks-config');
 const configPath = join(directory, 'proposed-hooks.json');
@@ -58,6 +58,6 @@ const retrieved = cli(['retrieve', '--session', session.session_id, '--query', '
 assert.equal(retrieved.notes.length, 0);
 assert.equal(retrieved.releaseId, null);
 console.log(`6. Unpublished note remains excluded from retrieval:\n${JSON.stringify(retrieved, null, 2)}`);
-console.log(`Codex adapter demo passed. Workspace retained: ${workspace}`);
+console.log(`Codex adapter demo passed. Project: ${projectId}`);
 console.log(`Candidate: ${candidateId}\nReviewer credential file: ${init.credentials.reviewer}`);
 console.log('Review proposed definitions through the supported Codex /hooks flow before installation. Runner protocol tests are synthetic; this demo proves no model benefit.');

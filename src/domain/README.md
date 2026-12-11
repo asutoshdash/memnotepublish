@@ -24,13 +24,13 @@ initialization. Suites/runners are frozen before intake, and supplied measuremen
 recomputed by W03. Non-simulated imports require an explicit authenticated reviewer
 attestation. This attestation is a trusted human statement, not verification of actual
 model execution; W07 must capture actual runtime provenance. Synthetic or insufficient
-reports can never permit approval. Tests using artificial numbers with the non-simulated
+reports cannot qualify for publication. Tests using artificial numbers with the non-simulated
 flag exercise the trusted intake path only and are not product/model evidence.
 
-Publication rechecks exact candidate, report, approval and active generation, then
+Publication rechecks the exact candidate, recomputed report, recorded evaluation event and active generation, then
 persists a deterministic backend request before calling storage. The candidate freezes
 in `publishing` until the identical request succeeds; edits cannot race an outstanding
-publication. After an interrupted receipt finalization, retry the original candidate,
+publication. New manifests bind the candidate to its evaluation directly. Version 1 manifests retain their original contents and identifiers. After an interrupted receipt finalization, retry the original candidate,
 version and request ID to reconcile backend success. A different request ID cannot
 silently replace pending work. Rollback also uses stable request IDs and is restricted
 to releases approved through this workspace. Storage imports are not exposed as an

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { ProjectPolicy } from '../contracts/index.js';
-import { pairedTaskInterval } from './index.js';
+import { pairedTaskInterval } from './interval.js';
 
 /** Upper bound for a Responses project run under its frozen policy; never a release decision. */
 export function publicationFeasibility(taskCount: number, policy: z.infer<typeof ProjectPolicy>, hasBaseline: boolean) {

@@ -4,12 +4,11 @@ This adapter adds agent-only capture and approved-memory startup delivery. It do
 
 ## Hook setup
 
-Build first, then generate a proposal with absolute paths:
+Build first, then generate the hook proposal for your project.
 
 ```sh
 node dist/adapters/codex/main.js hooks-config \
-  --workspace /absolute/memory/workspace \
-  --credential-file /absolute/memory/workspace/credentials/agent.token \
+  --project my-project \
   --context repository-tests --query 'fixture paths'
 ```
 
@@ -21,14 +20,13 @@ Set applicable context explicitly. Retrieval requires exact scope and prerequisi
 - `Stop` records `(credential subject, session, turn)` before requesting at most one drafting continuation. `stop_hook_active` and repeated events suppress further requests. The agent may finish with no durable lesson. This is a turn boundary, not a session boundary.
 - `SessionEnd` records a closure marker and never continues reasoning. Its hook timeout is three seconds. A successful subsequent `SessionStart` reopens that lifecycle while preserving all per-turn continuation guards and the exact memory pin.
 
-The adapter keeps its guards in the workspace's `codex-hooks.sqlite`, alongside existing operational storage. Include this file in future complete workspace backups. `MEMNOTE_CAPTURE_DISABLED=1` or `MEMNOTE_JOB_KIND=evaluation|consolidation` disables all lifecycle hooks and direct capture. Runner invocations always set both safeguards and disable Codex hooks explicitly.
+Memnote stores hook guards with the project’s operational records. `MEMNOTE_CAPTURE_DISABLED=1` or `MEMNOTE_JOB_KIND=evaluation|consolidation` disables all lifecycle hooks and direct capture. Runner invocations always set both safeguards and disable Codex hooks explicitly.
 
 ## Capture
 
 ```sh
 node dist/adapters/codex/main.js capture \
-  --workspace /absolute/memory/workspace \
-  --credential-file /absolute/memory/workspace/credentials/agent.token \
+  --project my-project \
   --session session_id --turn turn_id --note /path/to/note.json
 ```
 

@@ -237,11 +237,11 @@ export async function readPublicationEvidence(input: Pick<InspectProjectEvaluati
   return { candidate, plan, report };
 }
 
-export async function inspectProjectEvaluation(raw: InspectProjectEvaluation) {
+export async function inspectProjectEvaluation(raw: InspectProjectEvaluation, includeInputs = false) {
   const input = structuredClone(raw); const access = await reviewer(resolve(input.workspace), input.credentialFile);
   try {
     const m = await readFrozen(input); const state = await json(join(m.directory, 'state.json'));
-    return { directory: m.directory, feasibility: publicationFeasibility(m.spec.tasks.length, m.policy, m.current !== null), candidate: m.candidate, currentReleaseId: m.current?.release.releaseId ?? null, plan: m.plan, state, matrixRequests: m.matrixRequests, simulated: m.simulated, modelInputs: join(m.directory, 'model-inputs.json'), limitations, nextSteps: ['Review the evidence and unchanged project policy. Insufficient or inconclusive evidence retains current memory.', 'Any approval and publication require separate explicit reviewer actions.'] };
+    return { directory: m.directory, feasibility: publicationFeasibility(m.spec.tasks.length, m.policy, m.current !== null), candidate: m.candidate, currentReleaseId: m.current?.release.releaseId ?? null, plan: m.plan, state, matrixRequests: m.matrixRequests, simulated: m.simulated, modelInputs: includeInputs ? modelInputs(m) : join(m.directory, 'model-inputs.json'), limitations, nextSteps: ['Review the evidence and unchanged project policy. Insufficient or inconclusive evidence retains current memory.', 'Any approval and publication require separate explicit reviewer actions.'] };
   } finally { await access.app.close(); }
 }
 export async function runProjectEvaluation(raw: RunProjectEvaluation) {

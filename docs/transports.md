@@ -1,6 +1,6 @@
 # Local HTTP and MCP interfaces
 
-Both adapters use the same authenticated domain as `memnote`. Initialize a workspace through the CLI first; neither transport provisions users or accepts caller-supplied roles. SQLite and Git workspaces are supported. Credentials remain local files; protect reviewer credentials from processes that can read your files.
+Both adapters use the same authenticated domain as `memnote`. Initialize a project through the CLI for bearer-authenticated HTTP or MCP access. Both SQLite and Git are supported. Credentials remain local files; protect reviewer credentials from processes that can read your files.
 
 ## Run the complete demo
 
@@ -10,27 +10,29 @@ npm run demo:transports
 npm run demo:transports -- --backend git
 ```
 
-This creates a fresh ignored workspace, submits a synthetic note through the CLI, reads it over HTTP, edits it through an actual stdio MCP child process, and prints the saved note read back through the CLI. It checks agent/reviewer gates, leaves the workspace for inspection, and stops both adapters. It never calls a model or publishes memory. The demo uses the development SDK client installed by `npm ci`.
+This creates a new demo project, submits a synthetic note through the CLI, reads it over HTTP, edits it through an actual stdio MCP child process, and prints the saved note read back through the CLI. It checks agent/reviewer gates, retains the project for inspection, and stops both adapters. It never calls a model or publishes memory. The demo uses the development SDK client installed by `npm ci`.
 
 ## HTTP
 
 ```sh
 npm run build
-node dist/http/main.js --workspace .local/memory --port 43123
+node dist/http/main.js --project my-project --port 43123
 ```
 
-The server binds to `127.0.0.1` and prints its actual URL. Use `--port 0` for an available ephemeral port. `GET /health` exposes only service health. All commands use `POST /v1/commands` with these headers:
+The server binds to `127.0.0.1` and prints its actual URL. Use `--port 0` for an available ephemeral port. `GET /health` exposes only service health. Standalone API clients use `POST /v1/commands` with these headers:
 
 - `Authorization: Bearer <credential>`
 - `Content-Type: application/json`
 - `X-Memnote-Request: 1`
 
-For example, this reads the credential file without putting its value in a command argument or shell history:
+Starting the server with a built dashboard also enables `POST /v1/dashboard/commands` on the dashboard’s own loopback origin. The UI enters the project reviewer role directly. This route requires a same-origin JSON request with `X-Memnote-Request: 1`. Individual reviewer authentication is deferred. API-only servers do not expose the dashboard route.
+
+Set `MEMNOTE_CREDENTIAL_FILE` to the agent credential file reported by initialization. This example reads the credential file without putting its value in a command argument or shell history:
 
 ```sh
 node --input-type=module <<'JS'
 import { readFile } from 'node:fs/promises';
-const credential = (await readFile('.local/memory/credentials/agent.token', 'utf8')).trim();
+const credential = (await readFile(process.env.MEMNOTE_CREDENTIAL_FILE, 'utf8')).trim();
 const response = await fetch('http://127.0.0.1:43123/v1/commands', {
   method: 'POST',
   headers: {
@@ -53,7 +55,7 @@ Host must match the listener. Browser origins must match the server origin or an
 An MCP client launches this process directly:
 
 ```sh
-node dist/mcp/main.js --workspace /absolute/workspace/path --credential-file /absolute/workspace/path/credentials/agent.token
+node dist/mcp/main.js --project my-project --credential-file "$MEMNOTE_CREDENTIAL_FILE"
 ```
 
 `MEMNOTE_CREDENTIAL_FILE` may supply the credential path instead. Reviewer and administrator credentials are rejected at startup. The process waits for MCP messages on stdin; stdout contains only protocol messages. Use the executable directly, not an npm command that prints script banners. Client registration and Codex hooks are deferred to W07; this increment does not change your agent configuration.
@@ -76,6 +78,6 @@ After `npm run build`, `npm link` installs `memnote`, `memnote-http` and `memnot
 
 ## Verification and boundaries
 
-`npm run test:transports` builds and runs actual HTTP/stdio tests on disposable workspaces, including cross-interface persistence, malformed requests, credentials, origins and unavailable storage. `npm run verify` includes these tests. Loopback socket and subprocess permissions are required. Tests do not demonstrate model improvement.
+`npm run test:transports` builds and runs actual HTTP/stdio tests on disposable projects, including cross-interface persistence, malformed requests, credentials, origins and unavailable storage. `npm run verify` includes these tests. Loopback socket and subprocess permissions are required. Tests do not demonstrate model improvement.
 
 The official SDK is pinned to 2.4.0, compatible with the repository's Node runtime. Its server handles negotiation and framing; no custom MCP protocol is implemented. References: [SDK documentation](https://ts.sdk.modelcontextprotocol.io/v2/), [stdio lifecycle](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio.html), [tool registration](https://ts.sdk.modelcontextprotocol.io/v2/servers/tools.html).

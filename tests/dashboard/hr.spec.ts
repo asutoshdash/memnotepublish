@@ -3,12 +3,10 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { hrPersona, hrTask, type HrRun } from '../../src/contracts/hr.js';
 
-async function openRuns(page: Page, role: 'reviewer' | 'agent' = 'reviewer') {
-  const { url, credentials } = JSON.parse(readFileSync('.local/dashboard-e2e.json', 'utf8')).sqlite;
+async function openRuns(page: Page) {
+  const { url } = JSON.parse(readFileSync('.local/dashboard-e2e.json', 'utf8')).sqlite;
   await page.goto(url);
-  await page.getByLabel('Credential file').setInputFiles(credentials[role]);
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect(page.getByText('Connected as')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Publication queue' })).toBeVisible();
   await page.getByRole('button', { name: 'Agents', exact: true }).click();
 }
 
@@ -58,7 +56,7 @@ test('manual and event assignments retain the original task, tool evidence, book
   expect(errors).toEqual([]);
 });
 
-test('local capability limits, empty capture, and read-only agent access are visible', async ({ page }) => {
+test('local capability limits and empty capture are visible', async ({ page }) => {
   await openRuns(page);
   await page.getByRole('textbox', { name: 'Task', exact: true }).fill('Can you help me choose a laptop?');
   await page.getByRole('button', { name: 'Start run', exact: true }).click();
@@ -66,9 +64,7 @@ test('local capability limits, empty capture, and read-only agent access are vis
   await expect(detail.getByRole('status')).toContainText('Unsupported request');
   await expect(detail.getByText('No notes captured during this run.')).toBeVisible();
   await expect(detail.getByText('Can you help me choose a laptop?')).toBeVisible();
-  await openRuns(page, 'agent');
-  await expect(page.getByText('Connect with a reviewer credential to launch a run.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start run', exact: true })).toHaveCount(0);
+
 });
 
 test('run history distinguishes actual replies, clarification, capability limits and missing historical text', async ({ page }) => {
@@ -91,7 +87,7 @@ test('run history distinguishes actual replies, clarification, capability limits
     { ...base, persona: hrPersona, id: 'answered', status: 'answered', task: 'Who works here?', agentReply: answer, outcome: 'No booking recorded.' },
   ];
   // Seed older optional-field shapes and synthetic model replies without a paid model call.
-  await page.route('**/v1/commands', async route => {
+  await page.route('**/v1/dashboard/commands', async route => {
     if (route.request().postDataJSON().command !== 'hr.list') return route.continue();
     await route.fulfill({ json: { ok: true, value: { runs, openaiAvailable: false } } });
   });

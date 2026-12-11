@@ -1,5 +1,5 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,8 +9,8 @@ import type { EvaluationPlan } from '../../src/evaluation/index.js';
 const cli = resolve('dist/cli/main.js');
 const directories: string[] = [];
 type Envelope = { ok: boolean; value?: any; error?: { code: string; message: string } };
-function run(args: string[], expected = 0): Envelope {
-  const env = { ...process.env }; delete env.MEMNOTE_CREDENTIAL_FILE;
+function run(args: string[], expected = 0, environment: NodeJS.ProcessEnv = {}): Envelope {
+  const env = { ...process.env }; delete env.MEMNOTE_CREDENTIAL_FILE; delete env.MEMNOTE_PROJECT; Object.assign(env, environment);
   const result = spawnSync(process.execPath, [cli, ...args, '--json'], { encoding: 'utf8', timeout: 20000, maxBuffer: 8 * 1024 * 1024, env });
   if (result.status !== expected) throw new Error(`CLI status ${result.status}, expected ${expected}: ${result.stderr || result.error?.message}`);
   return JSON.parse(expected === 0 ? result.stdout : result.stderr) as Envelope;
@@ -30,11 +30,56 @@ describe('built user-facing CLI', () => {
   it('offers help without credentials and rejects unknown flags without leaking their values', () => {
     const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8', timeout: 10000 });
     expect(help.status).toBe(0); expect(help.stdout).toContain('draft add'); expect(help.stdout).toContain('cannot authorize publication');
+    expect(help.stdout).not.toMatch(/workspace|--directory/i);
     const result = spawnSync(process.execPath, [cli, 'status', '--token', 'never-print-this-secret', '--json'], { encoding: 'utf8', timeout: 10000 });
     expect(result.status).toBe(1); expect(result.stderr).not.toContain('never-print-this-secret');
     expect(JSON.parse(result.stderr)).toMatchObject({ ok: false, error: { code: 'invalid-input' } });
     expect(run(['draft', 'list'], 1).error?.code).toBe('unauthenticated');
   });
+
+  it('selects projects by ID and inspects frozen model inputs by evaluation ID', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'memnote-managed-cli-'));
+    directories.push(directory);
+    const env = { XDG_DATA_HOME: directory, MEMNOTE_PROJECT: 'library' };
+    const repository = join(directory, 'repository');
+    mkdirSync(repository);
+    const git = (...args: string[]) => execFileSync('git', ['-C', repository, ...args], { stdio: 'pipe' });
+    git('init');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '--allow-empty', '-m', 'Initial fixture');
+    const invoke = (args: string[], status = 0) => run(args, status, env);
+    const init = invoke(['project', 'init', '--repo', repository]).value;
+    expect(init).toMatchObject({ projectId: 'library', backend: 'sqlite' });
+    expect(init).not.toHaveProperty('workspace');
+    const agent = ['--credential-file', init.credentials.agent];
+    const reviewer = ['--credential-file', init.credentials.reviewer];
+    const draft = invoke(['note', 'add', ...agent, '--title', 'Check holds', '--experience', 'An active hold prevented renewal.',
+      '--lesson', 'Check active holds before renewal.', '--scope', 'Desk', '--source', 'case-1']).value;
+    const other = invoke(['init', '--project', 'other', '--backend', 'git']).value;
+    expect(invoke(['init', '--project', 'other']).value).toEqual(other);
+    expect(invoke(['init', '--project', 'other', '--backend', 'sqlite'], 1).error?.code).toBe('conflict');
+    expect(invoke(['draft', 'list', '--project', 'other', '--credential-file', other.credentials.agent]).value).toEqual([]);
+    expect(invoke(['draft', 'list', '--project', 'other', ...agent], 1).error?.code).toBe('unauthenticated');
+    const spec = join(directory, 'checks.json');
+    writeFileSync(spec, JSON.stringify({
+      schemaVersion: 1, suiteId: 'fixture', model: 'fixture-model', instructions: 'Answer the library question.',
+      maxRequests: 12, maxOutputTokens: 100, tasks: [0, 1].map(i => ({
+        taskId: 'question_' + i, prompt: 'Library question ' + i, expected: { answer: 'synthetic-grading-key' }, critical: true,
+      })),
+    }));
+    const { evaluationId } = invoke(['project', 'evaluate', 'prepare', ...reviewer, '--candidate', draft.candidate.candidateId,
+      '--version', '1', '--spec', spec]).value;
+    expect(evaluationId).toEqual(expect.any(String));
+    const evaluation = ['--evaluation', evaluationId];
+    const inspection = invoke(['project', 'evaluate', 'inspect', ...reviewer, ...evaluation]).value;
+    expect(inspection).toMatchObject({ evaluationId, candidate: { candidateId: draft.candidate.candidateId }, state: { status: 'prepared' } });
+    expect(inspection).not.toHaveProperty('directory');
+    expect(JSON.stringify(inspection.modelInputs)).toContain('Library question 0');
+    expect(JSON.stringify(inspection.modelInputs)).not.toContain('synthetic-grading-key');
+    expect(invoke(['project', 'evaluate', 'inspect', ...reviewer, '--evaluation', '../library'], 1).error?.code).toBe('invalid-input');
+    expect(invoke(['project', 'evaluate', 'run', ...reviewer, ...evaluation], 1).ok).toBe(false);
+    expect(invoke(['project', 'evaluate', 'inspect', ...reviewer, ...evaluation]).value.state.attemptedRequests).toBe(0);
+    expect(invoke(['project', 'verify-publication', ...reviewer, ...evaluation, '--release', 'a'.repeat(64)], 1).error?.code).toBe('evidence-insufficient');
+  }, 60000);
 
   it.each(['sqlite', 'git'] as const)('%s: end-user draft/review flow persists across processes and refuses synthetic publication', backend => {
     const { workspace, init, files, agent, reviewer } = setup(backend);
@@ -96,7 +141,6 @@ describe('built user-facing CLI', () => {
       expect(run(['evaluation', 'record', ...reviewer, ...args, '--plan', plan.planDigest, '--measurements', measurementFile], 1).ok).toBe(false);
       const report = run(['evaluation', 'record', ...reviewer, ...args, '--plan', plan.planDigest, '--measurements', measurementFile, '--attestation', 'Artificial protocol fixture for automated testing only; no real model execution.']).value;
       expect(report.eligibleForApproval).toBe(true);
-      run(['approve', ...reviewer, ...args, '--reason', 'Artificial CLI protocol test']);
       const receipt = run(['publish', ...reviewer, ...args, '--request', request]).value;
       expect(run(['publish', ...reviewer, ...args, '--request', request]).value).toEqual(receipt);
       return receipt;
@@ -104,6 +148,8 @@ describe('built user-facing CLI', () => {
     const first = publish('publish_first');
     const bundle = run(['releases', 'bundle', ...agent, '--release', first.releaseId]).value;
     expect(bundle.release.releaseId).toBe(first.releaseId);
+    expect(bundle.release.manifest.schemaVersion).toBe(2);
+    expect(bundle.release.manifest).not.toHaveProperty('approval');
     expect(bundle.revisions.map((r: { revisionId: string }) => r.revisionId)).toEqual(
       bundle.release.manifest.notes.map((n: { revisionId: string }) => n.revisionId));
     expect(bundle.revisions[0].content).toEqual(JSON.parse(readFileSync(files.note, 'utf8')));

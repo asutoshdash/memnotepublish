@@ -325,7 +325,7 @@
         "See docs/acceptance-status.md and docs/acceptance/W08.md.",
         "Integrated npm run verify passed: 15 orchestration,95 unit,60 integration,4 browser tests; typecheck and production build passed.",
         "W28 independent review found and re-reviewed candidate/plan binding and executable fingerprint fixes; no remaining blocking source findings.",
-        "2026-11-13:73 real Responses calls completed (capture+72 cells), exact response model gpt-6.1-sol; both conditions6/36 frozen exact scores, critical regressions0, interval\u00b10.7841002756996854,costnull. W34 audited bindings and report; no publication. See docs/acceptance-status.md.",
+        "2026-11-13:73 real Responses calls completed (capture+72 cells), exact response model gpt-6.1-sol; both conditions6/36 frozen exact scores, critical regressions0, interval±0.7841002756996854,costnull. W34 audited bindings and report; no publication. See docs/acceptance-status.md.",
         "Conservative v2: gpt-4.1-mini-2025-04-14 response identity matched; capture blocked after1call,216input/141outputtokens,$0.000312estimated; no retry/evaluation/publication.",
         "Fresh structured mini captureREADY; frozenade3f5457788f4f70dea0ae8f4687a8aa18362a581ad77ccec123d7ff1fd8ef2;73requestmax512output;matrixrunning. Priorartifactsunchanged.",
         "Structured run completed all 73 requests, no execution failures. W38 verified full schema-inclusive request/evidence bindings and report. Estimated API spend $0.0126164; actual cost remains null. No publication.",
@@ -1350,7 +1350,7 @@
       "evidence": [
         "Independent pre-execution review: no blockers; schema maps snapshotted, bound to identity, answer neutral; wrapper planning estimate $0.4176768 is not a billing cap.",
         "Final audit verified all 73 accepted attempts/responses, 72 schema-inclusive request digests and cell/measurement/grade bindings, exact report recomputation. No evidence-integrity mismatch.",
-        "Both conditions 6/36, critical regressions 0, interval \u00b10.7841002756996854; candidate paths all ../_samples versus expected ./_samples. No publication. Total 26937 input /1151 output tokens, estimated $0.0126164; report cost null.",
+        "Both conditions 6/36, critical regressions 0, interval ±0.7841002756996854; candidate paths all ../_samples versus expected ./_samples. No publication. Total 26937 input /1151 output tokens, estimated $0.0126164; report cost null.",
         "Reviewed working-tree code digest 9b4e87c61faeab5539d855d78bcf8baac376ae68e43cfabcb9acd4b71543d36d; exact implementation commit pending. Reviewer made no edits, secret reads or model calls.",
         "Completion recorded at implementation revision 824a962ed64246dc5eb047c750955725e821b58f. W38 reviewed the integrated W35/W37 changes and final evidence; executable fingerprint unchanged from verified run. Historical W36 audit remains specific to its earlier frozen experiment."
       ],
@@ -2267,7 +2267,7 @@
       "acceptance": [
         "Read-only historical evaluation replay, complete real response records and report binding required."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/evidence",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-09T16:02:34.139390+00:00",
@@ -2275,7 +2275,8 @@
       "attempt": 1,
       "evidence": [
         "27 project tests passed, including mocked Responses publication verification on SQLite and Git."
-      ]
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
     },
     {
       "id": "W68",
@@ -2293,7 +2294,7 @@
       "acceptance": [
         "Return authoritative receipt, manifest and notes using physically read-only storage operations on both backends."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/storage",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-09T16:03:10.337591+00:00",
@@ -2301,7 +2302,8 @@
       "attempt": 1,
       "evidence": [
         "Four disposable backend readback tests passed."
-      ]
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
     },
     {
       "id": "W69",
@@ -2327,7 +2329,7 @@
       "acceptance": [
         "Review authorization, exact publication binding, evidence readback, read-only operation and tests."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/reviewer",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-09T16:07:11.390930+00:00",
@@ -2335,7 +2337,8 @@
       "attempt": 1,
       "evidence": [
         "Independent review found inconsistent provider token totals could pass. Re-review cleared replay checks for safe counts, totals and the frozen output-token budget. CLI tests cover success and denial on both backends."
-      ]
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
     },
     {
       "id": "W70",
@@ -2354,7 +2357,7 @@
       "acceptance": [
         "Configure a publication remote throughout the Git workspace lifecycle"
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/storage",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-10T06:23:33.474108+00:00",
@@ -2363,7 +2366,8 @@
       "evidence": [
         "Implemented optional bound Git remote across initialization, publishing and workspace backup/restore. Typecheck passed.",
         "14 domain tests and 9 workspace administration tests passed with disposable Git remotes, including rejected push, retry, endpoint drift, and restore."
-      ]
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
     },
     {
       "id": "W71",
@@ -2380,7 +2384,7 @@
       "acceptance": [
         "Expose best-case publication feasibility before paid execution"
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/evidence",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-10T06:23:33.474190+00:00",
@@ -2388,7 +2392,8 @@
       "attempt": 1,
       "evidence": [
         "Six feasibility tests and the 33-test evaluation suite passed; fixture evidence only."
-      ]
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
     },
     {
       "id": "W72",
@@ -2411,7 +2416,7 @@
       "acceptance": [
         "Inspect remote publication and recovery, feasibility and provenance checks, and authenticated release-bundle readback."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/reviewer",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-10T06:31:32.128257+00:00",
@@ -2419,7 +2424,8 @@
       "attempt": 1,
       "evidence": [
         "Independent review found potential overlap with baseline-only sources and repeated observed run IDs. Re-review cleared the corrections across planning, publication and historical record verification."
-      ]
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
     },
     {
       "id": "W73",
@@ -2439,7 +2445,7 @@
       "acceptance": [
         "Implement Maple Street circulation policy and deterministic checker"
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/storage",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-10T06:56:05.137582+00:00",
@@ -2447,7 +2453,8 @@
       "attempt": 1,
       "evidence": [
         "Seven standalone policy tests and two checker CLI tests passed."
-      ]
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
     },
     {
       "id": "W74",
@@ -2464,7 +2471,7 @@
       "acceptance": [
         "Capture Maple Street agent tasks and optional candidate drafts"
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/evidence",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-10T06:56:05.138986+00:00",
@@ -2472,7 +2479,8 @@
       "attempt": 1,
       "evidence": [
         "Capture integration tests passed on SQLite and Git."
-      ]
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
     },
     {
       "id": "W75",
@@ -2496,7 +2504,7 @@
       "acceptance": [
         "Review capture provenance, reference decisions, draft submission and retry behavior."
       ],
-      "status": "review",
+      "status": "done",
       "owner": "/root/reviewer",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-10T07:00:28.818466+00:00",
@@ -2504,6 +2512,344 @@
       "attempt": 1,
       "evidence": [
         "Independent review cleared retry after failed submission, concurrent calls, lost receipts and changed candidate versions. Both backend regression cases passed."
+      ],
+      "verified_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab"
+    },
+    {
+      "id": "W76",
+      "milestone": 1,
+      "role": "dashboard",
+      "title": "Guide reviewers from source draft through evaluation, approval and publication",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/dashboard/publication-workflow.tsx",
+        "src/dashboard/publication-workflow.css"
+      ],
+      "acceptance": [
+        "Guide reviewers from source draft through evaluation, approval and publication"
+      ],
+      "status": "review",
+      "owner": "/root/workflow",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T08:22:10.691370+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Implementation frozen for independent review and integrated browser checks.",
+        "Aligned the working tree with the revised direct publication specification."
+      ]
+    },
+    {
+      "id": "W77",
+      "milestone": 1,
+      "role": "dashboard",
+      "title": "Inspect and compare a published release with its approved note revisions",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/dashboard/release-readback.tsx"
+      ],
+      "acceptance": [
+        "Inspect and compare a published release with its approved note revisions"
+      ],
+      "status": "review",
+      "owner": "/root/readback",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T08:22:10.693802+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Implementation frozen for independent review and integrated browser checks.",
+        "Aligned the working tree with the revised direct publication specification."
+      ]
+    },
+    {
+      "id": "W78",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review dashboard publication workflow and release comparison",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [],
+      "acceptance": [
+        "Check publication guidance, permissions, feasibility and exact release readback."
+      ],
+      "status": "review",
+      "owner": "/root/reviewer",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T08:25:15.966603+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Independent re-review cleared source IDs, retirement details and recovery of persisted publication request IDs. Both backend browser workflows and the complete verification suite passed."
+      ],
+      "read_paths": [
+        "src/dashboard/",
+        "src/evaluation/",
+        "src/project/",
+        "src/contracts/",
+        "tests/dashboard/"
+      ],
+      "review_targets": [
+        "W76",
+        "W77"
+      ]
+    },
+    {
+      "id": "W79",
+      "milestone": 1,
+      "role": "service",
+      "title": "Authenticate typed workspace credential paths using local proof or native confirmation",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/http/index.ts",
+        "src/http/credential-path.ts",
+        "tests/transports/http/credential-path.integration.test.ts"
+      ],
+      "acceptance": [
+        "Authenticate typed workspace credential paths using local proof or native confirmation"
+      ],
+      "status": "cancelled",
+      "owner": "/root/readback",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T11:04:26.625154+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Superseded by the decision to defer reviewer access policy and open the local dashboard directly."
+      ]
+    },
+    {
+      "id": "W80",
+      "milestone": 1,
+      "role": "dashboard",
+      "title": "Exercise typed credential paths in Chromium",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "tests/dashboard/pairing.spec.ts"
+      ],
+      "acceptance": [
+        "Exercise typed credential paths in Chromium"
+      ],
+      "status": "cancelled",
+      "owner": "/root/workflow",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T11:04:26.627353+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Superseded by the decision to defer reviewer access policy and open the local dashboard directly."
+      ]
+    },
+    {
+      "id": "W81",
+      "milestone": 1,
+      "role": "reviewer",
+      "title": "Review typed-path sign-in",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [],
+      "acceptance": [
+        "Verify local proof, native confirmation and session role boundaries."
+      ],
+      "status": "cancelled",
+      "owner": "/root/reviewer",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T11:05:34.107898+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Superseded by the decision to defer reviewer access policy and open the local dashboard directly."
+      ],
+      "review_targets": [
+        "W79",
+        "W80"
+      ],
+      "read_paths": [
+        "src/dashboard/",
+        "src/http/",
+        "src/cli/",
+        "tests/dashboard/",
+        "tests/transports/http/"
+      ]
+    },
+    {
+      "id": "W82",
+      "title": "Serve the local dashboard as the workspace reviewer",
+      "milestone": 1,
+      "role": "service",
+      "owner": "/root/readback",
+      "allowed_paths": [
+        "src/http/",
+        "src/domain/",
+        "src/hr/runs.ts",
+        "tests/transports/http/local-reviewer.integration.test.ts"
+      ],
+      "depends_on": [
+        "W04"
+      ],
+      "acceptance": [
+        "Serve the local dashboard as the workspace reviewer"
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T11:18:05.786315+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Implementation frozen for integrated checks.",
+        "Root integrated the shared transport executor type.",
+        "Aligned the working tree with the revised direct publication specification."
+      ]
+    },
+    {
+      "id": "W83",
+      "title": "Open directly into review and remove browser sign-in gates",
+      "milestone": 1,
+      "role": "dashboard",
+      "owner": "/root/workflow",
+      "allowed_paths": [
+        "src/dashboard/main.tsx",
+        "src/dashboard/pairing.ts"
+      ],
+      "depends_on": [
+        "W04"
+      ],
+      "acceptance": [
+        "Open directly into review and remove browser sign-in gates"
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T11:18:05.786355+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Implementation frozen for integrated checks.",
+        "Aligned the working tree with the revised direct publication specification."
+      ]
+    },
+    {
+      "id": "W84",
+      "title": "Review direct reviewer access and preservation of publication gates",
+      "milestone": 1,
+      "role": "reviewer",
+      "owner": "/root/reviewer",
+      "allowed_paths": [],
+      "depends_on": [
+        "W04"
+      ],
+      "acceptance": [
+        "Review direct reviewer access and preservation of publication gates"
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-10T11:18:05.786363+00:00",
+      "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
+      "attempt": 1,
+      "evidence": [
+        "Independent review cleared direct access and retained evaluation/publication boundaries. Board validation and full verification passed. Live browser opened the library proposal without a credential prompt."
+      ],
+      "review_targets": [
+        "W82",
+        "W83"
+      ],
+      "read_paths": [
+        "src/http/",
+        "src/dashboard/",
+        "src/domain/",
+        "docs/product-spec.md",
+        "tests/"
+      ]
+    },
+    {
+      "id": "W85",
+      "milestone": 1,
+      "role": "evaluation",
+      "owner": "/root/evidence",
+      "title": "Verify evidence-bound publications and retain historical verification",
+      "allowed_paths": [
+        "src/project/verify-publication.ts",
+        "tests/project/evaluation.integration.test.ts"
+      ],
+      "depends_on": [
+        "W04"
+      ],
+      "acceptance": [
+        "Verify new publications without approval and preserve historical release IDs."
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-11T08:02:52.956846+00:00",
+      "base_revision": "4d5f8541782c31f761ebc69872cf964c653dda7f",
+      "attempt": 1,
+      "evidence": [
+        "Focused verifier tests passed on SQLite and Git for direct publication and on SQLite for historical verification."
+      ]
+    },
+    {
+      "id": "W86",
+      "milestone": 1,
+      "role": "reviewer",
+      "owner": "/root/reviewer",
+      "title": "Review direct publication and compatibility",
+      "allowed_paths": [],
+      "depends_on": [
+        "W04"
+      ],
+      "acceptance": [
+        "Review version binding, immutable receipts, publication eligibility and legacy readback."
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-11T08:02:52.956846+00:00",
+      "base_revision": "4d5f8541782c31f761ebc69872cf964c653dda7f",
+      "attempt": 1,
+      "evidence": [
+        "Independent review confirmed that pending retries validate the original evidence, historical approval when applicable, and ordered note revisions before reaching storage."
+      ],
+      "review_targets": [
+        "W82",
+        "W83",
+        "W85"
+      ],
+      "read_paths": [
+        "src/",
+        "tests/",
+        "docs/product-spec.md"
+      ]
+    },
+    {
+      "id": "W87",
+      "milestone": 1,
+      "role": "orchestrator",
+      "owner": "/root",
+      "title": "Manage publisher storage by project identity",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/project/location.ts",
+        "tests/project/location.test.ts"
+      ],
+      "acceptance": [
+        "Open a fresh dashboard directly and use the same project across transports by ID. Preserve existing records and role isolation."
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-11T08:27:00Z",
+      "base_revision": "4d5f8541782c31f761ebc69872cf964c653dda7f",
+      "attempt": 1,
+      "evidence": [
+        "Working tree passed npm run verify: typecheck and both builds, 15 orchestration checks, 130 unit tests, 258 integration tests and 10 browser tests. SQLite and Git exercised managed project selection and publication."
       ]
     }
   ]

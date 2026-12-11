@@ -154,20 +154,19 @@ export async function inspect(directory: string) {
   if (state.candidateId) { const app = await openWorkspace(join(directory, 'workspace')); try { draft = await app.execute(await token(directory, 'agent'), { command: 'draft.show', candidateId: state.candidateId }); } finally { await app.close(); } }
   let captureObservation: unknown = null;
   try { captureObservation = await json(join(directory, 'runtime', digest('w08_training_capture') + '.json')); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e; }
-  return { frozenDigest: digest(m), backend: m.backend, adapter: m.adapter, apiBudget: m.apiBudget, experiment: m.adapter === 'responses' ? 'Separate Responses API text-task experiment; not Codex hook/runtime proof; no dollar cap; costs unavailable' : 'Codex CLI runtime experiment', simulated: m.simulated, state, draft, captureObservation, stages: { frozen: true, capture: state.capture, evaluation: state.evaluation ? 'inspect exact report before human approval' : 'not executed', humanPublication: state.publication ? 'performed after explicit review-step' : 'not performed', realConsumption: state.consumption ? 'delivery demonstrated; causal benefit remains separate' : 'not demonstrated', oldPinDelivery: 'prepublication pin remains pinned to null', rollback: 'not demonstrated; second independently approved release required', bothBackendsReal: false, w08Complete: false }, limitations: m.limitations };
+  return { frozenDigest: digest(m), backend: m.backend, adapter: m.adapter, apiBudget: m.apiBudget, experiment: m.adapter === 'responses' ? 'Separate Responses API text-task experiment; not Codex hook/runtime proof; no dollar cap; costs unavailable' : 'Codex CLI runtime experiment', simulated: m.simulated, state, draft, captureObservation, stages: { frozen: true, capture: state.capture, evaluation: state.evaluation ? 'inspect exact report before publication' : 'not executed', humanPublication: state.publication ? 'performed after explicit review-step' : 'not performed', realConsumption: state.consumption ? 'delivery demonstrated; causal benefit remains separate' : 'not demonstrated', oldPinDelivery: 'prepublication pin remains pinned to null', rollback: 'not demonstrated; second independently approved release required', bothBackendsReal: false, w08Complete: false }, limitations: m.limitations };
 }
 
-/** Explicit human gate. The domain independently rejects simulated, ineligible, stale or edited evidence. */
-export async function reviewStep(directory: string, reviewerFile: string, reason: string, requestId: string) {
+/** Explicit publication request. The domain independently rejects simulated, ineligible, stale or edited evidence. */
+export async function reviewStep(directory: string, reviewerFile: string, _reason: string, requestId: string) {
   return locked(directory, async () => {
     const m = await frozen(directory); const state: State = await json(join(directory, 'state.json'));
     if (m.simulated) throw new Error('Synthetic evidence can never be published');
     if (!state.candidateId || !state.candidateVersion || !state.evaluation) throw new Error('Complete and inspect eligible real evaluation before review-step');
     const report = (state.evaluation as { report?: { eligibleForApproval?: boolean } }).report;
-    if (report?.eligibleForApproval !== true) throw new Error('Frozen report is not eligible for approval');
+    if (report?.eligibleForApproval !== true) throw new Error('Frozen report is not eligible for publication');
     const app = await openWorkspace(join(directory, 'workspace')); const credential = await token(directory, 'reviewer', reviewerFile);
     try {
-      await app.execute(credential, { command: 'review.approve', candidateId: state.candidateId, expectedVersion: state.candidateVersion, reason });
       state.publication = await app.execute(credential, { command: 'publish', candidateId: state.candidateId, expectedVersion: state.candidateVersion, requestId });
       await save(join(directory, 'state.json'), state);
     } finally { await app.close(); }

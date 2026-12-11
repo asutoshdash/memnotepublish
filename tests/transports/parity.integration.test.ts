@@ -10,7 +10,7 @@ for (const backend of ['sqlite', 'git']) {
   test(`${backend}: CLI, HTTP and actual stdio MCP share persisted notes and review gates`, async () => {
     const directory = await mkdtemp(join(tmpdir(), 'memnote-parity-'));
     try {
-      const result = await exec(process.execPath, [resolve('scripts/transport-walkthrough.mjs'), '--backend', backend, '--directory', directory], { timeout: 60000 });
+      const result = await exec(process.execPath, [resolve('scripts/transport-walkthrough.mjs'), '--backend', backend, '--directory', directory], { timeout: 60000, env: { ...process.env, XDG_DATA_HOME: directory } });
       expect(result.stdout).toContain('Walkthrough passed.');
       expect(result.stdout).toContain('Actual saved note after MCP edit');
       expect(result.stdout).toContain('version: 2; no release published.');

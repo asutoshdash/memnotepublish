@@ -143,6 +143,6 @@ Administrators configure storage and project policy; reviewers publish; agents s
 
 ## Publisher delivery and acceptance
 
-Verify the draft, evaluation, human approval, publication receipt, and release readback on SQLite and Git. Run the acceptance path in a fresh workspace without starting a consumer session. Verify that retrying the same publication returns the original receipt and that a stale approval or a rejected Git push cannot produce a successful publication.
+Verify the draft, evaluation, human approval, publication receipt, and release readback on SQLite and Git. Run the acceptance path with an empty release history without starting a consumer session. Verify that retrying the same publication returns the original receipt and that a stale approval or a rejected Git push cannot produce a successful publication.
 
 Correction, rollback, backup/restore, and portable export/import remain publisher responsibilities. The product specification defines the release criteria. [Publication acceptance](docs/product-spec.md#publication-acceptance)

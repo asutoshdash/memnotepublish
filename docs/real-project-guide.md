@@ -10,7 +10,7 @@ You can stop after any of these paths:
 
 1. **Guided dashboard demo** — inspect a synthetic proposal in the browser.
 2. **Complete synthetic lifecycle** — exercise capture, review, publication, later delivery, a second release, and rollback without calling a model.
-3. **Your repository** — create a persistent private workspace, add a genuine lesson, optionally configure Codex hooks, and optionally run a paid evaluation.
+3. **Your repository** — initialize a project, add a genuine lesson, optionally configure Codex hooks, and optionally run a paid evaluation.
 
 ## 1. Check prerequisites
 
@@ -45,35 +45,13 @@ That command runs type checking, production builds, unit/integration tests, and 
 npm run demo:project
 ```
 
-The command creates a fresh ignored directory named `.local/demoformemnote-*` containing:
-
-- a disposable Git repository;
-- a private SQLite memory workspace;
-- separate administrator, reviewer, and agent credentials;
-- one clearly labelled synthetic proposal;
-- two example evaluation checks;
-- a loopback-only dashboard server.
-
-The terminal prints values similar to:
-
-```text
-Project folder:     .../.local/demoformemnote-.../repository
-Workspace:          .../.local/demoformemnote-.../workspace
-Dashboard:          http://127.0.0.1:...
-Reviewer token:     .../workspace/credentials/reviewer.token
-Agent token:        .../workspace/credentials/agent.token
-Evaluation checks:  .../workspace/checks.json
-```
+The command creates a sample Git repository and a Memnote project with one synthetic proposal and two example checks. It starts the project dashboard and prints its URL, the project ID, credential file paths, and the checks file.
 
 Keep that terminal running. Then:
 
 1. Open the printed dashboard URL.
-2. Select the printed `reviewer.token` file. Select the file itself, not its containing directory.
-3. Choose **Connect**.
-4. Open **Review** and inspect the synthetic proposal.
-5. Open **Memory** and try its search, status filters, keyboard navigation, and proposal details.
-
-On Ubuntu, press `Ctrl+L` in the file picker and paste the complete reviewer-token path if the hidden `.local` directory is difficult to reach.
+2. Open **Review** and inspect the synthetic proposal.
+3. Open **Memory** to search, filter, and inspect note revisions.
 
 Expected result: the proposal is visible as unverified. Nothing is published and no API request is made.
 
@@ -93,7 +71,7 @@ This uses the SQLite backend. Run the same journey with the Git memory backend:
 npm run demo:cuj -- --backend git
 ```
 
-Each run creates a new private workspace and verifies 43 stages, including:
+Each run starts an isolated project and verifies 43 stages, including:
 
 - agent draft submission and reviewer readback;
 - rejection of synthetic evidence at the real publication gate;
@@ -122,29 +100,22 @@ If you do not want to use `npm link`, replace `memnote` below with:
 node /absolute/path/to/memnotepublish/dist/cli/main.js
 ```
 
-Choose explicit absolute paths. Keep the memory workspace outside the target repository unless you have already added it to that repository's ignore rules.
+Point Memnote at the repository whose lessons you want to capture. Use its project ID for later commands.
 
 ```sh
-export MEMNOTE_REPOSITORY="/absolute/path/to/your/repository"
-export MEMNOTE_WORKSPACE="/absolute/path/to/private/memnote-workspace"
-```
-
-Initialize a SQLite-backed workspace:
-
-```sh
+export MEMNOTE_PROJECT=my-project
 memnote project init \
-  --repo "$MEMNOTE_REPOSITORY" \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --project my-project \
+  --repo /absolute/path/to/your/repository \
+  --project "$MEMNOTE_PROJECT" \
   --backend sqlite \
   --context repository-policy
 ```
 
-Use `--backend git` for a dedicated Git memory repository. To publish to a remote as well, pass `--git-remote ENDPOINT` when initializing the workspace. Supply an absolute path to a bare Git repository, an HTTPS repository URL, or an SSH repository URL. Keep credentials in the Git credential helper or SSH agent. A configured remote must confirm publication before Memnote returns a receipt.
+Use `--backend git` for a dedicated Git memory repository. To publish to a remote as well, pass `--git-remote ENDPOINT` when initializing the project. Supply an absolute path to a bare Git repository, an HTTPS repository URL, or an SSH repository URL. Keep credentials in the Git credential helper or SSH agent. A configured remote must confirm publication before Memnote returns a receipt.
 
 Both `init` and `project init` accept `--policy FILE` for a project-specific evaluation policy. Choose the policy before collecting evaluation results.
 
-Initialization does not scan the repository, call a model, install hooks, or publish notes. It refuses to overwrite an existing workspace. It creates private credentials, `project.json`, `codex-hooks.proposed.json`, and `eval-spec.template.json` alongside the workspace databases.
+Initialization does not scan the repository, call a model, install hooks, or publish notes. Repeating setup with matching settings preserves existing records. Conflicting settings return an error. It reports the credential files, proposed Codex hooks and evaluation template. Set `AGENT_FILE`, `REVIEWER_FILE` and `ADMIN_FILE` to the corresponding credential file paths reported by initialization.
 
 Keep `reviewer.token` and `administrator.token` away from agent processes.
 
@@ -152,11 +123,21 @@ Confirm the binding with the agent credential:
 
 ```sh
 memnote project doctor \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/agent.token"
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$AGENT_FILE"
 ```
 
 Expected result: doctor confirms the repository path, project ID, backend, and setup artifacts. Hook trust may correctly report `unknown` until you review it in Codex.
+
+### Open a project created with an earlier version
+
+Before starting the dashboard for an existing installation, register its records once with the original administrator credential. This preserves the draft IDs, releases, credentials, and frozen evidence in place.
+
+```sh
+memnote project adopt --credential-file "$ORIGINAL_ADMIN_FILE"
+```
+
+Use the returned project ID with `--project` for the dashboard and CLI.
 
 ## 5. Add a genuine lesson
 
@@ -164,8 +145,8 @@ Use something learned from actual work, including its limits. Replace every exam
 
 ```sh
 memnote note add \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/agent.token" \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$AGENT_FILE" \
   --note-id verification-command \
   --title "Use the repository verification gate" \
   --experience "A change passed a narrow test but failed the repository's complete verification command." \
@@ -181,12 +162,12 @@ List and inspect the draft with the reviewer credential:
 
 ```sh
 memnote draft list \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token"
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$REVIEWER_FILE"
 
 memnote draft show \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token" \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$REVIEWER_FILE" \
   --candidate CANDIDATE_ID
 ```
 
@@ -199,21 +180,21 @@ For a lesson derived from a recorded incident, add `--source-run RUN_ID` to the 
 From the MemnotePublish checkout:
 
 ```sh
-npm run dashboard -- --workspace "$MEMNOTE_WORKSPACE" --port 43123
+npm run dashboard -- --project "$MEMNOTE_PROJECT" --port 43123
 ```
 
-Open `http://127.0.0.1:43123`, select the workspace's `credentials/reviewer.token`, connect, and inspect the draft under **Review**. The credential stays in tab memory and is not saved to browser storage.
+Open `http://127.0.0.1:43123` and inspect the draft under **Review**. The dashboard opens with local reviewer access.
 
 At this point the draft should remain unpublished. Publication requires qualifying real evaluation evidence; an attractive note or synthetic result is not enough.
 
 ## 7. Optionally propose Codex hooks
 
-First inspect `codex-hooks.proposed.json` in the private workspace. To merge the proposal into the target repository's `.codex/hooks.json`:
+Inspect the proposed hooks reported by initialization. To merge the proposal into the target repository's `.codex/hooks.json`:
 
 ```sh
 memnote project hooks \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/agent.token" \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$AGENT_FILE" \
   --apply
 ```
 
@@ -223,7 +204,7 @@ Start Codex in the target repository and use `/hooks` to inspect and trust the e
 
 ## 8. Optionally define a real evaluation
 
-Copy `eval-spec.template.json` to a new `checks.json` and add independent held-out questions. Each task must declare a unique ID, precise flat-JSON prompt, explicit tracked context files, expected flat JSON answer, and whether failure is critical.
+Copy the evaluation template reported by initialization to a new `checks.json` and add independent held-out questions. Each task must declare a unique ID, precise flat-JSON prompt, explicit tracked context files, expected flat JSON answer, and whether failure is critical.
 
 Use `"taskOrigin": {"kind": "observed-incident", "sourceRunId": "run_123"}` for a request taken from an identifiable incident. Supply the actual local run identifier. Mark a question you wrote for the evaluation as `{"kind": "constructed-case"}`. Omitting the field leaves its origin unknown. The runner records separately whether it obtained the response from a scripted fixture or a live agent. The source ID is reviewer metadata and stays out of the model request.
 
@@ -264,26 +245,25 @@ Two tasks check the mechanism but cannot establish general benefit. With the def
 
 ## 9. Freeze and inspect without making a call
 
-Use a fresh experiment directory every time:
+Preparation returns an evaluation ID. Set `EVALUATION_ID` to that ID for inspection, execution and verification.
 
 ```sh
 memnote project evaluate prepare \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token" \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$REVIEWER_FILE" \
   --candidate CANDIDATE_ID \
   --version 1 \
-  --spec "$MEMNOTE_WORKSPACE/checks.json" \
-  --directory "$MEMNOTE_WORKSPACE/evaluation-001"
+  --spec checks.json
 
 memnote project evaluate inspect \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token" \
-  --directory "$MEMNOTE_WORKSPACE/evaluation-001"
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$REVIEWER_FILE" \
+  --evaluation "$EVALUATION_ID"
 ```
 
-Preparation and inspection include a best-case feasibility assessment using the frozen policy and the task count. Check whether even a perfect result could qualify, and whether the policy requires cost data that this runner cannot supply. Independent task selection remains the reviewer’s responsibility. Preparation makes zero API calls. Before continuing, inspect the required request count, token bounds, candidate/current release, repository revision, selected file digests, policy, runner identity, and `model-inputs.json` containing the exact model-visible inputs.
+Preparation and inspection include a best-case feasibility assessment using the frozen policy and the task count. Check whether even a perfect result could qualify, and whether the policy requires cost data that this runner cannot supply. Independent task selection remains the reviewer’s responsibility. Preparation makes zero API calls. Before continuing, inspect the required request count, token bounds, candidate/current release, repository revision, selected file digests, policy, runner identity, and the exact model-visible inputs returned by inspection.
 
-Do not edit or resume a frozen experiment after its source, candidate, or implementation changes. Prepare a fresh directory instead.
+Do not edit or resume a frozen experiment after its source, candidate, or implementation changes. Prepare a new evaluation and use its ID.
 
 ## 10. Optional paid Responses API evaluation
 
@@ -293,9 +273,9 @@ Provide `OPENAI_API_KEY` through your normal shell or secret manager. Do not put
 
 ```sh
 memnote project evaluate run \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token" \
-  --directory "$MEMNOTE_WORKSPACE/evaluation-001" \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$REVIEWER_FILE" \
+  --evaluation "$EVALUATION_ID" \
   --allow-real \
   --confirm-budget \
   --confirm-inputs
@@ -307,46 +287,56 @@ Inspect the result again with `project evaluate inspect`. If it is insufficient 
 
 ## 11. Review, publish, retrieve, and roll back
 
-When—and only when—the report is eligible, inspect the exact candidate and evidence in the dashboard. Approval and publication are separate reviewer actions. The backend rechecks the candidate version, evaluation binding, active head, and reviewer role.
+When—and only when—the report is eligible, inspect the exact candidate and evidence in the dashboard. Request publication of the eligible version. The backend rechecks the candidate version, recorded evaluation and active head.
+
+For a Responses evaluation, set `RELEASE_ID` to the ID on the receipt and use the frozen evaluation from that run. The current CLI verifies the published revisions with this command.
+
+```sh
+memnote project verify-publication \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$REVIEWER_FILE" \
+  --evaluation "$EVALUATION_ID" \
+  --release "$RELEASE_ID" --json
+```
 
 After publication, start a new pinned session with the agent credential:
 
 ```sh
 memnote session start \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/agent.token" \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$AGENT_FILE" \
   --session trial-session-001
 
 memnote retrieve \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/agent.token" \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$AGENT_FILE" \
   --session trial-session-001 \
   --query "repository verification policy" \
   --context repository-policy \
   --budget 2000
 
 memnote traces \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/reviewer.token" \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$REVIEWER_FILE" \
   --session trial-session-001
 ```
 
 Delivery proves only that a note was supplied. It does not prove the agent used it or that it caused a better result. Rollback requires an existing earlier release; the first release cannot roll back to an empty head. Use the dashboard for the safest rollback workflow because it shows the expected head, generation, target release, and reason together.
 
-## 12. Back up the workspace
+## 12. Back up the project
 
-Use the administrator credential and a destination outside the workspace:
+Use the administrator credential and choose a separate backup destination:
 
 ```sh
-memnote workspace backup \
-  --workspace "$MEMNOTE_WORKSPACE" \
-  --credential-file "$MEMNOTE_WORKSPACE/credentials/administrator.token" \
+memnote project backup \
+  --project "$MEMNOTE_PROJECT" \
+  --credential-file "$ADMIN_FILE" \
   --destination "/absolute/path/to/memnote-backup-001"
 ```
 
-The workspace must be quiescent. The backup covers operational data, authoritative memory, active credentials, and hook guards. The administrator secret that authenticates the backup is deliberately not stored inside the archive; retain it separately for restore.
+Stop active project operations before backup. The backup covers operational data, authoritative memory, active credentials, and hook guards. The administrator secret that authenticates the backup is deliberately not stored inside the archive; retain it separately for restore.
 
-Restore is intentionally strict: it uses the original workspace path, requires that target path to be absent, and requires the same independently held administrator credential.
+Restore with `memnote project restore --project "$MEMNOTE_PROJECT" --source BACKUP --credential-file "$ADMIN_FILE"` on the original installation. Restore requires the independently held administrator credential and an absent original project store.
 
 ## Current limitation
 
@@ -356,9 +346,8 @@ Real repository evaluation through the Responses API can validate the response's
 
 - **`memnote: command not found`** — run `npm link`, or invoke `dist/cli/main.js` with its absolute path.
 - **Dashboard assets are missing** — run `npm run build` before starting the dashboard or project demo.
-- **Workspace already exists** — reuse it only if it belongs to the same project; otherwise choose a new path. Initialization never overwrites.
-- **Repository workspace is refused** — place it outside the repository, or add the exact path to `.gitignore` before initialization.
-- **Dashboard authentication fails** — select the `reviewer.token` file from the same workspace the server opened.
+- **Conflicting project settings** — check the repository, backend and project ID. Choose a different ID for an independent project.
+- **Dashboard fails to load** — check the server URL and project ID, then choose **Retry**.
 - **Evaluation preparation refuses a context file** — ensure it is a regular, tracked, bounded text file inside the repository.
 - **Evidence is insufficient** — leave the draft unpublished and improve the independent evaluation design; do not convert synthetic evidence into real evidence.
 - **Git or subprocess tests fail with `EPERM` in a managed sandbox** — run verification with permission to create disposable Git and Node subprocesses.

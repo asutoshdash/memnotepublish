@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve, join, dirname } from 'node:path';
+import { basename, resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -13,12 +13,12 @@ if (args.length && (args.length !== 2 || args[0] !== '--backend' || !['sqlite', 
 const backend = args[1] ?? 'sqlite';
 mkdirSync(join(root, '.local'), { recursive: true });
 const demo = mkdtempSync(join(root, '.local', `cli-walkthrough-${backend}-`));
-const workspace = join(demo, 'workspace');
+const projectId = basename(demo);
 const examples = join(demo, 'examples');
 const entry = join(root, 'dist/cli/main.js');
 
 function call(command, credential, expectedError) {
-  const argv = [entry, ...command, '--workspace', workspace, '--json', ...(credential ? ['--credential-file', credential] : [])];
+  const argv = [entry, ...command, '--project', projectId, '--json', ...(credential ? ['--credential-file', credential] : [])];
   const child = spawnSync(process.execPath, argv, { cwd: root, encoding: 'utf8', timeout: 30000 });
   if (child.error) throw child.error;
   const output = child.status === 0 ? child.stdout : child.stderr;
@@ -42,11 +42,11 @@ function showDraft(record, noteId, expectedNote) {
 
 console.log(`CLI walkthrough (${backend}); synthetic examples, no model calls or publication.`);
 try {
-  const init = call(['init', '--project', 'cli_demo', '--backend', backend]);
+  const init = call(['init', '--backend', backend]);
   const agent = init.credentials.agent;
   const reviewer = init.credentials.reviewer;
-  console.log(`1. Initialized private workspace: ${workspace}`);
-  call(['example', '--out', examples, '--project', 'cli_demo']);
+  console.log(`1. Initialized project: ${projectId}`);
+  call(['example', '--out', examples]);
   const sourceFile = join(examples, 'note.json');
   const originalNote = JSON.parse(readFileSync(sourceFile, 'utf8'));
   show('Example note (built-in sample, not AI-generated)', originalNote);
@@ -57,16 +57,16 @@ try {
   console.log(`2. Agent created draft ${id}, version ${version}.`);
   const saved = call(['draft', 'show', '--candidate', id], reviewer);
   showDraft(saved, originalNote.noteId, originalNote);
-  const roleError = call(['approve', '--candidate', id, '--version', version, '--reason', 'Check role isolation'], agent, 'forbidden');
-  console.log('3. Agent approval was correctly denied.');
+  const roleError = call(['publish', '--candidate', id, '--version', version, '--request', 'role_check'], agent, 'forbidden');
+  console.log('3. Agent publication request was denied.');
   show('Permission check', roleError);
   call(['evaluation', 'plan', '--candidate', id, '--version', version, '--suite', join(examples, 'suite.json'), '--runner', join(examples, 'runner.json'), '--simulated'], reviewer);
   const report = call(['evaluation', 'simulate', '--candidate', id, '--version', version], reviewer);
   check(report.eligibleForApproval === false, 'Simulated evidence unexpectedly eligible');
-  console.log(`4. Simulated evaluation: ${report.quality}; eligible for approval: false.`);
+  console.log(`4. Simulated evaluation: ${report.quality}; eligible for publication: false.`);
   show('Evaluation summary', { quality: report.quality, pairedTaskInterval: report.pairedTaskInterval, newCriticalRegressions: report.newCriticalRegressions, costDeltaUsd: report.costDeltaUsd, eligibleForApproval: report.eligibleForApproval, reasons: report.reasons });
-  const evidenceError = call(['approve', '--candidate', id, '--version', version, '--reason', 'Check evidence gate'], reviewer, 'evidence-insufficient');
-  console.log('5. Reviewer approval blocked by the evidence gate; no release published.');
+  const evidenceError = call(['publish', '--candidate', id, '--version', version, '--request', 'evidence_check'], reviewer, 'evidence-insufficient');
+  console.log('5. Publication blocked by the evidence gate; no release published.');
   show('Approval result', evidenceError);
   const note = structuredClone(originalNote);
   note.lesson += ' Keep the applicability conditions with this lesson.';
@@ -97,14 +97,14 @@ try {
   show('Retrieval result (empty because the note was never published)', retrieved);
   show('Session traces', traces);
   console.log(`\nWalkthrough passed. Files remain at ${demo}`);
-  console.log('Inspect the workspace using:');
-  console.log(`node ${shellQuote(entry)} draft show --candidate ${shellQuote(id)} --workspace ${shellQuote(workspace)} --credential-file ${shellQuote(reviewer)}`);
-  console.log(`node ${shellQuote(entry)} status --workspace ${shellQuote(workspace)} --credential-file ${shellQuote(agent)}`);
+  console.log('Inspect the project using:');
+  console.log(`node ${shellQuote(entry)} draft show --candidate ${shellQuote(id)} --project ${shellQuote(projectId)} --credential-file ${shellQuote(reviewer)}`);
+  console.log(`node ${shellQuote(entry)} status --project ${shellQuote(projectId)} --credential-file ${shellQuote(agent)}`);
   console.log(`Original note: ${sourceFile}`);
   console.log(`Edited note: ${editedFile}`);
-  console.log('This verifies the CLI and safety gates, not model improvement. Real evaluation, approval, publication and rollback steps are documented in docs/cli-walkthrough.md.');
+  console.log('This verifies the CLI and safety gates, not model improvement. Real evaluation, publication and rollback steps are documented in docs/cli-walkthrough.md.');
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Walkthrough failed');
-  console.error(`Workspace retained for inspection: ${demo}`);
+  console.error(`Example files retained for inspection: ${demo}`);
   process.exitCode = 1;
 }
