@@ -4,7 +4,7 @@
 `MemoryStore` capability. Use a dedicated file outside the source checkout. The
 domain layer must authenticate publication, import and administrative operations;
 this class is not a public API. Activation additionally checks the supplied trusted
-principal's reviewer role and project membership.
+principal's reviewer role and access to this history.
 
 Schema v1 uses application-owned transactional migration, WAL, FULL synchronous
 writes and foreign keys. Publication uses an immediate transaction for immutable

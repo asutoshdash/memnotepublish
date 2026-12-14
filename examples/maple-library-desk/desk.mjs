@@ -120,11 +120,8 @@ function proposeLocked(args, directory, fd) {
   const result = load(join(directory, 'result.json'));
   if (start.runId !== args.run || result.runId !== args.run) throw new Error('Run identity mismatch.');
   const lesson = lessonFields(load(args.lesson));
-  const selector = args.workspace
-    ? ['--workspace', realpathSync(args.workspace)]
-    : ['--project', args.project ?? process.env.MEMNOTE_PROJECT ?? 'default'];
   const cli = (...options) => JSON.parse(execFileSync(process.execPath, [resolve(args['memnote-cli']), ...options,
-    ...selector, '--credential-file', resolve(args['credential-file']), '--json'],
+    '--credential-file', resolve(args['credential-file']), '--json'],
     { stdio: ['ignore', 'pipe', 'pipe', fd], encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })).value;
   const noteId = 'maple_' + args.run;
   const source = 'maple-library-desk/' + args.run;
@@ -135,18 +132,26 @@ function proposeLocked(args, directory, fd) {
   if (status.principal.role !== 'agent') throw new Error('Use the agent credential to propose this draft.');
   const intentPath = join(directory, 'proposal-intent.json');
   const previous = optionalRecord(intentPath);
-  // Older intents bind the original store path. Only accept them for that store.
-  const legacyStore = args.workspace ? selector[1] : dirname(dirname(realpathSync(args['credential-file'])));
-  const target = previous?.workspace
-    ? { workspace: legacyStore }
-    : { projectId: status.projectId, agent: status.principal.subject };
+  const agent = status.principal.subject;
+  // Early receipts recorded the credential's storage directory. The next format
+  // recorded the principal and a namespace. Compare those intents in place.
+  let target = { agent };
+  if (previous?.workspace) {
+    const store = dirname(dirname(realpathSync(args['credential-file'])));
+    if (previous.workspace !== store) throw new Error('Recover the original proposal with its original credential.');
+    target = { workspace: store };
+  } else if (previous?.projectId) {
+    target = { projectId: previous.projectId, agent };
+  }
+  if (previous?.agent && previous.agent !== agent) throw new Error('Recover the original proposal with its original credential.');
   const intent = { runId: args.run, ...target, lessonDigest: hash(JSON.stringify(lesson)), resultDigest: hash(JSON.stringify(result)) };
   const receipt = optionalRecord(join(directory, 'proposal.json'));
   if (receipt) {
     if (!isDeepStrictEqual(previous, intent)) throw new Error('A different proposal was already submitted for this run.');
+    const { candidate } = cli('draft', 'show', '--candidate', receipt.candidateId);
+    if (previous.projectId && previous.projectId !== candidate.projectId) throw new Error('The saved receipt belongs to a different installation.');
     return receipt;
   }
-  if (previous && (previous.workspace !== target.workspace || previous.projectId !== target.projectId || previous.agent !== target.agent)) throw new Error('Recover the original proposal in its project.');
   const candidates = cli('draft', 'list').map(record => record.candidate)
     .filter(candidate => candidate.revisions.some(({ content }) => content.noteId === noteId));
   let submitted;
@@ -157,7 +162,7 @@ function proposeLocked(args, directory, fd) {
     const { content } = revision;
     const [evidence] = content.evidence;
     const expectedScope = { scope: lesson.scope.trim(), prerequisites: lesson.prerequisites.map(s => s.trim()), exceptions: lesson.exceptions.map(s => s.trim()) };
-    if (submitted.version !== 1 || revision.author !== status.principal.subject || content.projectId !== status.projectId
+    if (submitted.version !== 1 || revision.author !== status.principal.subject || (previous.projectId && previous.projectId !== submitted.projectId)
         || content.kind !== 'lesson' || content.title !== lesson.title.trim() || content.lesson !== lesson.lesson.trim()
         || content.experience !== experience || !isDeepStrictEqual(content.applicability, expectedScope) || content.expiresAt !== null
         || content.evidence.length !== 1 || evidence.sourceRunId !== args.run || evidence.source !== source
@@ -168,7 +173,8 @@ function proposeLocked(args, directory, fd) {
     // No matching note exists and this process owns the lock. A previous crash or
     // validation error before creation may be retried with corrected inputs.
     const temporary = join(directory, '.' + randomUUID());
-    save(temporary, intent);
+    // A new submission after a previous failed attempt gets the current binding.
+    save(temporary, { runId: intent.runId, agent, lessonDigest: intent.lessonDigest, resultDigest: intent.resultDigest });
     try { renameSync(temporary, intentPath); } finally { rmSync(temporary, { force: true }); }
     const draft = cli('note', 'add', '--note-id', noteId, '--title', lesson.title, '--lesson', lesson.lesson, '--scope', lesson.scope,
       '--experience', experience, '--source', source, '--source-run', args.run,
@@ -184,8 +190,7 @@ try {
   const [command, ...argv] = process.argv.slice(2);
   if (!Object.hasOwn(commands, command)) throw new Error('Usage: node desk.mjs begin|finish|propose [options]');
   const required = commands[command];
-  const { values } = parseArgs({ args: argv, options: Object.fromEntries([...required, ...(command === 'propose' ? ['project', 'workspace'] : [])].map(key => [key, { type: 'string' }])) });
-  if (values.project && values.workspace) throw new Error('Supply only one project selector.');
+  const { values } = parseArgs({ args: argv, options: Object.fromEntries(required.map(key => [key, { type: 'string' }])) });
   if (required.some(key => !values[key])) throw new Error('Required options: ' + required.map(key => '--' + key).join(' '));
   const result = { begin, finish, propose }[command](values);
   console.log(JSON.stringify(result));

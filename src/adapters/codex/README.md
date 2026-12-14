@@ -4,15 +4,14 @@ This adapter adds agent-only capture and approved-memory startup delivery. It do
 
 ## Hook setup
 
-Build first, then generate the hook proposal for your project.
+Build first, then generate a hook proposal for the repository. The adapter uses the same Memnote installation as the CLI.
 
 ```sh
 node dist/adapters/codex/main.js hooks-config \
-  --project my-project \
   --context repository-tests --query 'fixture paths'
 ```
 
-The output is a `hooks.json` proposal, not an installed configuration. Inspect its commands and merge it into the project's `.codex/hooks.json` without overwriting existing hooks. Start Codex in the trusted project and use `/hooks` to review and trust the exact definitions. Changes require renewed trust. Never use a hook-trust bypass to skip this review. The generated command quoting targets POSIX shells; Windows needs a reviewed `commandWindows` equivalent.
+The output is a `hooks.json` proposal, not an installed configuration. Inspect its commands and merge it into the repository’s `.codex/hooks.json` without overwriting existing hooks. Start Codex in the trusted repository and use `/hooks` to review and trust the exact definitions. Changes require renewed trust. Never use a hook-trust bypass to skip this review. The generated command quoting targets POSIX shells; Windows needs a reviewed `commandWindows` equivalent.
 
 Set applicable context explicitly. Retrieval requires exact scope and prerequisite strings; startup without context can pin the release but deliver no notes. No transcript file is read. The startup query defaults to `core repository conventions`; this is a compact query-based index, not an assertion that every note is relevant.
 
@@ -20,13 +19,12 @@ Set applicable context explicitly. Retrieval requires exact scope and prerequisi
 - `Stop` records `(credential subject, session, turn)` before requesting at most one drafting continuation. `stop_hook_active` and repeated events suppress further requests. The agent may finish with no durable lesson. This is a turn boundary, not a session boundary.
 - `SessionEnd` records a closure marker and never continues reasoning. Its hook timeout is three seconds. A successful subsequent `SessionStart` reopens that lifecycle while preserving all per-turn continuation guards and the exact memory pin.
 
-Memnote stores hook guards with the project’s operational records. `MEMNOTE_CAPTURE_DISABLED=1` or `MEMNOTE_JOB_KIND=evaluation|consolidation` disables all lifecycle hooks and direct capture. Runner invocations always set both safeguards and disable Codex hooks explicitly.
+Memnote stores hook guards with the installation’s operational records. `MEMNOTE_CAPTURE_DISABLED=1` or `MEMNOTE_JOB_KIND=evaluation|consolidation` disables all lifecycle hooks and direct capture. Runner invocations always set both safeguards and disable Codex hooks explicitly.
 
 ## Capture
 
 ```sh
 node dist/adapters/codex/main.js capture \
-  --project my-project \
   --session session_id --turn turn_id --note /path/to/note.json
 ```
 

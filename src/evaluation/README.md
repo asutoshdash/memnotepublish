@@ -1,7 +1,7 @@
 # Paired evaluation engine (W03)
 
 `createEvaluationPlan` parses, copies, hashes and deeply freezes the candidate,
-suite, project policy, runner identity and simulation mode before any execution.
+suite, publication policy, runner identity and simulation mode before any execution.
 Persist that plan with the execution artifact. `validateEvaluationPlan` checks its
 digest when loading it; this protects integrity, not authenticity. The future
 domain service must keep authoritative plans and authenticate result submitters.

@@ -82,7 +82,7 @@ describe('reviewed retirement candidate', () => {
 
   it('rejects agents, stale closures, duplicate targets and unknown notes', () => {
     expect(() => createRetirementDraft({ ...request, principal: { ...reviewer, role: 'agent' } })).toThrow('reviewer');
-    expect(() => createRetirementDraft({ ...request, baseHead: { releaseId: digest('stale'), generation: 1 } })).toThrow('active project head');
+    expect(() => createRetirementDraft({ ...request, baseHead: { releaseId: digest('stale'), generation: 1 } })).toThrow('active release');
     expect(() => createRetirementDraft({ ...request, revisions: [revision] })).toThrow('exact active release closure');
     expect(() => createRetirementDraft({ ...request, retiredNoteIds: ['note_1', 'note_1'] })).toThrow('unique');
     expect(() => createRetirementDraft({ ...request, retiredNoteIds: ['missing'] })).toThrow('active release');

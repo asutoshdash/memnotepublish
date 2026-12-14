@@ -12,13 +12,12 @@ assert.ok(['sqlite', 'git'].includes(values.backend), 'Choose sqlite or git');
 const backend = values.backend;
 mkdirSync(join(root, '.local'), { recursive: true });
 const directory = mkdtempSync(join(root, '.local', `cuj-demo-${backend}-`));
-const projectId = 'cuj_fixture';
 const started = Date.now();
 const notice = 'SYNTHETIC ONLY: continuous CLI/adapter protocol fixture; artificial reviewer-intake numbers are NOT real model evidence. No model calls or activated hooks.';
-const summary = { synthetic: true, noRealModelEvidence: true, syntheticOnly: true, notice, backend, directory, projectId, passed: false, modelCalls: 0, stages: [], gates: {}, releases: {}, pins: {}, notes: [], traces: {} };
+const summary = { synthetic: true, noRealModelEvidence: true, syntheticOnly: true, notice, backend, directory, passed: false, modelCalls: 0, stages: [], gates: {}, releases: {}, pins: {}, notes: [], traces: {} };
 function save(name, value) { writeFileSync(join(directory, name), JSON.stringify(value, null, 2) + '\n', { mode: 0o600 }); }
 save('SYNTHETIC-ONLY.json', { syntheticOnly: true, notice });
-const env = { ...process.env, XDG_DATA_HOME: directory, MEMNOTE_PROJECT: projectId };
+const env = { ...process.env, MEMNOTE_HOME: join(directory, 'memnote') };
 // These are direct synthetic adapter events, not an installed hook or evaluation child.
 for (const key of ['MEMNOTE_CREDENTIAL_FILE', 'MEMNOTE_CAPTURE_DISABLED', 'MEMNOTE_JOB_KIND']) delete env[key];
 let sequence = 0;

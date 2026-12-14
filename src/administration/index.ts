@@ -57,7 +57,7 @@ function authenticate(db: Database.Database, credential: string, config: Config)
   const row = db.prepare('SELECT principal FROM credentials WHERE digest=?').get(digest(token)) as { principal: string } | undefined;
   if (!row) fail('unauthenticated', 'Valid administrator credential required');
   const principal = Principal.parse(JSON.parse(row.principal));
-  if (!principal.projects.includes(config.projectId)) fail('forbidden', 'Project access denied');
+  if (!principal.projects.includes(config.projectId)) fail('forbidden', 'Installation access denied');
   if (principal.role !== 'administrator') fail('forbidden', 'Workspace maintenance requires an administrator credential');
 }
 function acquire(db: Database.Database): string {
@@ -229,7 +229,7 @@ export async function restoreWorkspace(input: { source: string; workspace: strin
   try { if (!(await lstat(source)).isDirectory()) fail('not-found', 'Backup not found'); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') fail('not-found', 'Backup not found'); throw error; }
   const envelope = ManifestEnvelope.parse(JSON.parse(await readFile(join(source, 'manifest.json'), 'utf8')));
   const manifest = envelope.payload;
-  if (input.expectedProjectId !== undefined && manifest.projectId !== input.expectedProjectId) fail('conflict', 'Backup belongs to another project');
+  if (input.expectedProjectId !== undefined && manifest.projectId !== input.expectedProjectId) fail('conflict', 'Backup belongs to another installation');
   if (manifest.workspace !== workspace) fail('conflict', 'Backup must be restored to its original workspace path');
   try { await lstat(workspace); fail('conflict', 'Restore target must not exist; quiesce and move the damaged workspace first'); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   await verifyEntries(source, manifest.entries);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
@@ -12,9 +12,9 @@ const { values } = parseArgs({ options: { backend: { type: 'string', default: 's
 assert.ok(['sqlite', 'git'].includes(values.backend), 'Choose sqlite or git');
 await mkdir(join(root, '.local'), { recursive: true });
 const directory = await mkdtemp(join(root, '.local', `dashboard-${values.backend}-`));
-const projectId = basename(directory);
+process.env.MEMNOTE_HOME = join(directory, 'memnote');
 function cli(args, credential) {
-  const child = spawnSync(process.execPath, [join(root, 'dist/cli/main.js'), ...args, '--project', projectId, '--json', ...(credential ? ['--credential-file', credential] : [])], { encoding: 'utf8', timeout: 30000 });
+  const child = spawnSync(process.execPath, [join(root, 'dist/cli/main.js'), ...args, '--json', ...(credential ? ['--credential-file', credential] : [])], { encoding: 'utf8', timeout: 30000 });
   if (child.error) throw child.error;
   assert.equal(child.status, 0, child.stderr);
   const result = JSON.parse(child.stdout); assert.equal(result.ok, true); return result.value;
@@ -23,7 +23,7 @@ const init = cli(['init', '--backend', values.backend]);
 const examples = cli(['example', '--out', join(directory, 'examples')]);
 const note = JSON.parse(await readFile(examples.files.note, 'utf8'));
 const draft = cli(['draft', 'add', '--file', examples.files.note], init.credentials.agent);
-const server = await startHttpServer({ projectId, port: 0, dashboardDirectory: join(root, 'dist/dashboard') });
+const server = await startHttpServer({ port: 0, dashboardDirectory: join(root, 'dist/dashboard') });
 console.log(`Dashboard demo (${values.backend}); synthetic note, no model calls or publication.`);
 console.log(`Open: ${server.url}`);
 console.log(`Evaluation examples: ${examples.directory}`);
@@ -48,4 +48,4 @@ try {
     await new Promise(resolve => { process.once('SIGINT', resolve); process.once('SIGTERM', resolve); });
   }
 } finally { await browser?.close(); await server.close(); }
-console.log(`Project: ${projectId}`);
+console.log(`Memnote data: ${process.env.MEMNOTE_HOME}`);

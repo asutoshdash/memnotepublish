@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
-import { digest, type MemoryStore, type PublishRequest, type Result } from '../../src/contracts/index.js';
+import { digest, revisionDigest, type MemoryStore, type PublishRequest, type Result } from '../../src/contracts/index.js';
 import { release, revision } from '../contracts/fixtures.js';
 import { GitMemoryStore } from '../../src/storage/git/index.js';
 import { SQLiteMemoryStore } from '../../src/storage/sqlite/index.js';
@@ -50,6 +50,38 @@ export function storageParity(name: string, create: (directory: string) => Promi
       expect(restored.generation).toBe(3);
       expect(unwrap(await store.publicationStatus('project_1', 'publish_first'))).toEqual(original);
       expect(unwrap(await store.activeHead('project_1'))).toEqual({ releaseId: release.releaseId, generation: 3 });
+    });
+
+    it('retains original receipts when a history starts writing scope-free notes and releases', async () => {
+      const store = await open();
+      const legacy = unwrap(await store.publish(first));
+      expect(legacy.projectId).toBe(first.projectId);
+
+      const { projectId: _scope, ...content } = revision.content;
+      const { revisionId: _id, ...payload } = revision;
+      const updated = { ...payload, content, revisionId: revisionDigest({ ...payload, content }) };
+      const { approval, projectId: _namespace, ...fields } = release.manifest;
+      const manifest = { ...fields, schemaVersion: 3 as const, parentReleaseId: release.releaseId,
+        evaluationBinding: approval.binding, notes: [{ noteId: content.noteId, revisionId: updated.revisionId }] };
+      const next: PublishRequest = { ...first, requestId: 'scope_free', expectedHead: { releaseId: release.releaseId, generation: 1 },
+        release: { manifest, releaseId: digest(manifest) }, revisions: [updated] };
+      const receipt = unwrap(await store.publish(next));
+      expect(receipt).not.toHaveProperty('projectId');
+      expect(unwrap(await store.getRevision(first.projectId, updated.revisionId))).toEqual(updated);
+      expect(unwrap(await store.getRelease(first.projectId, receipt.releaseId))).toEqual(next.release);
+      const reviewer = { role: 'reviewer' as const, projects: [first.projectId], subject: 'reviewer_1' };
+      const activate = { projectId: first.projectId, requestId: 'activate_new', targetReleaseId: receipt.releaseId,
+        expectedHead: { releaseId: receipt.releaseId, generation: 2 }, reason: 'Synthetic activation' };
+      const active = unwrap(await store.activate(activate, reviewer));
+      expect(active).not.toHaveProperty('projectId');
+      unwrap(await store.rebuildIndex(first.projectId));
+      const backup = join(directories[0]!, 'mixed-history-backup');
+      unwrap(await store.backup(backup));
+      const target = await open();
+      unwrap(await target.restore(backup));
+      expect(unwrap(await target.publish(next))).toEqual(receipt);
+      expect(unwrap(await target.activate(activate, reviewer))).toEqual(active);
+      expect(unwrap(await target.publish(first))).toEqual(legacy);
     });
 
     it('imports portable history without activation and rejects corrupted snapshots atomically', async () => {

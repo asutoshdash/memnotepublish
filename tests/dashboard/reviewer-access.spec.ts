@@ -9,6 +9,10 @@ test('fresh visits and reloads open the review queue with read-only startup comm
   });
   await page.goto(url);
   await expect(page.getByRole('heading', { name: 'Publication queue' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toHaveCount(3);
+  for (const name of ['Overview', 'Review', 'Memory']) {
+    await expect(page.getByRole('navigation').getByRole('button', { name, exact: true })).toBeVisible();
+  }
   await expect(page.getByText(/workspace/i)).toHaveCount(0);
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Done.' })).toBeVisible();

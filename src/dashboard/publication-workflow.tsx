@@ -52,15 +52,15 @@ function candidateTitle({ candidate }: DraftRecord) {
   return candidate.revisions.at(-1)?.content.title || 'Untitled candidate';
 }
 
-function ProjectCommands({ draft }: { draft: DraftRecord }) {
-  const { projectId, candidateId, version } = draft.candidate;
+function EvaluationCommands({ draft }: { draft: DraftRecord }) {
+  const { candidateId, version } = draft.candidate;
   return <details className="pub-commands">
-    <summary>Prepare a real project evaluation with the CLI</summary>
+    <summary>Prepare an evaluation with the CLI</summary>
     <p>Set <code>MEMNOTE_CREDENTIAL_FILE</code> to your reviewer credential and <code>CHECKS_FILE</code> to the held-out evaluation specification.</p>
     {draft.plan && <p>This candidate already has a frozen plan. Inspect the existing evaluation using its ID. Preparing a new plan replaces the candidate’s evaluation evidence.</p>}
-    <pre>{`memnote project evaluate prepare --project ${projectId} \\\n  --candidate ${candidateId} --version ${version} --spec "$CHECKS_FILE"`}</pre>
+    <pre>{`memnote evaluate prepare \\\n  --candidate ${candidateId} --version ${version} --spec "$CHECKS_FILE"`}</pre>
     <p>Use the evaluation ID returned by preparation to inspect feasibility, exact model inputs, request count, and token budget before authorizing paid execution.</p>
-    <pre>{`memnote project evaluate inspect --project ${projectId} --evaluation EVALUATION_ID`}</pre>
+    <pre>{`memnote evaluate inspect --evaluation EVALUATION_ID`}</pre>
   </details>;
 }
 
@@ -93,7 +93,7 @@ export function PublicationWorkflow({ draft, verified }: { draft: DraftRecord; v
       {plan.candidate && <> · {plan.candidate.baseReleaseId ? '3 conditions' : '2 conditions'}</>}
       {plan.policy && plan.suite.tasks.length < plan.policy.minimumTasks && '. The frozen suite falls below the policy minimum.'}
     </p>}
-    {work.group === 'Evaluation' && <ProjectCommands draft={draft} />}
+    {work.group === 'Evaluation' && <EvaluationCommands draft={draft} />}
   </section>;
 }
 

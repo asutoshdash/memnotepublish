@@ -135,7 +135,7 @@ for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real doma
     const receipt = await publish(app, credentials.reviewer, first);
     const bundle = await app.execute(credentials.agent, { command: 'release.bundle', releaseId: receipt.releaseId });
     expect(bundle).toMatchObject({ release: { releaseId: receipt.releaseId, manifest: {
-      schemaVersion: 2, candidateDigest: digest(first.candidate), evaluationDigest: digest(report), evaluationBinding: report.binding,
+      schemaVersion: 3, candidateDigest: digest(first.candidate), evaluationDigest: digest(report), evaluationBinding: report.binding,
     } }, revisions: first.candidate.revisions });
     expect(bundle).not.toHaveProperty('release.manifest.approval');
     expect(await app.execute(credentials.reviewer, { command: 'draft.show', candidateId: first.candidate.candidateId }))
@@ -197,7 +197,7 @@ for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real doma
     await approve(app, credentials.reviewer, draft);
     const approved = await app.execute(credentials.reviewer, { command: 'draft.show', candidateId: draft.candidate.candidateId }) as DraftRecord;
     const approval = approved.approval!;
-    const manifest = { schemaVersion: 1, projectId: draft.candidate.projectId, parentReleaseId: parent.releaseId,
+    const manifest = { schemaVersion: 1, projectId: payload.content.projectId, parentReleaseId: parent.releaseId,
       candidateDigest: approval.candidateDigest, evaluationDigest: approval.evaluationDigest, approval,
       notes: draft.candidate.revisions.map(r => ({ noteId: r.content.noteId, revisionId: r.revisionId })), createdAt: approval.approvedAt };
     const release = { releaseId: digest(manifest), manifest };

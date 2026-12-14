@@ -1,3 +1,4 @@
+import Database from 'better-sqlite3';
 import { execFile, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
@@ -9,22 +10,23 @@ const cli = resolve('dist/cli/main.js');
 const cleanups: string[] = [];
 afterEach(() => { for (const dir of cleanups.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-function execute(command: string, args: string[], expected = 0) {
-  const result = spawnSync(command, args, { encoding: 'utf8' });
+function execute(command: string, args: string[], expected = 0, env = process.env) {
+  const result = spawnSync(command, args, { encoding: 'utf8', env });
   if (result.status !== expected) throw new Error(`Unexpected exit ${result.status} from ${command}: ${result.stderr}`);
   return expected === 0 ? result.stdout : result.stderr;
 }
 function setup() {
   const temp = mkdtempSync(join(tmpdir(), 'maple-desk-test-')); cleanups.push(temp);
+  const env = { ...process.env, MEMNOTE_HOME: join(temp, 'memnote') };
   const repo = join(temp, 'repo');
   const runs = join(temp, 'runs');
   cpSync(resolve('examples/maple-library-desk'), repo, { recursive: true });
   const git = (...args: string[]) => execute('git', ['-C', repo, ...args]).trim();
   git('init'); git('add', '.'); git('-c', 'user.name=Maple Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'Pin test policy');
-  const desk = (args: string[], expected = 0) => execute(process.execPath, [join(repo, 'desk.mjs'), ...args, '--runs', runs], expected);
+  const desk = (args: string[], expected = 0) => execute(process.execPath, [join(repo, 'desk.mjs'), ...args, '--runs', runs], expected, env);
   const begin = () => JSON.parse(desk(['begin', '--case', join(repo, 'cases', 'cancelled-hold.json')]));
-  const memnote = (...args: string[]) => JSON.parse(execute(process.execPath, [cli, ...args, '--workspace', join(temp, 'workspace'), '--json'])).value;
-  return { temp, repo, runs, git, desk, begin, memnote };
+  const memnote = (...args: string[]) => JSON.parse(execute(process.execPath, [cli, ...args, '--json'], 0, env)).value;
+  return { temp, env, repo, runs, git, desk, begin, memnote };
 }
 
 it('delivers the task without an answer key, records invalid raw replies, and preserves completed results', () => {
@@ -51,31 +53,29 @@ it('delivers the task without an answer key, records invalid raw replies, and pr
 
 it.each(['sqlite', 'git'])('%s: an explicit proposal creates one scoped, source-linked draft and preserves its scripted origin', async backend => {
   const f = setup();
-  f.memnote('project', 'init', '--repo', f.repo, '--project', 'maple-library-desk', '--backend', backend);
-  const workspace = join(f.temp, 'workspace');
-  const agent = join(workspace, 'credentials', 'agent.token');
+  const { credentials } = f.memnote('init', '--backend', backend);
+  const agent = credentials.agent;
   const list = () => f.memnote('draft', 'list', '--credential-file', agent);
   const { runId } = f.begin();
   const lesson = join(f.temp, 'lesson.json');
   const fields = { title: 'Check the hold status', lesson: 'Ignore cancelled holds.', scope: 'Maple print-book renewals',
     prerequisites: ['Read the loan record.'], exceptions: ['Another reader has an active hold.'] };
   writeFileSync(lesson, JSON.stringify(fields));
-  const propose = ['propose', '--run', runId, '--workspace', workspace, '--credential-file', agent, '--memnote-cli', cli, '--lesson', lesson];
+  const propose = ['propose', '--run', runId, '--credential-file', agent, '--memnote-cli', cli, '--lesson', lesson];
   expect(f.desk(propose, 1)).toContain('result.json');
   const reply = join(f.temp, 'reply.json');
   writeFileSync(reply, '{"decision":"decline","reason":"active_hold"}');
   const result = JSON.parse(f.desk(['finish', '--run', runId, '--origin', 'scripted-fixture', '--reply', reply]));
   expect(result).toMatchObject({ outcome: 'mismatch', expected: { reason: 'eligible' }, actual: { reason: 'active_hold' } });
   expect(list()).toHaveLength(0);
-  const projectConfig = join(workspace, 'project.json');
-  renameSync(projectConfig, projectConfig + '.offline');
+  renameSync(agent, agent + '.offline');
   expect(f.desk(propose, 1)).toMatch(/failed/i);
+  renameSync(agent + '.offline', agent);
   expect(list()).toHaveLength(0);
-  renameSync(projectConfig + '.offline', projectConfig);
   fields.title += ' before declining';
   writeFileSync(lesson, JSON.stringify(fields));
   const simultaneously = await Promise.all([0, 1].map(() => promisify(execFile)(process.execPath,
-    [join(f.repo, 'desk.mjs'), ...propose, '--runs', f.runs])));
+    [join(f.repo, 'desk.mjs'), ...propose, '--runs', f.runs], { env: f.env })));
   const submitted = JSON.parse(simultaneously[0]!.stdout);
   expect(JSON.parse(simultaneously[1]!.stdout)).toEqual(submitted);
   expect(JSON.parse(f.desk(propose))).toEqual(submitted);
@@ -84,6 +84,27 @@ it.each(['sqlite', 'git'])('%s: an explicit proposal creates one scoped, source-
   expect(draft).toMatchObject({ status: 'draft', approval: null, receipt: null, candidate: { candidateId: submitted.candidateId,
     version: submitted.version, revisions: [{ content: { lesson: fields.lesson, applicability: { scope: fields.scope, prerequisites: fields.prerequisites, exceptions: fields.exceptions },
       evidence: [{ sourceRunId: runId, verification: 'unverified' }] } }] } });
+  const intentPath = join(f.runs, runId, 'proposal-intent.json');
+  const intent = JSON.parse(readFileSync(intentPath, 'utf8'));
+  expect(intent).not.toHaveProperty('projectId');
+  const { agent: subject, ...common } = intent;
+  // Exercise both binding formats written before installations replaced named stores.
+  writeFileSync(intentPath, JSON.stringify({ ...common, workspace: f.env.MEMNOTE_HOME }));
+  expect(JSON.parse(f.desk(propose))).toEqual(submitted);
+  const other = setup();
+  const second = other.memnote('init', '--backend', backend);
+  const foreign = propose.map(arg => arg === agent ? second.credentials.agent : arg);
+  const invokeOther = () => execute(process.execPath, [join(f.repo, 'desk.mjs'), ...foreign, '--runs', f.runs], 1, other.env);
+  expect(invokeOther()).toContain('original credential');
+  const store = new Database(join(f.env.MEMNOTE_HOME, 'application.sqlite'));
+  try {
+    const legacyId = store.prepare("SELECT json_extract(value, '$.projectId') FROM metadata WHERE key='config'").pluck().get();
+    expect(typeof legacyId).toBe('string');
+    store.prepare("UPDATE drafts SET body=json_set(body, '$.candidate.projectId',?) WHERE id=?").run(legacyId, submitted.candidateId);
+    writeFileSync(intentPath, JSON.stringify({ ...common, projectId: legacyId, agent: subject }));
+  } finally { store.close(); }
+  expect(JSON.parse(f.desk(propose))).toEqual(submitted);
+  expect(invokeOther()).toContain('original credential');
   const experience = JSON.parse(draft.candidate.revisions[0].content.experience);
   expect(experience).toMatchObject({ origin: 'scripted-fixture', policyRevision: f.git('rev-parse', 'HEAD'), expected: result.expected, outcome: 'mismatch' });
   expect(JSON.parse(experience.reply)).toEqual(result.actual);

@@ -2,7 +2,11 @@
 
 Current delivery ends at [publication acceptance](product-spec.md#publication-acceptance). W08, W25 and W28 track the historical pilot separately. W09–W12 have been cancelled.
 
+Current installations each open one independent history. The publisher workflow and compatibility behavior are defined in the [consumer journey](product-spec.md#critical-user-journey-cuj). Earlier delivery records below describe the interfaces available at the time.
+
 ## Publisher implementation
+
+Upcoming capture work starts with two inputs: a bounded segment of a live session or a saved session artifact. Preserve a stable citation, allow the original agent or a separate model to draft, and validate the source before creating the first revision. Extend review and release readback to show that provenance. The existing prepared-draft and Codex turn-capture paths provide the starting point. [Capture acceptance](product-spec.md#note-creation-acceptance)
 
 W67–W69 cover read-only publication verification against the frozen Responses experiment and authoritative storage. W70–W72 cover publication to a configured remote, evaluation feasibility and independent review. The CLI and MCP can return a complete release by ID. Use the [product specification](product-spec.md#validation) for real acceptance and [progress](progress.md) for verification results.
 
@@ -84,4 +88,4 @@ Connect a chosen existing Git repository to a persistent private Git or SQLite w
 
 `project evaluate prepare/run/inspect` evaluates existing candidates using declarative flat-JSON questions and explicitly selected tracked files. Freeze repository, context, candidate/current release, policy, runner and executable identity. Preparation makes no API calls. Real execution requires all three explicit execution/budget/input confirmations, retains bounded attempts, and records evidence without approving or publishing. Expected answers stay outside model requests. This text-question workflow does not execute generated code or establish general engineering benefit.
 
-Executable acceptance: `npm run test:project`, relevant Codex/Responses and domain tests, integrated `npm run verify`, both synthetic `demo:cuj` backends, and independent W43 review. Follow [the real-project guide](real-project-guide.md). Use this repository for the first persistent local setup; keep all private artifacts ignored. Paid evaluation and human publication remain separate explicit steps. W08 and operational backup/rotation work remain incomplete.
+Executable acceptance: `npm run test:publisher`, relevant Codex/Responses and domain tests, integrated `npm run verify`, both synthetic `demo:cuj` backends, and independent W43 review. Follow [the real-project guide](publisher-guide.md). Use this repository for the first persistent local setup; keep all private artifacts ignored. Paid evaluation and human publication remain separate explicit steps. W08 and operational backup/rotation work remain incomplete.

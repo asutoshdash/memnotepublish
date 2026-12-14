@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, resolve, join, dirname } from 'node:path';
+import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -13,12 +13,12 @@ if (args.length && (args.length !== 2 || args[0] !== '--backend' || !['sqlite', 
 const backend = args[1] ?? 'sqlite';
 mkdirSync(join(root, '.local'), { recursive: true });
 const demo = mkdtempSync(join(root, '.local', `cli-walkthrough-${backend}-`));
-const projectId = basename(demo);
+process.env.MEMNOTE_HOME = join(demo, 'memnote');
 const examples = join(demo, 'examples');
 const entry = join(root, 'dist/cli/main.js');
 
 function call(command, credential, expectedError) {
-  const argv = [entry, ...command, '--project', projectId, '--json', ...(credential ? ['--credential-file', credential] : [])];
+  const argv = [entry, ...command, '--json', ...(credential ? ['--credential-file', credential] : [])];
   const child = spawnSync(process.execPath, argv, { cwd: root, encoding: 'utf8', timeout: 30000 });
   if (child.error) throw child.error;
   const output = child.status === 0 ? child.stdout : child.stderr;
@@ -45,7 +45,7 @@ try {
   const init = call(['init', '--backend', backend]);
   const agent = init.credentials.agent;
   const reviewer = init.credentials.reviewer;
-  console.log(`1. Initialized project: ${projectId}`);
+  console.log(`1. Initialized Memnote at ${process.env.MEMNOTE_HOME}`);
   call(['example', '--out', examples]);
   const sourceFile = join(examples, 'note.json');
   const originalNote = JSON.parse(readFileSync(sourceFile, 'utf8'));
@@ -97,9 +97,9 @@ try {
   show('Retrieval result (empty because the note was never published)', retrieved);
   show('Session traces', traces);
   console.log(`\nWalkthrough passed. Files remain at ${demo}`);
-  console.log('Inspect the project using:');
-  console.log(`node ${shellQuote(entry)} draft show --candidate ${shellQuote(id)} --project ${shellQuote(projectId)} --credential-file ${shellQuote(reviewer)}`);
-  console.log(`node ${shellQuote(entry)} status --project ${shellQuote(projectId)} --credential-file ${shellQuote(agent)}`);
+  console.log('Inspect the saved draft and release status:');
+  console.log(`MEMNOTE_HOME=${shellQuote(process.env.MEMNOTE_HOME)} node ${shellQuote(entry)} draft show --candidate ${shellQuote(id)} --credential-file ${shellQuote(reviewer)}`);
+  console.log(`MEMNOTE_HOME=${shellQuote(process.env.MEMNOTE_HOME)} node ${shellQuote(entry)} status --credential-file ${shellQuote(agent)}`);
   console.log(`Original note: ${sourceFile}`);
   console.log(`Edited note: ${editedFile}`);
   console.log('This verifies the CLI and safety gates, not model improvement. Real evaluation, publication and rollback steps are documented in docs/cli-walkthrough.md.');

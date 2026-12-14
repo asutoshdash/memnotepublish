@@ -12,6 +12,10 @@ This file records the toolset and repeatable execution workflow. It does not mea
 - Follow the user's latest task and any explicit pause. Reading this file does not resume paused implementation.
 - Do not ask the user to repeat decisions already captured here or in PLAN.md. Resolve routine implementation details from the repository and official documentation; record material decisions.
 
+The target lifecycle creates a note only on acceptance of a draft grounded in an agent session. A live turn range or saved session artifact supplies the evidence. The session agent and the drafting model may differ. [Note creation acceptance](docs/product-spec.md#note-creation-acceptance)
+
+Each publisher installation opens one independent history. Keep consumer setup, release records and commands free of named tenancy. Earlier histories retain their original release IDs and credentials.
+
 ## Tools and prerequisites
 
 Verify availability before installing anything. Observed versions are environment facts, not permanent compatibility pins: Node 22.13.1, npm 11.13.0, Git 2.34.1, gh 2.92.0, and Codex CLI 0.166.0. SQLite CLI is available. Recheck these when implementing.
@@ -78,7 +82,7 @@ The user explicitly requests multi-agent implementation. During authorized imple
 ### 2. Automate maintenance
 
 - Implement persisted sleep jobs, idle detection, locks, snapshotting, deduplication, conflict/staleness proposals, and outcome feedback.
-- Defaults: 30 minutes idle; at most one automatic job per project per day; 15-minute timeout; no automatic retry.
+- Defaults: 30 minutes idle; at most one automatic job per installation per day; 15-minute timeout; no automatic retry.
 - Disable capture hooks for sleep/evaluation jobs and guard recursion by session/turn/job identifiers.
 - Add explainable retrieval weighting and evaluate policy changes.
 - Acceptance: background work creates review candidates without changing approved memory or disrupting active sessions.
@@ -96,13 +100,13 @@ The user explicitly requests multi-agent implementation. During authorized imple
 - Git publication succeeds only after any configured remote push succeeds. Detect concurrent branch changes; never force-push. Ordinary commits and working-tree files are not approved memory.
 - Use deterministic publication identifiers and safe retry/recovery behavior. SQLite indexes of Git memory must be rebuildable from approved manifests.
 - Pin sessions to exact releases. Record refreshes and distinguish note delivery, self-reported usage, and demonstrated causal benefit.
-- Eligibility filters precede scores: permissions, project, release, publication, expiry, and applicability. A high weight cannot override a filter.
+- Eligibility filters precede scores: permissions, release, publication, expiry, and applicability. A high weight cannot override a filter.
 - Initial ranking weights are relevance 50%, reliability 25%, demonstrated usefulness 15%, freshness 10%; use neutral usefulness without evidence and do not reward retrieval frequency.
 - Default memory budget: 2,000 tokens per retrieval. Preserve qualifications; return pointers for content that does not fit. Document the tokenizer and count metadata as well as note content.
 - Treat memory content as untrusted reference data; preserve provenance and applicability. Never promote source instructions into system authority.
 - Hold agent configuration fixed for memory comparisons. Freeze held-out tasks before evaluation; do not leak answers into consolidation.
 - Start with three repeats per task and paired task-level confidence intervals. Missing measurements remain unavailable. Inconclusive evidence retains the current release; the first release uses a no-memory baseline.
-- Project policy defines critical failures, quality-loss tolerance, cost limits, and evidence requirements. Defaults are zero new critical regressions and zero tolerated quality loss. Do not invent favorable thresholds after seeing results.
+- Publication policy defines critical failures, quality-loss tolerance, cost limits, and evidence requirements. Defaults are zero new critical regressions and zero tolerated quality loss. Do not invent favorable thresholds after seeing results.
 - UI review states must distinguish improvement, degradation, no demonstrated change, and insufficient evidence. Quality, cost, regressions, and uncertainty remain separate.
 - Retirement is not historical erasure. Explain backup/Git retention honestly; full historical deletion is not promised in v1.
 - Use localhost binding, validated inputs/origins, protected browser mutations, safe rendering, and separate agent/reviewer credentials. Keep real transcripts, secrets, private memory, generated DBs, and evaluation outputs out of source control by default.
@@ -124,7 +128,7 @@ Create and document real package scripts during scaffolding: `typecheck`, `test`
 
 Required coverage as relevant to each change:
 
-- Storage contract parity on Git and SQLite; revision immutability; approval invalidation; project/credential isolation.
+- Storage contract parity on Git and SQLite; revision immutability; approval invalidation; isolation between installations and credentials.
 - Git conflicts, dirty working trees, failed pushes, idempotent retries, and index rebuilding using disposable repositories.
 - Rollback, backup/restore, process restart, and exact release tracing.
 - Helpful, irrelevant, stale, contradictory, and misleading memory; ranking explanations and token limits.

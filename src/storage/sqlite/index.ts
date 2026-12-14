@@ -10,6 +10,7 @@ type Receipt = z.infer<typeof PublishReceipt>;
 class StoreError extends Error {
   constructor(readonly code: 'conflict' | 'not-found' | 'forbidden' | 'integrity-error' | 'invalid-input', message: string) { super(message); }
 }
+type ReceiptRow = { project: string; request: string; digest: string; body: string };
 const tables = ['revisions', 'releases', 'heads', 'receipts', 'audit'] as const;
 /** Internal storage capability. Caller must authorize publication, backup and restore. */
 export class SQLiteMemoryStore implements MemoryStore {
@@ -59,7 +60,10 @@ export class SQLiteMemoryStore implements MemoryStore {
     try {
       const value = validate(JSON.parse(row.body));
       const object = value as Release | Revision;
-      if ('manifest' in object ? object.manifest.projectId !== project || object.releaseId !== id : object.content.projectId !== project || object.revisionId !== id) throw new Error('Key mismatch');
+      const metadata = 'manifest' in object ? object.manifest : object.content;
+      const scope = 'projectId' in metadata ? metadata.projectId : undefined;
+      const storedId = 'manifest' in object ? object.releaseId : object.revisionId;
+      if (storedId !== id || (scope !== undefined && scope !== project)) throw new Error('Key mismatch');
       return value;
     } catch { throw new StoreError('integrity-error', 'Stored object integrity failed'); }
   }
@@ -78,16 +82,16 @@ export class SQLiteMemoryStore implements MemoryStore {
   private receipt(body: string, project: string, request: string): Receipt {
     try {
       const receipt = PublishReceipt.parse(JSON.parse(body));
-      if (receipt.projectId !== project || receipt.requestId !== request || receipt.backend !== 'sqlite') throw new Error('Receipt key mismatch');
+      if ((receipt.projectId !== undefined && receipt.projectId !== project) || receipt.requestId !== request || receipt.backend !== 'sqlite') throw new Error('Receipt key mismatch');
       return receipt;
     } catch { throw new StoreError('integrity-error', 'Stored receipt integrity failed'); }
   }
   private cas(project: string, expected: Head) {
     if (canonicalJson(this.head(project)) !== canonicalJson(expected)) throw new StoreError('conflict', 'Active release changed');
   }
-  private finish(project: string, request: string, hash: string, release: string, expected: Head, event: unknown): Receipt {
-    const receipt = PublishReceipt.parse({ requestId: request, projectId: project, releaseId: release, backend: 'sqlite', gitCommit: null, committedAt: new Date().toISOString(), generation: expected.generation + 1 });
-    this.db.prepare('INSERT INTO heads VALUES(?,?,?) ON CONFLICT(project) DO UPDATE SET release=excluded.release,generation=excluded.generation').run(project, release, receipt.generation);
+  private finish(project: string, request: string, hash: string, release: Release, expected: Head, event: unknown): Receipt {
+    const receipt = PublishReceipt.parse({ requestId: request, ...(release.manifest.schemaVersion === 3 ? {} : { projectId: project }), releaseId: release.releaseId, backend: 'sqlite', gitCommit: null, committedAt: new Date().toISOString(), generation: expected.generation + 1 });
+    this.db.prepare('INSERT INTO heads VALUES(?,?,?) ON CONFLICT(project) DO UPDATE SET release=excluded.release,generation=excluded.generation').run(project, release.releaseId, receipt.generation);
     this.db.prepare('INSERT INTO receipts VALUES(?,?,?,?)').run(project, request, hash, canonicalJson(receipt));
     this.db.prepare('INSERT INTO audit VALUES(?,?,?)').run(project, request, canonicalJson(event));
     return receipt;
@@ -102,8 +106,8 @@ export class SQLiteMemoryStore implements MemoryStore {
         this.cas(request.projectId, request.expectedHead);
         for (const revision of request.revisions) this.insert('revisions', request.projectId, revision.revisionId, revision);
         this.insert('releases', request.projectId, request.release.releaseId, request.release);
-        this.indexRelease(request.release, request.revisions);
-        return this.finish(request.projectId, request.requestId, hash, request.release.releaseId, request.expectedHead, { operation: 'publish', request });
+        this.indexRelease(request.projectId, request.release, request.revisions);
+        return this.finish(request.projectId, request.requestId, hash, request.release, request.expectedHead, { operation: 'publish', request });
       }).immediate();
     });
   }
@@ -127,15 +131,15 @@ export class SQLiteMemoryStore implements MemoryStore {
         if (previous) return previous;
         this.cas(request.projectId, request.expectedHead);
         const target = this.read('releases', request.projectId, request.targetReleaseId, validateRelease);
-        this.indexRelease(target, target.manifest.notes.map(n => this.read('revisions', request.projectId, n.revisionId, validateRevision)));
-        return this.finish(request.projectId, request.requestId, hash, request.targetReleaseId, request.expectedHead, { operation: 'activate', request, reviewer });
+        this.indexRelease(request.projectId, target, target.manifest.notes.map(n => this.read('revisions', request.projectId, n.revisionId, validateRevision)));
+        return this.finish(request.projectId, request.requestId, hash, target, request.expectedHead, { operation: 'activate', request, reviewer });
       }).immediate();
     });
   }
   private snapshot(project: string): PortableSnapshot {
     const readAll = (table: 'releases' | 'revisions') => (this.db.prepare(`SELECT id FROM ${table} WHERE project=? ORDER BY id`).all(project) as { id: string }[]).map(r => table === 'releases' ? this.read(table, project, r.id, validateRelease) : this.read(table, project, r.id, validateRevision));
     try { return validateSnapshot({ schemaVersion: 1, projectId: project, activeReleaseId: this.head(project).releaseId, releases: readAll('releases'), revisions: readAll('revisions') }); }
-    catch { throw new StoreError('integrity-error', 'Stored project integrity failed'); }
+    catch { throw new StoreError('integrity-error', 'Stored history integrity failed'); }
   }
   async exportProject(projectId: string): Promise<Result<PortableSnapshot>> { return this.run('export', () => this.db.transaction(() => this.snapshot(Id.parse(projectId)))()); }
   async importProject(value: PortableSnapshot): Promise<Result<void>> {
@@ -148,17 +152,17 @@ export class SQLiteMemoryStore implements MemoryStore {
       }).immediate();
     });
   }
-  private indexRelease(release: Release, revisions: Revision[]) {
-    this.db.prepare('DELETE FROM memory_fts WHERE project=? AND release=?').run(release.manifest.projectId, release.releaseId);
+  private indexRelease(project: string, release: Release, revisions: Revision[]) {
+    this.db.prepare('DELETE FROM memory_fts WHERE project=? AND release=?').run(project, release.releaseId);
     const insert = this.db.prepare('INSERT INTO memory_fts(project,release,revision,title,lesson) VALUES(?,?,?,?,?)');
-    for (const revision of revisions) insert.run(release.manifest.projectId, release.releaseId, revision.revisionId, revision.content.title, revision.content.lesson);
+    for (const revision of revisions) insert.run(project, release.releaseId, revision.revisionId, revision.content.title, revision.content.lesson);
   }
   async rebuildIndex(projectId: string): Promise<Result<void>> {
     return this.run('rebuild-index', () => this.db.transaction(() => {
       const project = Id.parse(projectId); const snapshot = this.snapshot(project);
       this.db.prepare('DELETE FROM memory_fts WHERE project=?').run(project);
       const published = new Set((this.db.prepare('SELECT body FROM receipts WHERE project=?').all(project) as { body: string }[]).map(row => PublishReceipt.parse(JSON.parse(row.body)).releaseId));
-      for (const release of snapshot.releases.filter(r => published.has(r.releaseId))) this.indexRelease(release, release.manifest.notes.map(n => this.read('revisions', project, n.revisionId, validateRevision)));
+      for (const release of snapshot.releases.filter(r => published.has(r.releaseId))) this.indexRelease(project, release, release.manifest.notes.map(n => this.read('revisions', project, n.revisionId, validateRevision)));
     }).immediate());
   }
   private sameFile(path: string): boolean {
@@ -198,16 +202,22 @@ export class SQLiteMemoryStore implements MemoryStore {
           const insert = this.db.prepare(`INSERT INTO ${table} VALUES(${columns.map(() => '?').join(',')})`);
           for (const raw of data[table]!) { const row = raw as Record<string, string | number>; insert.run(...columns.map(c => row[c])); }
         }
+        const receipts = (data.receipts! as ReceiptRow[]).map(row => ({
+          row,
+          receipt: this.receipt(row.body, row.project, row.request),
+        }));
         const projects = this.db.prepare('SELECT project FROM releases UNION SELECT project FROM revisions UNION SELECT project FROM heads').all() as { project: string }[];
         for (const { project } of projects) {
           Id.parse(project); const snapshot = this.snapshot(project);
-          const published = new Set((data.receipts! as { body: string }[]).map(r => PublishReceipt.parse(JSON.parse(r.body))).filter(r => r.projectId === project).map(r => r.releaseId));
-          for (const release of snapshot.releases.filter(r => published.has(r.releaseId))) this.indexRelease(release, release.manifest.notes.map(n => this.read('revisions', project, n.revisionId, validateRevision)));
+          const published = new Set(receipts.filter(item => item.row.project === project).map(item => item.receipt.releaseId));
+          for (const release of snapshot.releases.filter(r => published.has(r.releaseId))) this.indexRelease(project, release, release.manifest.notes.map(n => this.read('revisions', project, n.revisionId, validateRevision)));
         }
-        for (const raw of data.receipts!) {
-          const row = raw as { project: string; request: string; digest: string; body: string }; const receipt = PublishReceipt.parse(JSON.parse(row.body));
-          if (receipt.projectId !== row.project || receipt.requestId !== row.request || receipt.backend !== 'sqlite') throw new StoreError('integrity-error', 'Invalid backup receipt');
-          Digest.parse(row.digest); this.read('releases', row.project, receipt.releaseId, validateRelease);
+        for (const { row, receipt } of receipts) {
+          Digest.parse(row.digest);
+          const release = this.read('releases', row.project, receipt.releaseId, validateRelease);
+          if ((release.manifest.schemaVersion === 3) !== (receipt.projectId === undefined)) {
+            throw new StoreError('integrity-error', 'Backup receipt differs from its release format');
+          }
           const audit = this.db.prepare('SELECT body FROM audit WHERE project=? AND request=?').get(row.project, row.request) as { body: string } | undefined;
           if (!audit) throw new StoreError('integrity-error', 'Missing backup audit');
           const event = JSON.parse(audit.body) as { operation: string; request: unknown; reviewer?: unknown };
@@ -221,8 +231,8 @@ export class SQLiteMemoryStore implements MemoryStore {
         }
         for (const raw of data.heads!) {
           const row = raw as { project: string; release: string; generation: number };
-          const receipts = (data.receipts! as { body: string }[]).map(r => PublishReceipt.parse(JSON.parse(r.body))).filter(r => r.projectId === row.project && r.generation === row.generation && r.releaseId === row.release);
-          if (receipts.length !== 1) throw new StoreError('integrity-error', 'Unconfirmed backup head');
+          const matching = receipts.filter(({ row: key, receipt }) => key.project === row.project && receipt.generation === row.generation && receipt.releaseId === row.release);
+          if (matching.length !== 1) throw new StoreError('integrity-error', 'Unconfirmed backup head');
         }
       }).immediate();
     });

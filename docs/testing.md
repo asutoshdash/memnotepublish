@@ -21,6 +21,8 @@ The default test deadline is 30 seconds to accommodate real Git subprocesses on 
 
 The W01–W03 baseline has 15 orchestration checks, 81 Vitest tests and 9 integration tests. Counts will grow; zero failures and all required commands completing are the success criteria. Tests use synthetic notes, disposable databases and local bare Git remotes. No GitHub credentials or model calls are needed. Transport tests start and stop local loopback servers and child processes using disposable workspaces. The build writes ignored output to `dist/`.
 
+The [note creation acceptance criteria](product-spec.md#note-creation-acceptance) describe pending coverage for both session inputs, citation and author readback, refusal of an unsourced draft, and a session yielding no notes. The existing CLI and browser suites exercise submission of prepared drafts.
+
 ## Focused commands
 
 | Command | What it checks |
@@ -28,7 +30,7 @@ The W01–W03 baseline has 15 orchestration checks, 81 Vitest tests and 9 integr
 | `npm run test:storage` | SQLite and Git unit/recovery tests; run integration separately for shared backend parity |
 | `npm run test:evaluation` | Frozen plans, paired uncertainty, critical/cost gates, missing/simulated evidence, cancellation and timeouts |
 | `npm run test:cli` | Builds the CLI and tests actual command processes on both storage backends |
-| `npm run test:project` | Builds the CLI and verifies persistent repository onboarding, hook preservation, manual notes, explicit context selection and frozen evaluation/consent/cache gates with synthetic responses |
+| `npm run test:publisher` | Builds the CLI and verifies persistent repository onboarding, hook preservation, manual notes, explicit context selection and frozen evaluation/consent/cache gates with synthetic responses |
 | `npm run demo:cli` | End-user walkthrough using a retained fresh local workspace; no real model calls or publication |
 | `npm run test:transports` | Builds and tests HTTP security, agent-only stdio MCP and CLI/HTTP/MCP persistence on both backends |
 | `npm run demo:transports` | Shows the full sample note moving through CLI, HTTP and MCP; retains the workspace and stops adapters |

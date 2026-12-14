@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
@@ -14,7 +14,7 @@ const local = join(root, '.local');
 await mkdir(local, { recursive: true, mode: 0o700 });
 const directory = await mkdtemp(join(local, 'maple-library-'));
 const repository = join(directory, 'maple-library-desk');
-const projectId = basename(directory);
+process.env.MEMNOTE_HOME = join(directory, 'memnote');
 const runs = join(directory, 'runs');
 const desk = join(repository, 'desk.mjs');
 
@@ -36,7 +36,7 @@ run('git', ['-c', 'user.name=Maple Street Library Demo', '-c', 'user.email=maple
   '-c', 'commit.gpgSign=false', 'commit', '-qm', 'Add circulation policy, development cases and checker']);
 run(process.execPath, ['--test', 'check.test.mjs']);
 
-const provision = json(cli, ['project', 'init', '--project', projectId, '--repo', repository,
+const provision = json(cli, ['setup', '--repo', repository,
   '--backend', values.backend, '--context', 'print-book-renewals', '--json']).value;
 const started = json(desk, ['begin', '--case', 'cases/cancelled-hold.json', '--runs', runs]);
 
@@ -64,18 +64,18 @@ await writeFile(lessonFile, JSON.stringify({
   exceptions: ['An active hold from another reader blocks renewal.', 'A borrower with no renewals left must return the book.'],
 }), { flag: 'wx', mode: 0o600 });
 const proposed = json(desk, ['propose', '--runs', runs, '--run', started.runId, '--lesson', lessonFile,
-  '--project', projectId, '--credential-file', provision.credentials.agent, '--memnote-cli', cli]);
-const draft = json(cli, ['draft', 'show', '--project', projectId, '--credential-file', provision.credentials.reviewer,
+  '--credential-file', provision.credentials.agent, '--memnote-cli', cli]);
+const draft = json(cli, ['draft', 'show', '--credential-file', provision.credentials.reviewer,
   '--candidate', proposed.candidateId, '--json']).value;
 if (draft.status !== 'draft' || !draft.candidate.revisions.some(revision =>
   revision.content.evidence.some(evidence => evidence.sourceRunId === started.runId))) {
   throw new Error('Reviewer readback failed to find the source-linked draft.');
 }
 console.log('Recorded development run:', started.runId);
-console.log('Memnote project:', projectId);
+console.log('Memnote data:', process.env.MEMNOTE_HOME);
 console.log('Agent credential file:', provision.credentials.agent);
 console.log('Reviewer credential file:', provision.credentials.reviewer);
-console.log('Open the project with: npm run dashboard -- --project ' + projectId);
+console.log('Set MEMNOTE_HOME to the data directory above, then run npm run dashboard.');
 console.log('Reviewable draft:', proposed.candidateId);
 console.log('Lesson:', draft.candidate.revisions[0].content.lesson);
 console.log('This offline example uses a scripted agent. A qualifying evaluation and an explicit publish request are required to release the draft.');

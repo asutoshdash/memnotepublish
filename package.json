@@ -27,7 +27,7 @@
     "cli": "node dist/cli/main.js",
     "demo:cli": "npm run build && node scripts/cli-walkthrough.mjs",
     "demo:library": "npm run build:service && node scripts/library-demo.mjs",
-    "demo:project": "npm run build:service && node scripts/project-demo.mjs",
+    "demo:publisher": "npm run build:service && node scripts/publisher-demo.mjs",
     "verify": "npm run board:validate && npm run typecheck && npm run build && npm test && npm run test:integration && npm run test:e2e",
     "board:validate": "node scripts/orchestration.mjs validate",
     "serve": "node dist/http/main.js",
@@ -47,7 +47,7 @@
     "demo:cuj": "npm run build:service && node scripts/cuj-walkthrough.mjs",
     "test:cuj": "npm run build:service && vitest run --config vitest.integration.config.ts tests/cuj",
     "test:responses": "npm run build:service && vitest run --config vitest.integration.config.ts tests/adapters/responses",
-    "test:project": "npm run build:service && vitest run --config vitest.integration.config.ts tests/project"
+    "test:publisher": "npm run build:service && vitest run --config vitest.integration.config.ts tests/publisher"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

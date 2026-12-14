@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { managedProjectDirectory, projectCredentialFile } from '../project/location.js';
+import { installationDirectory, installationCredentialFile } from '../publisher/location.js';
 import { parseArgs } from 'node:util';
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { createMemoryMcpServer } from './index.js';
@@ -8,17 +8,15 @@ import { MAX_TRANSPORT_BYTES } from '../transports/common.js';
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: {
     workspace: { type: 'string' },
-    project: { type: 'string' },
     'credential-file': { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   }, allowPositionals: false, strict: true });
   if (values.help) {
-    process.stderr.write('Usage: memnote-mcp [--project ID] [--credential-file PATH]\nUses the project agent credential by default. MEMNOTE_CREDENTIAL_FILE supplies an override. Stdout is reserved for MCP.\n');
+    process.stderr.write('Usage: memnote-mcp [--credential-file PATH]\nUses the local agent credential by default. MEMNOTE_CREDENTIAL_FILE supplies an override. Stdout is reserved for MCP.\n');
     return;
   }
-  if (values.workspace !== undefined && values.project !== undefined) throw new Error('Choose one project selector');
-  const directory = values.workspace ?? managedProjectDirectory(values.project);
-  const credentialFile = values['credential-file'] ?? process.env.MEMNOTE_CREDENTIAL_FILE ?? (values.workspace === undefined ? projectCredentialFile(directory, 'agent') : undefined);
+  const directory = values.workspace ?? installationDirectory();
+  const credentialFile = values['credential-file'] ?? process.env.MEMNOTE_CREDENTIAL_FILE ?? (values.workspace === undefined ? installationCredentialFile(directory, 'agent') : undefined);
   if (!credentialFile) throw new Error('Credential file required');
   const adapter = await createMemoryMcpServer({ workspace: directory, credentialFile });
   const transport = new StdioServerTransport(process.stdin, process.stdout, { maxBufferSize: MAX_TRANSPORT_BYTES });
@@ -48,6 +46,6 @@ async function main(): Promise<void> {
 }
 
 void main().catch(() => {
-  process.stderr.write('Memory MCP could not start. Check the project and agent credential configuration.\n');
+  process.stderr.write('Memory MCP could not start. Check local storage and the agent credential.\n');
   process.exitCode = 1;
 });

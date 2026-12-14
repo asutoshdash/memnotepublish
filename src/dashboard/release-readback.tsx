@@ -25,8 +25,11 @@ async function compareBundle(draft: DraftRecord, bundle: Bundle) {
   const { release, revisions } = bundle;
   const { manifest } = release;
   const [candidateDigest, releaseId] = await Promise.all([hashJson(candidate), hashJson(manifest)]);
-  if (release.releaseId !== receipt.releaseId || releaseId !== receipt.releaseId || receipt.projectId !== candidate.projectId ||
-      manifest.projectId !== candidate.projectId || manifest.parentReleaseId !== candidate.baseReleaseId) {
+  const scopeMatches = manifest.schemaVersion === 3
+    ? !('projectId' in manifest) && !('projectId' in receipt)
+    : typeof candidate.projectId === 'string' && manifest.projectId === candidate.projectId && receipt.projectId === candidate.projectId;
+  if (release.releaseId !== receipt.releaseId || releaseId !== receipt.releaseId || !scopeMatches ||
+      manifest.parentReleaseId !== candidate.baseReleaseId) {
     throw new Error('The returned manifest differs from the release identified by this publication receipt.');
   }
   if (manifest.candidateDigest !== candidateDigest) throw new Error('The manifest identifies a different candidate.');
@@ -35,7 +38,7 @@ async function compareBundle(draft: DraftRecord, bundle: Bundle) {
         canonicalJson(manifest.approval) !== canonicalJson(approval)) {
       throw new Error('The historical release differs from its recorded approval.');
     }
-  } else if (manifest.schemaVersion === 2) {
+  } else if (manifest.schemaVersion === 2 || manifest.schemaVersion === 3) {
     if (!report?.eligibleForApproval || report.binding.candidateDigest !== candidateDigest ||
         await hashJson(report) !== manifest.evaluationDigest ||
         canonicalJson(manifest.evaluationBinding) !== canonicalJson(report.binding)) {

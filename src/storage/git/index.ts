@@ -7,7 +7,8 @@ import { ActiveHead, ActivationRequest, Digest, Id, Principal, PublishReceipt, c
 import type { MemoryStore, PortableSnapshot, PublishRequest, Release, Result, Revision } from '../../contracts/index.js';
 
 const Oid = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
-const Event = z.strictObject({ requestId: Id, requestDigest: Digest, operation: z.enum(['publish', 'activate', 'import']), committedAt: z.iso.datetime(), releaseId: Digest.nullable(), generation: z.number().int().nonnegative() });
+// Historical events reconstruct the original receipt byte-for-byte. Version 2 receipts omit the storage namespace.
+const Event = z.strictObject({ receiptVersion: z.literal(2).optional(), requestId: Id, requestDigest: Digest, operation: z.enum(['publish', 'activate', 'import']), committedAt: z.iso.datetime(), releaseId: Digest.nullable(), generation: z.number().int().nonnegative() });
 const State = z.strictObject({ format: z.literal('trusted-memory-git-v1'), snapshot: z.unknown(), head: ActiveHead, approved: z.array(Digest), event: Event });
 type GitState = Omit<z.infer<typeof State>, 'snapshot'> & { snapshot: PortableSnapshot };
 type Journal = { project: string; request: string; digest: string; commit_oid: string; old_oid: string | null; event: string; status: string };
@@ -93,6 +94,12 @@ export class GitMemoryStore implements MemoryStore {
     const state = State.parse(JSON.parse(raw));
     const snapshot = validateSnapshot(state.snapshot);
     if (snapshot.projectId !== project || snapshot.activeReleaseId !== state.head.releaseId || new Set(state.approved).size !== state.approved.length || state.approved.some(id => !snapshot.releases.some(r => r.releaseId === id)) || (state.head.releaseId !== null && !state.approved.includes(state.head.releaseId))) fail('integrity-error', 'Invalid Git memory state');
+    if (state.event.operation !== 'import') {
+      const target = snapshot.releases.find(release => release.releaseId === state.event.releaseId);
+      if (!target || (target.manifest.schemaVersion === 3) !== (state.event.receiptVersion === 2)) {
+        fail('integrity-error', 'Git event differs from its release format');
+      }
+    }
     return { ...state, snapshot };
   }
   private readState(oid: string, project: string): GitState {
@@ -113,7 +120,7 @@ export class GitMemoryStore implements MemoryStore {
   }
   private receipt(project: string, oid: string, event: z.infer<typeof Event>): PublishReceipt {
     if (event.operation === 'import' || event.releaseId === null) fail('integrity-error', 'Archive is not a publication');
-    return PublishReceipt.parse({ requestId: event.requestId, projectId: project, releaseId: event.releaseId, backend: 'git', gitCommit: oid, committedAt: event.committedAt, generation: event.generation });
+    return PublishReceipt.parse({ requestId: event.requestId, ...(event.receiptVersion === 2 ? {} : { projectId: project }), releaseId: event.releaseId, backend: 'git', gitCommit: oid, committedAt: event.committedAt, generation: event.generation });
   }
   private journal(project: string, request: string): Journal | undefined { return this.db.prepare('SELECT * FROM journal WHERE project=? AND request=?').get(project, request) as Journal | undefined; }
   private pending(project: string): Journal | undefined { return this.db.prepare("SELECT * FROM journal WHERE project=? AND status='pending'").get(project) as Journal | undefined; }
@@ -246,7 +253,7 @@ export class GitMemoryStore implements MemoryStore {
       state.head = { releaseId: request.release.releaseId, generation: state.head.generation + 1 };
       state.snapshot.activeReleaseId = state.head.releaseId;
       if (!state.approved.includes(request.release.releaseId)) state.approved.push(request.release.releaseId);
-      state.event = { operation: 'publish', requestId: request.requestId, requestDigest, committedAt: new Date().toISOString(), releaseId: state.head.releaseId, generation: state.head.generation };
+      state.event = { ...(request.release.manifest.schemaVersion === 3 ? { receiptVersion: 2 } as const : {}), operation: 'publish', requestId: request.requestId, requestDigest, committedAt: new Date().toISOString(), releaseId: state.head.releaseId, generation: state.head.generation };
       const row = this.prepare(request.projectId, state, expectedStateDigest);
       this.fault?.('after-intent');
       this.finish(row, true);
@@ -275,16 +282,17 @@ export class GitMemoryStore implements MemoryStore {
   async activate(value: z.infer<typeof ActivationRequest>, reviewerValue: Principal): Promise<Result<PublishReceipt>> {
     return this.result(value?.requestId ?? 'activate', () => {
       const request = ActivationRequest.parse(value); const reviewer = Principal.parse(reviewerValue);
-      if (reviewer.role !== 'reviewer' || !reviewer.projects.includes(request.projectId)) fail('forbidden', 'Reviewer project capability required');
+      if (reviewer.role !== 'reviewer' || !reviewer.projects.includes(request.projectId)) fail('forbidden', 'Reviewer access required');
       const requestDigest = digest({ operation: 'activate', request, reviewer });
       const prior = this.retry(request.projectId, request.requestId, requestDigest); if (prior) return prior;
       this.reconcile(request.projectId);
       const state = this.state(request.projectId); const expectedStateDigest = digest(state); this.checkHead(state, request.expectedHead);
-      if (!state.snapshot.releases.some(r => r.releaseId === request.targetReleaseId)) fail('not-found', 'Release not found');
+      const target = state.snapshot.releases.find(r => r.releaseId === request.targetReleaseId);
+      if (!target) return fail('not-found', 'Release not found');
       state.head = { releaseId: request.targetReleaseId, generation: state.head.generation + 1 };
       state.snapshot.activeReleaseId = state.head.releaseId;
       if (!state.approved.includes(request.targetReleaseId)) state.approved.push(request.targetReleaseId);
-      state.event = { operation: 'activate', requestId: request.requestId, requestDigest, committedAt: new Date().toISOString(), releaseId: state.head.releaseId, generation: state.head.generation };
+      state.event = { ...(target.manifest.schemaVersion === 3 ? { receiptVersion: 2 } as const : {}), operation: 'activate', requestId: request.requestId, requestDigest, committedAt: new Date().toISOString(), releaseId: state.head.releaseId, generation: state.head.generation };
       const row = this.prepare(request.projectId, state, expectedStateDigest); this.fault?.('after-intent'); this.finish(row, true);
       return this.receipt(request.projectId, row.commit_oid, state.event);
     });

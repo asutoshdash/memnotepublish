@@ -25,14 +25,15 @@ export const WorkspaceConfig = z.strictObject({
   schemaVersion: z.literal(1), projectId: Id, backend: z.enum(['sqlite', 'git']),
   gitRemote: GitRemoteEndpoint.optional(), policy: ProjectPolicy,
 }).refine(remoteMatchesBackend, 'A publication remote requires the Git backend.');
+export const DraftContent = NoteContent.extend({ projectId: Id.optional() });
 const candidateVersion = { candidateId: Id, expectedVersion: z.number().int().positive() };
 const reason = z.string().trim().min(1).max(4000);
 export const ApplicationCommand = z.discriminatedUnion('command', [
   z.strictObject({ command: z.literal('status') }),
   z.strictObject({ command: z.literal('draft.list') }),
   z.strictObject({ command: z.literal('draft.show'), candidateId: Id }),
-  z.strictObject({ command: z.literal('draft.submit'), content: NoteContent }),
-  z.strictObject({ command: z.literal('draft.edit'), ...candidateVersion, content: NoteContent }),
+  z.strictObject({ command: z.literal('draft.submit'), content: DraftContent }),
+  z.strictObject({ command: z.literal('draft.edit'), ...candidateVersion, content: DraftContent }),
   z.strictObject({ command: z.literal('draft.retire'), retiredNoteIds: z.array(Id).min(1).max(100) }),
   z.strictObject({ command: z.literal('draft.reject'), ...candidateVersion, reason }),
   z.strictObject({ command: z.literal('evaluation.plan'), ...candidateVersion, suite: EvaluationSuite, runner: RunnerIdentity, simulated: z.boolean() }),

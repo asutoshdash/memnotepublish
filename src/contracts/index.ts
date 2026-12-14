@@ -15,28 +15,29 @@ export const Principal = z.strictObject({ subject: Id, role: Role, projects: z.a
 export const Evidence = z.strictObject({ source: Text, sourceRunId: Id.optional(), digest: Digest.nullable(), verification: z.enum(['unverified', 'verified', 'contradicted']), observedAt: Timestamp });
 export const Applicability = z.strictObject({ scope: Text, prerequisites: Labels, exceptions: Labels });
 export const NoteContent = z.strictObject({
-  noteId: Id, projectId: Id, kind: z.enum(['lesson', 'procedure', 'decision', 'pitfall']),
+  noteId: Id, projectId: Id.optional(), kind: z.enum(['lesson', 'procedure', 'decision', 'pitfall']),
   title: Text, experience: Text, lesson: Text, evidence: z.array(Evidence).min(1).max(100),
   applicability: Applicability, expiresAt: Timestamp.nullable(), provenance: Text,
 });
 export const Revision = z.strictObject({ schemaVersion: z.literal(1), revisionId: Digest, content: NoteContent, createdAt: Timestamp, author: Id });
-export const Candidate = z.strictObject({ schemaVersion: z.literal(1), candidateId: Id, projectId: Id,
+export const Candidate = z.strictObject({ schemaVersion: z.literal(1), candidateId: Id, projectId: Id.optional(),
   version: z.number().int().positive(), baseReleaseId: Digest.nullable(), revisions: z.array(Revision).max(10000),
   retiredNoteIds: z.array(Id).max(10000), createdAt: Timestamp,
 }).superRefine((v, ctx) => {
   if (!unique(v.revisions.map(r => r.content.noteId)) || !unique(v.retiredNoteIds)) ctx.addIssue({ code: 'custom', message: 'Duplicate note IDs' });
-  if (v.revisions.some(r => r.content.projectId !== v.projectId || v.retiredNoteIds.includes(r.content.noteId))) ctx.addIssue({ code: 'custom', message: 'Cross-project or simultaneously retired revision' });
+  if (v.revisions.some(r => (r.content.projectId !== undefined && v.projectId !== undefined && r.content.projectId !== v.projectId) || v.retiredNoteIds.includes(r.content.noteId))) ctx.addIssue({ code: 'custom', message: 'Conflicting storage identity or simultaneously retired revision' });
 });
 export const EvaluationBinding = z.strictObject({ candidateDigest: Digest, suiteDigest: Digest, agentConfigDigest: Digest, policyDigest: Digest });
 export const Approval = z.strictObject({ reviewer: Id, candidateDigest: Digest, evaluationDigest: Digest, binding: EvaluationBinding, approvedAt: Timestamp, reason: Text });
 const manifestFields = {
-  projectId: Id, parentReleaseId: Digest.nullable(), candidateDigest: Digest, evaluationDigest: Digest,
+  parentReleaseId: Digest.nullable(), candidateDigest: Digest, evaluationDigest: Digest,
   notes: z.array(z.strictObject({ noteId: Id, revisionId: Digest })).max(10000), createdAt: Timestamp,
 };
 // Historical releases retain their original canonical bytes and release IDs.
 export const ReleaseManifest = z.discriminatedUnion('schemaVersion', [
-  z.strictObject({ schemaVersion: z.literal(1), ...manifestFields, approval: Approval }),
-  z.strictObject({ schemaVersion: z.literal(2), ...manifestFields, evaluationBinding: EvaluationBinding }),
+  z.strictObject({ schemaVersion: z.literal(1), projectId: Id, ...manifestFields, approval: Approval }),
+  z.strictObject({ schemaVersion: z.literal(2), projectId: Id, ...manifestFields, evaluationBinding: EvaluationBinding }),
+  z.strictObject({ schemaVersion: z.literal(3), ...manifestFields, evaluationBinding: EvaluationBinding }),
 ]).superRefine((v, ctx) => {
   if (!unique(v.notes.map(n => n.noteId))) ctx.addIssue({ code: 'custom', message: 'Duplicate notes' });
   if (v.schemaVersion === 1) {
@@ -84,7 +85,7 @@ export const Failure = z.strictObject({ code: ErrorCode, message: Text, retryabl
 export type Result<T> = { ok: true; value: T } | { ok: false; error: z.infer<typeof Failure> };
 export const ActiveHead = z.strictObject({ releaseId: Digest.nullable(), generation: z.number().int().nonnegative() });
 export const PublishRequest = z.strictObject({ requestId: Id, projectId: Id, expectedHead: ActiveHead, release: Release, revisions: z.array(Revision).max(10000) });
-export const PublishReceipt = z.strictObject({ requestId: Id, projectId: Id, releaseId: Digest, backend: z.enum(['sqlite', 'git']), gitCommit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/).nullable(), committedAt: Timestamp, generation: z.number().int().positive() }).refine(v => v.backend === 'git' ? v.gitCommit !== null : v.gitCommit === null, 'Backend/commit mismatch');
+export const PublishReceipt = z.strictObject({ requestId: Id, projectId: Id.optional(), releaseId: Digest, backend: z.enum(['sqlite', 'git']), gitCommit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/).nullable(), committedAt: Timestamp, generation: z.number().int().positive() }).refine(v => v.backend === 'git' ? v.gitCommit !== null : v.gitCommit === null, 'Backend/commit mismatch');
 export const ActivationRequest = z.strictObject({ requestId: Id, projectId: Id, expectedHead: ActiveHead, targetReleaseId: Digest, reason: Text });
 export const PortableSnapshot = z.strictObject({ schemaVersion: z.literal(1), projectId: Id, activeReleaseId: Digest.nullable(), releases: z.array(Release), revisions: z.array(Revision) });
 export const RetrievalRequest = z.strictObject({ projectId: Id, sessionId: Id, releaseId: Digest, query: Text, applicabilityContext: Labels, tokenBudget: z.number().int().min(1).max(32000).default(2000) });
@@ -136,13 +137,13 @@ export interface MemoryStore {
 export function validatePublication(value: unknown): PublishRequest {
   const request = PublishRequest.parse(value);
   const release = validateRelease(request.release);
-  if (request.projectId !== release.manifest.projectId || request.expectedHead.releaseId !== release.manifest.parentReleaseId) throw new Error('Publication project/parent mismatch');
+  if (('projectId' in release.manifest && release.manifest.projectId !== request.projectId) || request.expectedHead.releaseId !== release.manifest.parentReleaseId) throw new Error('Publication storage identity or parent mismatch');
   const revisions = request.revisions.map(validateRevision);
   const byId = new Map(revisions.map(r => [r.revisionId, r]));
   if (byId.size !== revisions.length || revisions.length !== release.manifest.notes.length) throw new Error('Publication requires exact revision closure');
   for (const note of release.manifest.notes) {
     const revision = byId.get(note.revisionId);
-    if (!revision || revision.content.projectId !== request.projectId || revision.content.noteId !== note.noteId) throw new Error('Publication revision mismatch');
+    if (!revision || (revision.content.projectId !== undefined && revision.content.projectId !== request.projectId) || revision.content.noteId !== note.noteId) throw new Error('Publication revision mismatch');
   }
   return request;
 }
@@ -154,9 +155,9 @@ export function validateSnapshot(value: unknown): PortableSnapshot {
   const byId = new Map(revisions.map(r => [r.revisionId, r]));
   if (releaseIds.size !== releases.length || byId.size !== revisions.length) throw new Error('Duplicate snapshot identity');
   if (snapshot.activeReleaseId !== null && !releaseIds.has(snapshot.activeReleaseId)) throw new Error('Missing snapshot active release');
-  if (revisions.some(r => r.content.projectId !== snapshot.projectId)) throw new Error('Snapshot project mismatch');
+  if (revisions.some(r => r.content.projectId !== undefined && r.content.projectId !== snapshot.projectId)) throw new Error('Snapshot storage identity mismatch');
   for (const release of releases) {
-    if (release.manifest.projectId !== snapshot.projectId || (release.manifest.parentReleaseId !== null && !releaseIds.has(release.manifest.parentReleaseId))) throw new Error('Snapshot project/parent mismatch');
+    if (('projectId' in release.manifest && release.manifest.projectId !== snapshot.projectId) || (release.manifest.parentReleaseId !== null && !releaseIds.has(release.manifest.parentReleaseId))) throw new Error('Snapshot storage identity/parent mismatch');
     for (const note of release.manifest.notes) {
       const revision = byId.get(note.revisionId);
       if (!revision || revision.content.noteId !== note.noteId) throw new Error('Missing snapshot revision');

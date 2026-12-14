@@ -1,4 +1,4 @@
-import { ensureManagedProject, managedProjectDirectory } from '../project/location.js';
+import { ensureInstallation, installationDirectory } from '../publisher/location.js';
 import type { WindowsEnrollment } from './windows-enrollment.js';
 import { DashboardPairing } from './pairing.js';
 import { createServer } from 'node:http';
@@ -55,15 +55,14 @@ function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-export async function startHttpServer(options: { workspace?: string; projectId?: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string; hrOpenAIKey?: string; pairing?: DashboardPairing; windowsEnrollment?: WindowsEnrollment }): Promise<{ url: string; close(): Promise<void> }> {
+export async function startHttpServer(options: { workspace?: string; port?: number; allowedOrigins?: string[]; dashboardDirectory?: string; hrOpenAIKey?: string; pairing?: DashboardPairing; windowsEnrollment?: WindowsEnrollment }): Promise<{ url: string; close(): Promise<void> }> {
   const port = options.port ?? 43123;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
   const origins = new Set((options.allowedOrigins ?? []).map(validateOrigin));
   const enrollment = options.windowsEnrollment;
   if (enrollment && !(options.dashboardDirectory && options.pairing)) throw new Error('Windows enrollment requires dashboard pairing');
   const dashboard = options.dashboardDirectory ? await loadDashboard(options.dashboardDirectory, Boolean(enrollment)) : undefined;
-  if (options.workspace !== undefined && options.projectId !== undefined) throw new Error('Choose one project selector');
-  const directory = options.workspace ?? (dashboard ? await ensureManagedProject(options.projectId) : managedProjectDirectory(options.projectId));
+  const directory = options.workspace ?? (dashboard ? await ensureInstallation() : installationDirectory());
   const application = await openWorkspace(directory);
   let hr: HrRuns | undefined;
   let authority = '';

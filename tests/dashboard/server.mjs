@@ -1,21 +1,19 @@
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { ensureManagedProject } from '../../dist/project/location.js';
+import { initializeWorkspace } from '../../dist/domain/index.js';
 import { startHttpServer } from '../../dist/http/index.js';
 
 const directory = await mkdtemp(join(tmpdir(), 'memnote-browser-'));
-process.env.XDG_DATA_HOME = directory;
 const servers = [];
 const metadata = {};
 try {
   for (const backend of ['sqlite', 'git']) {
-    const projectId = 'browser_fixture_' + backend;
-    const store = await ensureManagedProject(projectId, { backend });
-    const credentials = Object.fromEntries(['reviewer', 'agent'].map(role => [role, join(store, 'credentials', role + '.token')]));
-    const server = await startHttpServer({ projectId, port: 0, dashboardDirectory: resolve('dist/dashboard') });
+    const store = join(directory, backend);
+    const { credentials } = await initializeWorkspace(store, { projectId: 'default', backend });
+    const server = await startHttpServer({ workspace: store, port: 0, dashboardDirectory: resolve('dist/dashboard') });
     servers.push(server);
-    metadata[backend] = { projectId, credentials, url: server.url };
+    metadata[backend] = { credentials, url: server.url };
   }
   await mkdir('.local', { recursive: true });
   await writeFile('.local/dashboard-e2e.json', JSON.stringify(metadata), { mode: 0o600 });

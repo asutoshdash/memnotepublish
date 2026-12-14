@@ -375,7 +375,7 @@ export async function createCodexRunner(options: CodexRunnerOptions): Promise<Ev
   const candidate = options.candidate ? Candidate.parse(options.candidate) : undefined;
   candidate?.revisions.forEach(validateRevision);
   const current = options.current ? { release: validateRelease(options.current.release), revisions: options.current.revisions.map(validateRevision) } : undefined;
-  if (current && (current.release.manifest.notes.length !== current.revisions.length || current.release.manifest.notes.some(note => !current.revisions.some(revision => revision.revisionId === note.revisionId && revision.content.noteId === note.noteId && revision.content.projectId === current.release.manifest.projectId)))) throw new Error('Current release closure mismatch');
+  if (current && (current.release.manifest.notes.length !== current.revisions.length || current.release.manifest.notes.some(note => !current.revisions.some(revision => revision.revisionId === note.revisionId && revision.content.noteId === note.noteId && (!('projectId' in current.release.manifest) || revision.content.projectId === current.release.manifest.projectId))))) throw new Error('Current release closure mismatch');
   const artifacts = resolve(options.artifactDirectory);
   await mkdir(artifacts, { recursive: true, mode: 0o700 });
   const version = (await execute(executable, ['--version'], tmpdir(), '', 10_000)).trim();

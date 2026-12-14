@@ -38,7 +38,7 @@ export function createRetirementDraft(value: RetirementRequest): DraftRecord {
     throw new Error('Retirement requires a reviewer credential');
   }
   if (!request.principal.projects.includes(request.projectId)) {
-    throw new Error('Retirement project access denied');
+    throw new Error('Retirement installation access denied');
   }
   if (request.baseHead.releaseId === null) {
     throw new Error('Retirement requires an approved active release');
@@ -47,9 +47,9 @@ export function createRetirementDraft(value: RetirementRequest): DraftRecord {
   const release = validateRelease(request.release);
   if (
     release.releaseId !== request.baseHead.releaseId
-    || release.manifest.projectId !== request.projectId
+    || ('projectId' in release.manifest && release.manifest.projectId !== request.projectId)
   ) {
-    throw new Error('Retirement release does not match the active project head');
+    throw new Error('Retirement release does not match the active release');
   }
 
   const revisions = request.revisions.map(validateRevision);
@@ -61,7 +61,7 @@ export function createRetirementDraft(value: RetirementRequest): DraftRecord {
     const revision = byRevision.get(note.revisionId);
     if (
       !revision
-      || revision.content.projectId !== request.projectId
+      || (revision.content.projectId !== undefined && revision.content.projectId !== request.projectId)
       || revision.content.noteId !== note.noteId
     ) {
       throw new Error('Retirement release closure is incomplete or mismatched');
@@ -80,7 +80,6 @@ export function createRetirementDraft(value: RetirementRequest): DraftRecord {
   const candidate = Candidate.parse({
     schemaVersion: 1,
     candidateId: request.candidateId ?? randomUUID(),
-    projectId: request.projectId,
     version: 1,
     baseReleaseId: release.releaseId,
     revisions: revisions.filter((revision) => !retiredNoteIds.includes(revision.content.noteId)),

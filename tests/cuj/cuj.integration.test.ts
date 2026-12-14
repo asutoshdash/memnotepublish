@@ -16,9 +16,9 @@ it.each(['sqlite', 'git'])('%s: continuous synthetic CLI journey verifies gates,
     expect(report.directory).toContain(`/.local/cuj-demo-${backend}-`);
     expect(statSync(report.directory).mode & 0o777).toBe(0o700);
     expect(statSync(summaryPath!).mode & 0o777).toBe(0o600);
-    expect(report.projectId).toBe('cuj_fixture');
     const initialization = JSON.parse(readFileSync(join(report.directory, '01-initialize.json'), 'utf8')).value;
     const fixtureStore = dirname(dirname(initialization.credentials.agent));
+    expect(fixtureStore).toBe(join(report.directory, 'memnote'));
     expect(JSON.parse(readFileSync(join(fixtureStore, 'SYNTHETIC-ONLY.json'), 'utf8')).syntheticOnly).toBe(true);
     expect(report.gates).toMatchObject({ agentPublicationRefused: true, syntheticPublicationRefused: true, firstArtificialIntakePublished: true, secondArtificialIntakePublished: true });
     const first = report.releases.first.releaseId, second = report.releases.second.releaseId;

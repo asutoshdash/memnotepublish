@@ -9,14 +9,14 @@ import { checkHeldOutSources, evaluateMeasurements, runEvaluation, validateEvalu
 import { createResponsesRunner, describeResponsesRunner, taskFingerprint, type ResponsesOutputSchema, type ResponsesTask } from '../adapters/responses/index.js';
 import { serviceCodeDigest } from '../acceptance/fingerprint.js';
 import { publicationFeasibility } from '../evaluation/feasibility.js';
-import { ProjectConfiguration, ProjectEvaluationSpec } from './contracts.js';
-import { readProjectConfiguration } from './onboarding.js';
+import { RepositoryConfiguration, EvaluationSpec, storageIdentity } from './contracts.js';
+import { readRepositoryConfiguration } from './onboarding.js';
 
-export interface PrepareProjectEvaluation { workspace: string; credentialFile: string; candidateId: string; expectedVersion: number; specFile: string; directory: string; simulated?: boolean }
-export interface InspectProjectEvaluation { workspace: string; credentialFile: string; directory: string }
-export interface RunProjectEvaluation extends InspectProjectEvaluation { allowReal?: boolean; confirmBudget?: boolean; confirmInputs?: boolean; transport?: typeof fetch }
+export interface PrepareRepositoryEvaluation { workspace: string; credentialFile: string; candidateId: string; expectedVersion: number; specFile: string; directory: string; simulated?: boolean }
+export interface InspectRepositoryEvaluation { workspace: string; credentialFile: string; directory: string }
+export interface RunRepositoryEvaluation extends InspectRepositoryEvaluation { allowReal?: boolean; confirmBudget?: boolean; confirmInputs?: boolean; transport?: typeof fetch }
 const FileSnapshot = z.strictObject({ path: z.string(), digest: z.string(), content: z.string() });
-const Manifest = z.strictObject({ schemaVersion: z.literal(1), workspace: z.string(), directory: z.string(), configuration: ProjectConfiguration, configDigest: z.string(), specFile: z.string(), spec: ProjectEvaluationSpec, specDigest: z.string(), headCommit: z.string(), files: z.array(FileSnapshot), codeDigest: z.string(), candidate: Candidate, head: ActiveHead, policy: ProjectPolicy, current: z.strictObject({ release: Release, revisions: z.array(Revision) }).nullable(), plan: z.unknown(), modelInputsDigest: z.string(), matrixRequests: z.number().int().positive(), simulated: z.boolean() });
+const Manifest = z.strictObject({ schemaVersion: z.literal(1), workspace: z.string(), directory: z.string(), configuration: RepositoryConfiguration, configDigest: z.string(), specFile: z.string(), spec: EvaluationSpec, specDigest: z.string(), headCommit: z.string(), files: z.array(FileSnapshot), codeDigest: z.string(), candidate: Candidate, head: ActiveHead, policy: ProjectPolicy, current: z.strictObject({ release: Release, revisions: z.array(Revision) }).nullable(), plan: z.unknown(), modelInputsDigest: z.string(), matrixRequests: z.number().int().positive(), simulated: z.boolean() });
 type Frozen = z.infer<typeof Manifest>;
 const limitations = ['Exact flat-JSON questions measure only the chosen tasks; correlated tasks do not establish general engineering benefit.', 'Request count and output-token limits are not a dollar cap; input costs are unknown and measured dollar costs remain unavailable.', 'Only explicitly listed tracked file snapshots and candidate/current memory are sent. Model input consent covers all three.', 'No approval or publication occurs. Synthetic results prove protocol behavior only.'];
 async function json(path: string) { return JSON.parse(await readFile(path, 'utf8')) as unknown; }
@@ -48,7 +48,7 @@ async function boundedText(path: string, limit: number) {
     return text;
   } finally { await file.close(); }
 }
-async function snapshots(config: ProjectConfiguration, spec: ProjectEvaluationSpec, specFile: string, credentialFile: string) {
+async function snapshots(config: RepositoryConfiguration, spec: EvaluationSpec, specFile: string, credentialFile: string) {
   await plainPath(config.repository); const files: z.infer<typeof FileSnapshot>[] = []; let total = 0;
   for (const path of [...new Set(spec.tasks.flatMap(task => task.contextFiles))].sort()) {
     if (isAbsolute(path) || path.includes('\\') || path.split('/').some(part => !part || part === '.' || part === '..' || /^(?:\.git|\.local|node_modules)$/i.test(part) || /secret|credential|private|transcript|(?:^|[._-])(?:env|keys?|tokens?|id_rsa|id_ed25519)(?:[._-]|$)|\.(?:pem|p12|pfx)$/i.test(part))) throw new Error('Context path is not allowed');
@@ -62,7 +62,7 @@ async function snapshots(config: ProjectConfiguration, spec: ProjectEvaluationSp
   }
   return files;
 }
-function tasksFor(spec: ProjectEvaluationSpec, files: Frozen['files']): ResponsesTask[] {
+function tasksFor(spec: EvaluationSpec, files: Frozen['files']): ResponsesTask[] {
   // Reviewer-only origin metadata must not influence any model-visible input.
   const specDigest = digest({ ...spec, tasks: spec.tasks.map(({ taskOrigin, ...task }) => task) });
   return spec.tasks.map(item => ({ taskId: item.taskId, taskOrigin: item.taskOrigin, prompt: canonicalJson({ task: item.prompt, evaluationSpecDigest: specDigest, contextFiles: item.contextFiles.map(path => { const file = files.find(file => file.path === path); if (!file) throw new Error('Frozen context file missing'); return { path: file.path, content: file.content }; }) }), grade(answer) {
@@ -70,7 +70,7 @@ function tasksFor(spec: ProjectEvaluationSpec, files: Frozen['files']): Response
     return { quality: correct ? 1 : 0, criticalFailures: !correct && item.critical ? 1 : 0 };
   } }));
 }
-function schemas(spec: ProjectEvaluationSpec): Record<string, ResponsesOutputSchema> {
+function schemas(spec: EvaluationSpec): Record<string, ResponsesOutputSchema> {
   return Object.fromEntries(spec.tasks.map(task => {
     const fields = Object.keys(task.expected).sort();
     const properties = Object.fromEntries(fields.map((field): [string, ResponsesOutputSchema['properties'][string]] =>
@@ -95,24 +95,24 @@ async function reviewer(workspace: string, credentialFile: string) {
   const credential = (await boundedText(credentialFile, 1024)).trim(); const app = await openWorkspace(workspace);
   try {
     const status = await app.execute(credential, { command: 'status' }) as { principal: { role: string }; head: z.infer<typeof ActiveHead>; policy: z.infer<typeof ProjectPolicy>; projectId: string };
-    if (status.principal.role !== 'reviewer') throw new Error('Project evaluation requires a reviewer credential');
+    if (status.principal.role !== 'reviewer') throw new Error('Evaluation requires a reviewer credential');
     return { app, credential, status };
   } catch (error) { await app.close(); throw error; }
 }
-async function readFrozen(input: Pick<InspectProjectEvaluation, 'directory' | 'workspace'>) {
+async function readFrozen(input: Pick<InspectRepositoryEvaluation, 'directory' | 'workspace'>) {
   await plainPath(input.directory);
   const envelope = z.object({ digest: z.string(), payload: Manifest }).parse(await json(join(input.directory, 'frozen.json')));
   const m = envelope.payload;
-  if (digest(m) !== envelope.digest || m.directory !== resolve(input.directory) || m.workspace !== resolve(input.workspace)) throw new Error('Frozen project evaluation integrity mismatch');
+  if (digest(m) !== envelope.digest || m.directory !== resolve(input.directory) || m.workspace !== resolve(input.workspace)) throw new Error('Frozen evaluation integrity mismatch');
   validateEvaluationPlan(m.plan); m.current?.revisions.forEach(validateRevision); if (m.current) validateRelease(m.current.release);
   if (digest(modelInputs(m)) !== m.modelInputsDigest || digest(await json(join(input.directory, 'model-inputs.json'))) !== m.modelInputsDigest) throw new Error('Frozen model inputs changed');
   return m;
 }
-async function checkLive(m: Frozen, input: InspectProjectEvaluation, access: Awaited<ReturnType<typeof reviewer>>) {
+async function checkLive(m: Frozen, input: InspectRepositoryEvaluation, access: Awaited<ReturnType<typeof reviewer>>) {
   checkHeldOutSources(m.candidate, m.spec.tasks, m.current?.revisions);
-  const configuration = await readProjectConfiguration(input.workspace);
-  const spec = ProjectEvaluationSpec.parse(JSON.parse(await boundedText(m.specFile, 1024 * 1024)));
-  if (digest(configuration) !== m.configDigest || digest(spec) !== m.specDigest || digest(m.spec) !== m.specDigest || await serviceCodeDigest() !== m.codeDigest || git(configuration.repository, ['rev-parse', 'HEAD']) !== m.headCommit) throw new Error('Frozen project source, configuration, specification or implementation changed');
+  const configuration = await readRepositoryConfiguration(input.workspace);
+  const spec = EvaluationSpec.parse(JSON.parse(await boundedText(m.specFile, 1024 * 1024)));
+  if (digest(configuration) !== m.configDigest || digest(spec) !== m.specDigest || digest(m.spec) !== m.specDigest || await serviceCodeDigest() !== m.codeDigest || git(configuration.repository, ['rev-parse', 'HEAD']) !== m.headCommit) throw new Error('Frozen repository source, configuration, specification or implementation changed');
   if (canonicalJson(await snapshots(configuration, spec, m.specFile, input.credentialFile)) !== canonicalJson(m.files)) throw new Error('Frozen context files changed');
   const status = await access.app.execute(access.credential, { command: 'status' }) as typeof access.status;
   const draft = await access.app.execute(access.credential, { command: 'draft.show', candidateId: m.candidate.candidateId }) as DraftRecord;
@@ -165,13 +165,13 @@ async function checkedCache(m: Frozen) {
   }
   return cached;
 }
-export async function prepareProjectEvaluation(raw: PrepareProjectEvaluation) {
+export async function prepareRepositoryEvaluation(raw: PrepareRepositoryEvaluation) {
   const input = structuredClone(raw); const workspace = resolve(input.workspace); const directory = resolve(input.directory);
   const access = await reviewer(workspace, input.credentialFile);
   try {
-    const configuration = await readProjectConfiguration(workspace);
-    if (configuration.projectId !== access.status.projectId) throw new Error('Project configuration mismatch');
-    const specFile = resolve(input.specFile); const spec = ProjectEvaluationSpec.parse(JSON.parse(await boundedText(specFile, 1024 * 1024)));
+    const configuration = await readRepositoryConfiguration(workspace);
+    if (storageIdentity(configuration) !== access.status.projectId) throw new Error('Repository configuration mismatch');
+    const specFile = resolve(input.specFile); const spec = EvaluationSpec.parse(JSON.parse(await boundedText(specFile, 1024 * 1024)));
     const candidate = (await access.app.execute(access.credential, { command: 'draft.show', candidateId: input.candidateId }) as DraftRecord);
     if (candidate.candidate.version !== input.expectedVersion || !['draft', 'evaluated'].includes(candidate.status) || canonicalJson(candidate.baseHead) !== canonicalJson(access.status.head)) throw new Error('Candidate version, state or base head changed');
     const files = await snapshots(configuration, spec, specFile, input.credentialFile);
@@ -179,7 +179,7 @@ export async function prepareProjectEvaluation(raw: PrepareProjectEvaluation) {
     checkHeldOutSources(candidate.candidate, spec.tasks, current?.revisions);
     const matrixRequests = spec.tasks.length * access.status.policy.repeatsPerTask * (current ? 3 : 2);
     if (matrixRequests > spec.maxRequests || matrixRequests > 80) throw new Error('Request budget is smaller than the frozen evaluation matrix');
-    if (spec.tasks.length < access.status.policy.minimumTasks) throw new Error('Evaluation suite does not meet project minimum task count');
+    if (spec.tasks.length < access.status.policy.minimumTasks) throw new Error('Evaluation suite does not meet policy minimum task count');
     const frozenAt = new Date().toISOString(); const base = { spec, files, candidate: candidate.candidate, current, simulated: input.simulated ?? false };
     const runner = describeResponsesRunner(runnerOptions(base)); const inputs = modelInputs(base);
     if (canonicalJson(inputs).includes(access.credential)) throw new Error('Reviewer credential must not appear in model inputs');
@@ -196,8 +196,8 @@ export async function prepareProjectEvaluation(raw: PrepareProjectEvaluation) {
     return { directory, feasibility: publicationFeasibility(spec.tasks.length, plan.policy, current !== null), candidateId: input.candidateId, planDigest: plan.planDigest, modelInputs: join(directory, 'model-inputs.json'), matrixRequests, simulated: base.simulated, modelCalls: 0, limitations, nextSteps: ['Review model-inputs.json, candidate/current memory and request/output-token limits.', 'Run only after explicitly confirming execution, budget and all model inputs.'] };
   } finally { await access.app.close(); }
 }
-/** Replay a completed project evaluation after the release head and source tree have moved. */
-export async function readPublicationEvidence(input: Pick<InspectProjectEvaluation, 'directory' | 'workspace'>) {
+/** Replay a completed evaluation after the release head and source tree have moved. */
+export async function readPublicationEvidence(input: Pick<InspectRepositoryEvaluation, 'directory' | 'workspace'>) {
   const frozen = await readFrozen(input);
   const plan = validateEvaluationPlan(frozen.plan);
   if (frozen.simulated || plan.simulated) throw new Error('Publication verification requires a real Responses evaluation');
@@ -205,13 +205,13 @@ export async function readPublicationEvidence(input: Pick<InspectProjectEvaluati
   const { candidate, current, configuration, files, head, spec, policy } = frozen;
   checkHeldOutSources(candidate, spec.tasks, current?.revisions);
   const currentId = current?.release.releaseId ?? null;
-  if (configuration.workspace !== frozen.workspace || configuration.projectId !== candidate.projectId
+  if (configuration.workspace !== frozen.workspace || (candidate.projectId !== undefined && storageIdentity(configuration) !== candidate.projectId)
       || digest(configuration) !== frozen.configDigest || digest(spec) !== frozen.specDigest
       || files.some(file => digest(file.content) !== file.digest)
       || head.releaseId !== currentId || candidate.baseReleaseId !== currentId) {
-    throw new Error('Frozen project or baseline differs from the evaluation inputs');
+    throw new Error('Frozen repository or baseline differs from the evaluation inputs');
   }
-  if (current && (current.release.manifest.projectId !== candidate.projectId ||
+  if (current && (('projectId' in current.release.manifest && current.release.manifest.projectId !== storageIdentity(configuration)) ||
       canonicalJson(current.release.manifest.notes) !== canonicalJson(current.revisions.map(r => ({ noteId: r.content.noteId, revisionId: r.revisionId }))))) {
     throw new Error('Frozen baseline revisions differ from the release manifest');
   }
@@ -237,14 +237,14 @@ export async function readPublicationEvidence(input: Pick<InspectProjectEvaluati
   return { candidate, plan, report };
 }
 
-export async function inspectProjectEvaluation(raw: InspectProjectEvaluation, includeInputs = false) {
+export async function inspectRepositoryEvaluation(raw: InspectRepositoryEvaluation, includeInputs = false) {
   const input = structuredClone(raw); const access = await reviewer(resolve(input.workspace), input.credentialFile);
   try {
     const m = await readFrozen(input); const state = await json(join(m.directory, 'state.json'));
-    return { directory: m.directory, feasibility: publicationFeasibility(m.spec.tasks.length, m.policy, m.current !== null), candidate: m.candidate, currentReleaseId: m.current?.release.releaseId ?? null, plan: m.plan, state, matrixRequests: m.matrixRequests, simulated: m.simulated, modelInputs: includeInputs ? modelInputs(m) : join(m.directory, 'model-inputs.json'), limitations, nextSteps: ['Review the evidence and unchanged project policy. Insufficient or inconclusive evidence retains current memory.', 'Any approval and publication require separate explicit reviewer actions.'] };
+    return { directory: m.directory, feasibility: publicationFeasibility(m.spec.tasks.length, m.policy, m.current !== null), candidate: m.candidate, currentReleaseId: m.current?.release.releaseId ?? null, plan: m.plan, state, matrixRequests: m.matrixRequests, simulated: m.simulated, modelInputs: includeInputs ? modelInputs(m) : join(m.directory, 'model-inputs.json'), limitations, nextSteps: ['Review the evidence and unchanged publication policy. Insufficient or inconclusive evidence retains current memory.', 'An eligible report enables an explicit publish request.'] };
   } finally { await access.app.close(); }
 }
-export async function runProjectEvaluation(raw: RunProjectEvaluation) {
+export async function runRepositoryEvaluation(raw: RunRepositoryEvaluation) {
   const { transport, ...plain } = raw; const input = { ...structuredClone(plain), ...(transport ? { transport } : {}) };
   await plainPath(input.directory); const lock = await open(join(input.directory, 'run.lock'), 'wx', 0o600);
   try {
@@ -273,14 +273,14 @@ export async function runProjectEvaluation(raw: RunProjectEvaluation) {
             if (state.attemptedRequests >= m.spec.maxRequests) throw new Error('Frozen request budget exhausted');
             await save(cell, { invocation, status: 'attempted' }, true); state.attemptedRequests++; await save(join(m.directory, 'state.json'), state);
             const measurement = Measurement.parse(await runner.run(invocation, signal)); await save(cell, { invocation, measurement }); return measurement;
-          } catch { controller.abort(); throw new Error('Project evaluation cell failed; no retry'); }
+          } catch { controller.abort(); throw new Error('Evaluation cell failed; no retry'); }
         } }, { maxInvocations: m.spec.maxRequests, timeoutMs: 65000, signal: controller.signal });
         await checkLive(m, input, access);
-        const report = await access.app.execute(access.credential, { command: 'evaluation.record', candidateId: m.candidate.candidateId, expectedVersion: m.candidate.version, planDigest: plan.planDigest, measurements: result.report.measurements, attestation: m.simulated ? 'Synthetic project evaluation validates protocol only; no real model benefit.' : 'Recorded by the Responses API project runner against the frozen source, explicit input snapshots, candidate/current memory and exact provider-reported model. Dollar cost was not measured.' });
+        const report = await access.app.execute(access.credential, { command: 'evaluation.record', candidateId: m.candidate.candidateId, expectedVersion: m.candidate.version, planDigest: plan.planDigest, measurements: result.report.measurements, attestation: m.simulated ? 'Synthetic evaluation validates protocol only; no real model benefit.' : 'Recorded by the Responses API runner against the frozen source, explicit input snapshots, candidate/current memory and exact provider-reported model. Dollar cost was not measured.' });
         state.status = result.failures.length ? 'failed' : 'complete'; state.report = report; state.failures = result.failures;
         await save(join(m.directory, 'state.json'), state);
       } finally { clearTimeout(timeout); }
     } finally { await access.app.close(); }
   } finally { await lock.close(); await unlink(join(input.directory, 'run.lock')); }
-  return inspectProjectEvaluation({ workspace: input.workspace, credentialFile: input.credentialFile, directory: input.directory });
+  return inspectRepositoryEvaluation({ workspace: input.workspace, credentialFile: input.credentialFile, directory: input.directory });
 }

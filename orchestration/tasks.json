@@ -2727,15 +2727,17 @@
       "acceptance": [
         "Open directly into review and remove browser sign-in gates"
       ],
-      "status": "review",
+      "status": "done",
       "workspace": "/home/asutosh/workspace/memnotepublish",
       "started_at": "2026-12-10T11:18:05.786355+00:00",
       "base_revision": "70867cc3fad1dd48780ca1232d95dc5ab7618dab",
       "attempt": 1,
       "evidence": [
         "Implementation frozen for integrated checks.",
-        "Aligned the working tree with the revised direct publication specification."
-      ]
+        "Aligned the working tree with the revised direct publication specification.",
+        "Integrated in 837b84c. W84 records independent review and W87 records successful combined verification for this revision."
+      ],
+      "verified_revision": "837b84c79a08993f62a5207da696ae1c4eefad0f"
     },
     {
       "id": "W84",
@@ -2850,6 +2852,90 @@
       "attempt": 1,
       "evidence": [
         "Working tree passed npm run verify: typecheck and both builds, 15 orchestration checks, 130 unit tests, 258 integration tests and 10 browser tests. SQLite and Git exercised managed project selection and publication."
+      ]
+    },
+    {
+      "id": "W88",
+      "milestone": 1,
+      "role": "dashboard",
+      "owner": "/root/ui",
+      "title": "Limit dashboard to the publisher specification",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/dashboard/main.tsx",
+        "src/dashboard/hr-runs.tsx",
+        "src/dashboard/style.css"
+      ],
+      "acceptance": [
+        "Retain the publication queue, evidence, release verification and rollback. Remove downstream agents, traces and redundant overview content."
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-14T09:12:24.669Z",
+      "base_revision": "837b84c79a08993f62a5207da696ae1c4eefad0f",
+      "attempt": 1,
+      "evidence": [
+        "Dashboard specialist passed typecheck and production dashboard build.",
+        "Uncommitted working tree passed npm run verify: 15 orchestration checks, 130 unit, 258 integration and 7 browser tests, including publication and rollback on both backends."
+      ]
+    },
+    {
+      "id": "W89",
+      "milestone": 1,
+      "role": "reviewer",
+      "owner": "/root/check",
+      "title": "Review publisher dashboard cleanup",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [],
+      "acceptance": [
+        "Review retained publication workflows and out-of-scope UI removal."
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-14T09:16:45.939Z",
+      "base_revision": "837b84c79a08993f62a5207da696ae1c4eefad0f",
+      "attempt": 1,
+      "evidence": [
+        "Independent review found no functional regression. Restored both requested browser assertions before Playwright ran. Live preview confirmed queue, active release and three navigation items."
+      ],
+      "read_paths": [
+        "src/dashboard",
+        "tests/dashboard",
+        "docs/product-spec.md",
+        "README.md"
+      ],
+      "review_targets": [
+        "W88"
+      ]
+    },
+    {
+      "id": "W90",
+      "milestone": 1,
+      "role": "orchestrator",
+      "owner": "/root",
+      "title": "Open one release history per installation and consume a verified release by ID",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/publisher/",
+        "tests/publisher/"
+      ],
+      "acceptance": [
+        "Open each prior history independently with its credentials and exact receipts. Publish and consume new releases without a named selector."
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-14T10:16:56.742Z",
+      "base_revision": "837b84c79a08993f62a5207da696ae1c4eefad0f",
+      "attempt": 1,
+      "evidence": [
+        "Dashboard, command, documentation, and storage specialists integrated in shared checkout. New manifest version 3; prior release records retain their original canonical bytes.",
+        "Uncommitted integrated working tree passed npm run verify: 15 orchestration checks, 131 unit tests, 262 integration tests, 7 Chromium tests. Checked the default dashboard on loopback."
       ]
     }
   ]

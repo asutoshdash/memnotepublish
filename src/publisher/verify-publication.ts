@@ -23,7 +23,7 @@ function readRecord(db: Database.Database, sql: string, id: string) {
   return JSON.parse(row) as unknown;
 }
 
-export async function verifyProjectPublication(input: VerifyPublication) {
+export async function verifyPublication(input: VerifyPublication) {
   const releaseId = Digest.parse(input.releaseId);
   const db = new Database(join(input.workspace, 'application.sqlite'), { readonly: true, fileMustExist: true });
   try {
@@ -35,7 +35,7 @@ export async function verifyProjectPublication(input: VerifyPublication) {
     try {
       evidence = await readPublicationEvidence(input);
     } catch {
-      throw new DomainError('evidence-insufficient', 'Verification requires a complete, eligible, internally consistent evaluation record for this project.');
+      throw new DomainError('evidence-insufficient', 'Verification requires a complete, eligible, internally consistent evaluation record for this installation.');
     }
     const { candidate, plan, report } = evidence;
     const candidateDigest = digest(candidate);
@@ -72,9 +72,9 @@ export async function verifyProjectPublication(input: VerifyPublication) {
           'The release evaluation binding differs from the eligible report.');
       }
       const receipt = draft.receipt;
-      check(release.releaseId === releaseId && receipt.releaseId === releaseId && receipt.projectId === config.projectId
-        && candidate.projectId === config.projectId && receipt.backend === config.backend && receipt.generation === draft.baseHead.generation + 1,
-      'The receipt does not identify this release in this project.');
+      check(release.releaseId === releaseId && receipt.releaseId === releaseId && (receipt.projectId === undefined || receipt.projectId === config.projectId)
+        && (candidate.projectId === undefined || candidate.projectId === config.projectId) && receipt.backend === config.backend && receipt.generation === draft.baseHead.generation + 1,
+      'The receipt does not identify this release in this installation.');
       const operation = db.prepare("SELECT body,receipt FROM operations WHERE id=? AND kind='publish'").get(receipt.requestId) as {body: string; receipt: string | null} | undefined;
       check(!!operation?.receipt && digest(JSON.parse(operation.receipt)) === digest(receipt), 'The completed publication receipt is missing or inconsistent.');
       const intent = JSON.parse(operation.body);
@@ -84,18 +84,18 @@ export async function verifyProjectPublication(input: VerifyPublication) {
         && manifest.parentReleaseId === candidate.baseReleaseId && digest(request.release) === digest(release)
         && digest(request.revisions) === digest(candidate.revisions), 'The saved publication request differs from the evaluated candidate.');
       const publisher = Id.parse(intent.binding.reviewer);
-      if (manifest.schemaVersion === 2) {
+      if (manifest.schemaVersion !== 1) {
         const event = db.prepare("SELECT 1 FROM audit WHERE json_extract(body,'$.command')='publish' AND json_extract(body,'$.subject')=? AND json_extract(body,'$.detail')=? LIMIT 1")
           .get(publisher, canonicalJson(receipt));
         check(!!event, 'The publication event differs from the saved publisher and receipt.');
       }
       return { receipt, release, publisher, legacyApproval };
     })();
-    const bundle = await readPublishedBundle(input.workspace, publication.receipt);
+    const bundle = await readPublishedBundle(input.workspace, publication.receipt, config.projectId);
     check(digest(bundle.release) === digest(publication.release) && digest(bundle.revisions) === digest(candidate.revisions),
       'Authoritative storage differs from the published release or revisions.');
     return {
-      verified: true, projectId: config.projectId, backend: config.backend, receipt: publication.receipt,
+      verified: true, backend: config.backend, receipt: publication.receipt,
       candidateId: candidate.candidateId, version: candidate.version, candidateDigest, planDigest: plan.planDigest,
       evaluationDigest, measurements: report.measurements.length, publishedBy: publication.publisher,
       publishedAt: publication.receipt.committedAt, ...publication.legacyApproval, notes: publication.release.manifest.notes,

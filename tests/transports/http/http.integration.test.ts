@@ -43,10 +43,12 @@ function call(url: string, token: string, body: unknown = { command: 'status' },
 }
 
 for (const backend of ['sqlite', 'git'] as const) describe(`${backend} HTTP boundary`, () => {
-  it('authenticates each request, isolates projects and keeps publication human-gated', async () => {
+  it('authenticates each request, isolates installations and keeps publication human-gated', async () => {
     const { server, agent, reviewer } = await setup(backend);
     expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-    expect((await call(server.url, agent)).body).toMatchObject({ ok: true, value: { projectId: 'project_1', principal: { role: 'agent' } } });
+    const status = (await call(server.url, agent)).body;
+    expect(status).toMatchObject({ ok: true, value: { principal: { role: 'agent' } } });
+    expect(status.value).not.toHaveProperty('projectId');
     const other = await setup(backend);
     expect((await call(server.url, other.agent)).status).toBe(401);
     expect((await call(server.url, agent, { command: 'draft.submit', content: { ...payload.content, projectId: 'other' } })).status).toBe(403);

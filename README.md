@@ -2,33 +2,50 @@
 
 AI agents often lose useful corrections when a session ends, rediscover established knowledge, or repeat an earlier mistake. Saving every transcript does not solve that problem: a future agent still cannot tell which lesson is correct, where it applies, or whether following it actually helps.
 
-Memnote publishes lessons from agent runs as **immutable, versioned notes**. Each note carries its source and conditions of use. Publication is complete when the release ID resolves to the exact note revisions in the evaluated candidate. Each user or calling service decides how to use those notes. [Product specification](docs/product-spec.md)
+Memnote publishes lessons grounded in agent sessions as **immutable, versioned notes**. Each note carries its source and conditions of use. Publication is complete when the release ID resolves to the exact note revisions in the evaluated candidate. Each user or calling service decides how to use those notes. [Product specification](docs/product-spec.md)
 
 ## How notes are published
 
-The diagrams show the target workflow. An eligible evaluation makes a candidate ready to publish. Publication starts only when a caller requests it.
+The diagrams show the target workflow. An eligible evaluation makes a candidate ready to publish. A reviewer explicitly requests publication.
 
 ```mermaid
 flowchart TD
-    run["Record the task, actual reply and outcome"] --> lesson{"A lesson worth saving?"}
-    lesson -->|No| finish["Finish the run"]
-    lesson -->|Yes| draft["Return a candidate ID and version for the source-linked draft"]
-    draft --> evaluate["Evaluate this version on frozen held-out tasks"]
-    evaluate --> gate{"Does the report meet project policy?"}
-    gate -->|No| hold["Record the reasons and keep the current release"]
-    gate -->|Yes| ready["Candidate ready to publish"]
-    ready -->|Edit| draft
-    ready -->|Explicit publish request| publish["Recheck the version and eligibility, then publish"]
-    publish --> receipt["Return the release ID in the publication receipt after storage confirms"]
-    receipt --> verify["Read by release ID and verify the exact note revisions"]
+    live["Selected turns in an ongoing agent session"] --> source["Identify the session evidence available now"]
+    file["Saved session artifact, such as a Markdown transcript"] --> source
+    source --> writer["Original agent or a separate drafting model reads the evidence"]
+    writer --> lesson{"Any supported lessons?"}
+    lesson -->|None| finish["Finish without creating a note"]
+    lesson -->|One or more| propose["Cite the passage and record source agent and drafting author"]
+    propose --> draft["Accept each draft to create its note and first revision"]
+    draft --> evaluate["Evaluate the exact candidate version"]
+    evaluate --> gate{"Does the report meet publication policy?"}
+    gate -->|No| hold["Record the reasons and keep the active release"]
+    gate -->|Yes| ready["Reviewer inspects the eligible candidate"]
+    ready -->|Edit| revise["Create a revision and invalidate prior evaluation"]
+    revise --> evaluate
+    ready -->|Publish| publish["Recheck the version and eligibility, then store the release"]
+    publish --> receipt["Return the receipt after storage confirms"]
+    receipt --> verify["Verify exact notes and citations by release ID"]
 ```
 
-1. **Capture a lesson.** Keep the source run, observed outcome, scope, prerequisites and exceptions with the draft. A run can finish without producing a note.
+1. **Draft from a session.** Give the original agent or a separate model the relevant turns or transcript passage. Save a supported lesson with its citation, scope, prerequisites and exceptions. The note is created when Memnote accepts the draft.
 2. **Evaluate the candidate.** Freeze the candidate version, held-out tasks, grading rules, policy and agent configuration. An edit creates a new version that needs its own evaluation.
 3. **Request publication.** Identify the eligible candidate version and supply a stable request ID. Memnote checks the evidence and expected active release before writing to SQLite or Git. A configured Git remote must confirm the push.
 4. **Verify the release.** Repeat the same request to recover the original receipt. Use its release ID to compare the manifest and stored revisions with the evaluated snapshot, including provenance and applicability. [Publication acceptance](docs/product-spec.md#publication-acceptance)
 
+## Use a published release
+
+A caller with a release ID and an agent credential can read the evaluated notes from that Memnote installation. On the host, set `AGENT_FILE` to the credential path and `RELEASE_ID` to the ID on the publication receipt.
+
+```sh
+memnote releases bundle --credential-file "$AGENT_FILE" --release "$RELEASE_ID" --json
+```
+
+The bundle includes the manifest and each note’s exact text, sources and conditions of use. An application can read the same data through the loopback HTTP service or stdio MCP, then decide which notes apply to its task. [HTTP and MCP interfaces](docs/transports.md)
+
 ## What works today
+
+Today, the service accepts prepared drafts and the Codex adapter supports turn-linked capture. Markdown session import, a built-in handoff to a separate drafting model, and mandatory session-source validation are specified work. [Note creation acceptance](docs/product-spec.md#note-creation-acceptance)
 
 The service and dashboard publish an eligible candidate on explicit request and verify its release by ID. Existing releases retain their original identifiers.
 
@@ -39,7 +56,7 @@ The local TypeScript implementation includes:
 - a CLI, loopback HTTP service, agent-only stdio MCP server, and guarded Codex hook adapter;
 - a React review dashboard with SQLite and Git browser acceptance coverage;
 - frozen paired evaluations, a separately gated Responses API runner, and explicit cost/input consent;
-- persistent onboarding for a real Git repository, including project diagnostics and hook proposals.
+- persistent onboarding for a real Git repository, including repository diagnostics and hook proposals.
 
 A live OpenAI Responses API run generated a lesson from a synthetic repository’s passing tests and failing build. Memnote saved the lesson as a SQLite draft, and the reviewer CLI read it back. Evaluation and publication are still pending for this draft. [Sandbox run record](docs/progress.md#current-state)
 
@@ -47,32 +64,23 @@ A live OpenAI Responses API run generated a lesson from a synthetic repository�
 
 Run `npm run demo:library` after `npm ci`. A scripted desk agent handles a renewal request, overlooks a cancelled hold, and records its answer. The reference checker identifies the mistake. The demo saves a draft that links the lesson to that run and its policy revision. Add `-- --backend git` to use Git storage. [Run a task with your own agent](examples/maple-library-desk/README.md)
 
-## Run the HR scheduling sandbox
+## Open the publication dashboard
 
-Start the dashboard and open the printed URL to review the default project’s publication queue. To open a named project, add `--project PROJECT_ID`. If you already have records from an earlier version, register them before starting the dashboard. [Open an existing project](docs/real-project-guide.md#open-a-project-created-with-an-earlier-version)
+Start the dashboard and open the printed URL to review the publication queue. Each instance opens one history. To open a saved history, point `MEMNOTE_HOME` at its original store directory before starting Memnote. [Open an existing history](docs/publisher-guide.md#open-an-existing-history)
 
 ```sh
 npm run dashboard -- --port 43126
 ```
 
-Open **Agents → Runs** in the local dashboard. Choose **Dashboard request** or **Employee onboarding event**, and launch the preset assignment. The scripted demo runs offline. Each run gets its own synthetic calendar. After a booking conflict, watch the next availability check, inspect the booked event, and follow the captured note into Review.
+Select a proposal to inspect its source, evaluate the candidate, and publish an eligible version. Use the receipt to verify the release. [Dashboard walkthrough](docs/dashboard-walkthrough.md)
 
-To use a real OpenAI model with the same tools, start the dashboard for your project with the API key in `OPENAI_API_KEY`:
+## Try Memnote with your own notes
 
-```sh
-npm run build
-npm run dashboard -- --port 43123 --hr-openai
-```
-
-Alternatively, pass `--hr-openai-key-file /path/to/private/key`. Select **OpenAI Responses API** and confirm the task and budget in the dashboard before starting a run. A live session allows up to eight requests, 512 output tokens per request, and 90 seconds in total. The model receives the task and synthetic tool results. Calendar changes stay in the sandbox. Captured notes appear in the publication queue as drafts. Run detail shows the agent’s reply alongside the recorded calendar outcome. A request for more information and a request outside the sandbox’s capabilities have distinct statuses.
-
-## Try Memnote on a real project
-
-The local demo captures a lesson, evaluates a candidate and exercises publication with synthetic evidence. Use a low-risk repository to try the same steps with your own project.
+The local demo captures a lesson, evaluates a candidate and exercises publication with synthetic evidence. Use a low-risk repository to try the same steps with your own notes.
 
 An early exploratory filesystem benchmark showed higher observed correctness with candidate memory (**32/36**, compared with **6/36** without memory) and no new critical regressions. Its conservative task-level interval still included possible quality loss, so this is encouraging early evidence—not proof that memory benefits every task or repository. Memnote keeps uncertain candidates unpublished.
 
-Project backup/restore, credential rotation, and reviewed note retirement are implemented. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
+Backup/restore, credential rotation, and reviewed note retirement are implemented. See [implementation progress](docs/progress.md) and the detailed [acceptance record](docs/acceptance-status.md) for the verified state and limitations.
 
 ## See the whole journey locally
 
@@ -83,34 +91,44 @@ npm ci
 npm run demo:cuj
 ```
 
-Add `-- --backend git` to exercise Git instead of SQLite. The demo runs one isolated journey from capture through review, publication, later delivery, revision, refresh, and rollback. It uses synthetic evidence in an isolated test project, makes no model calls, installs no hooks, and does not prove memory benefit.
+Add `-- --backend git` to exercise Git instead of SQLite. The demo runs one isolated journey from capture through review, publication, later delivery, revision, refresh, and rollback. It uses synthetic evidence in an isolated test installation, makes no model calls, installs no hooks, and does not prove memory benefit.
 
 The sequence below follows one eligible candidate through the specified publication and verification steps.
 
 ```mermaid
 sequenceDiagram
-    participant C as Caller
+    participant A as Source agent session
+    participant D as Drafter (source agent or another model)
     participant M as Memnote
-    participant S as Configured storage (SQLite or Git)
-    C->>M: Submit project lesson with source run and scope
-    M-->>C: Candidate ID and version
-    C->>M: Freeze comparison and record paired results
-    M-->>C: Evaluation report for this version
-    C->>M: Publish candidate ID and version with request ID
-    M->>M: Recheck candidate, report and expected active release
+    participant R as Human reviewer
+    participant S as SQLite or Git
+    alt Ongoing session
+        A-->>D: Selected turns and observed results so far
+    else Saved session artifact
+        R->>D: Provide transcript snapshot and relevant passage
+    end
+    loop For each supported lesson (zero or more)
+        D->>M: Submit wording, citation, authorship and conditions of use
+        M->>M: Validate session source and accept draft
+        M-->>R: Note ID, revision ID, candidate ID and version
+    end
+    Note over R,S: For one accepted candidate
+    R->>M: Freeze comparison and record paired results
+    M-->>R: Report for the exact candidate version
+    R->>M: Request publication with stable request ID
     alt Stale version or ineligible report
-        M-->>C: Return reason and leave release unchanged
-    else Eligible version
+        M-->>R: Return reason and keep active release
+    else Eligible version and current release head
         M->>M: Persist publication intent
         M->>S: Store manifest and exact note revisions
-        S-->>M: Confirm publication including any configured Git push
-        M-->>C: Return receipt with release ID
-        C->>M: Retry identical request with same ID
-        M-->>C: Return original receipt
-        C->>M: Verify release by ID against evaluated snapshot
-        M->>S: Read manifest and note revisions
+        S-->>M: Confirm write and any configured Git push
+        M-->>R: Return receipt with release ID
+        R->>M: Retry identical publication request
+        M-->>R: Return original receipt
+        R->>M: Verify release by ID against evaluated snapshot
+        M->>S: Read manifest and revisions
         S-->>M: Return stored release contents
-        M-->>C: Return comparison result
+        M-->>R: Return comparison result
     end
 ```
 
@@ -125,7 +143,7 @@ For a shorter command-line tour, use `npm run demo:cli`. To see one note pass th
 
 ## Use Memnote with your repository
 
-Start with the [step-by-step tryout guide](docs/real-project-guide.md). Its first path runs `npm run demo:project`, which creates a disposable Git project, initializes SQLite storage, seeds an explicitly synthetic draft and checks, and starts the dashboard. It makes no model calls and publishes nothing. The guide then covers the complete synthetic lifecycle and an optional real-repository workflow.
+Start with the [step-by-step tryout guide](docs/publisher-guide.md). Its first path runs `npm run demo:publisher`, which creates a disposable Git repository, initializes SQLite storage, seeds an explicitly synthetic draft and checks, and starts the dashboard. It makes no model calls and publishes nothing. The guide then covers the complete synthetic lifecycle and an optional real-repository workflow.
 
 The real workflow is intentionally different from the synthetic demos:
 
@@ -134,18 +152,17 @@ npm ci
 npm run build
 npm link
 
-memnote project init --repo /absolute/path/to/my-repo \
-  --project my-repo \
+memnote setup --repo /absolute/path/to/my-repo \
   --backend sqlite \
   --context repository-policy
 
 # Set AGENT_FILE to the agent credential file reported by initialization.
-memnote project doctor --project my-repo --credential-file "$AGENT_FILE"
+memnote doctor --credential-file "$AGENT_FILE"
 ```
 
 Initialization creates separate agent/reviewer/admin credentials, a Codex hook proposal, and an empty evaluation template. It does not scan repository contents, install trusted hooks, make model calls, or publish memory.
 
-Continue in the same [step-by-step guide](docs/real-project-guide.md) to:
+Continue in the same [step-by-step guide](docs/publisher-guide.md) to:
 
 - submit a lesson without hand-writing internal JSON;
 - inspect and explicitly trust proposed Codex hooks;
@@ -186,7 +203,7 @@ npm run test:storage
 npm run test:evaluation
 npm run test:cli
 npm run test:transports
-npm run test:project
+npm run test:publisher
 ```
 
 Read the [testing guide](docs/testing.md) for exact coverage and environment requirements. Architecture-specific details are documented for the [domain](src/domain/README.md), [SQLite backend](src/storage/sqlite/README.md), [Git backend](src/storage/git/README.md), [evaluation engine](src/evaluation/README.md), [Codex adapter](src/adapters/codex/README.md), and [Responses runner](src/adapters/responses/README.md).

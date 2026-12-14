@@ -16,17 +16,17 @@ Before W01 completion, test native import, rollback, FTS5 search, migration/reop
 
 These are product design recommendations derived from PLAN.md, not claims that upstream libraries enforce application policy.
 
-- Every operation takes a project identity. Composite keys and foreign keys must prevent revisions, manifests, credentials and receipts crossing project boundaries.
+- Each running service opens one authoritative history. Credentials, receipts and note revisions belong to that history.
 - `publish` takes a deterministic request ID, exact expected active generation, immutable manifest and revisions, and a reference to the exact reviewed approval/evaluation binding. Its successful receipt includes the release identity and durable backend location; Git locations contain the exact commit OID.
-- `publicationStatus(projectId, requestId)` distinguishes absent, pending, committed, and failed attempts. Persist the request digest. Reusing an ID with different bytes is a conflict; retrying identical content returns its original result, without reactivating a superseded release.
+- `publicationStatus(requestId)` distinguishes absent, pending, committed, and failed attempts. Persist the request digest. Reusing an ID with different bytes is a conflict; retrying identical content returns its original result, without reactivating a superseded release.
 - `readRelease` resolves exact immutable bytes. `getActive` returns a generation plus release ID; use the generation for compare-and-swap, since A → B → A must not make a stale writer valid again.
 - `activateExisting` performs audited rollback with expected generation and reviewer authorization. It never edits the old release. Session pins remain explicit; rollback does not silently rewrite historical traces.
-- `export` emits a versioned portable bundle containing manifests and all referenced revisions. `import` validates identifiers, hashes, referential integrity and project scope before atomic insertion. Importing data does not approve it or silently activate a release.
+- `export` emits a versioned portable bundle containing manifests and all referenced revisions. `import` validates identifiers, hashes, referential integrity and compatibility with the installation before atomic insertion. Importing data does not approve it or silently activate a release.
 - Backup/restore is a separate administrative capability. Rebuildable search indexes are derived state; they are never evidence that a release was approved.
 
 Canonical JSON serialization and SHA-256 content IDs should be specified once in shared code. Manifest hashes exclude their own IDs and the Git commit OID to avoid circular identities. Reject unknown schema versions. Keep timestamps and reviewer/evaluation bindings stable across retries. Distinguish absent values from null in canonicalization.
 
-Storage is an internal capability behind the authenticated domain service. A caller-supplied `role: reviewer` field is not authorization. The service resolves credentials, verifies project access and binds approval to candidate content, policy, suite, configuration and evaluation evidence before storage mutation. SQLite publication should atomically recheck the binding, insert immutable rows, write the receipt/audit and advance the active generation. Unique constraints and explicit byte equality handle duplicate IDs; never use an upsert that can overwrite published content.
+Storage is an internal capability behind the authenticated domain service. A caller-supplied `role: reviewer` field is not authorization. The service resolves credentials, authorizes the operation and binds approval to candidate content, policy, suite, configuration and evaluation evidence before storage mutation. SQLite publication should atomically recheck the binding, insert immutable rows, write the receipt/audit and advance the active generation. Unique constraints and explicit byte equality handle duplicate IDs; never use an upsert that can overwrite published content.
 
 ## Git publication and recovery
 
@@ -42,7 +42,7 @@ There is no atomic transaction spanning Git and SQLite. Keep a durable publicati
 
 Use the driver's completed backup API for SQLite, not an unlocked copy of the main file while WAL writes are active. SQLite's [online backup documentation](https://sqlite.org/backup.html) describes snapshot copying and contrasts it with unsafe file-copy situations. To restore, stop writers, validate the backup in a separate location, check schema/integrity, then replace the closed store with a recoverable previous copy retained. Reopen and verify the active generation and referenced immutable rows before serving requests.
 
-For Git-backed projects, backup must preserve authoritative objects/refs and operational SQLite data, with a recorded consistent publication boundary; an exported note bundle alone does not preserve drafts, evaluations or audit history. Rebuild search by traversing validated approved manifests and verifying all referenced hashes at exact commits into a replacement index, then switch indexes only after validation. Exclude pending attempts and arbitrary commits. Retirement removes future eligibility; neither rollback nor retirement promises historical erasure from Git or backups.
+For Git-backed installations, backup must preserve authoritative objects/refs and operational SQLite data, with a recorded consistent publication boundary; an exported note bundle alone does not preserve drafts, evaluations or audit history. Rebuild search by traversing validated approved manifests and verifying all referenced hashes at exact commits into a replacement index, then switch indexes only after validation. Exclude pending attempts and arbitrary commits. Retirement removes future eligibility; neither rollback nor retirement promises historical erasure from Git or backups.
 
 ## Root integration result
 

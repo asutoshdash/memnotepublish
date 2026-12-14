@@ -18,7 +18,7 @@ Success means fewer repeated mistakes and less repeated discovery, at acceptable
 
 ### Problem and unmet need
 
-An agent's useful discoveries can remain trapped in the session where they occurred. When later work does not receive that context, the agent may repeat an unsuccessful approach, rediscover a project constraint, or require the human to explain the same decision again. This is the recurring-work problem the selected pilot will measure; its size is a hypothesis until we collect baseline results.
+An agent's useful discoveries can remain trapped in the session where they occurred. When later work does not receive that context, the agent may repeat an unsuccessful approach, rediscover a repository constraint, or require the human to explain the same decision again. This is the recurring-work problem the selected pilot will measure; its size is a hypothesis until we collect baseline results.
 
 Persisting session history alone does not establish which lesson is correct, when it applies, or whether it helps a future task. Teams need a manageable way to turn selected experiences into reviewed knowledge, deliver it to the right task, and correct or withdraw it when evidence changes.
 
@@ -33,7 +33,7 @@ Persisting session history alone does not establish which lesson is correct, whe
 | Need | Memory capability | Evidence of benefit |
 | --- | --- | --- |
 | Avoid repeating known mistakes | Evidence-backed lessons and known pitfalls with applicability boundaries | Lower recurring-mistake rate on later held-out tasks |
-| Preserve continuity between sessions | Persistent, versioned project decisions and validated procedures | Fewer repeated explanations and less rediscovery at comparable quality |
+| Preserve continuity between sessions | Persistent, versioned decisions and validated procedures | Fewer repeated explanations and less rediscovery at comparable quality |
 | Spend context efficiently | Task-relevant retrieval within a token budget | Equal or better correctness with measured total token, tool-call and latency costs |
 | Reuse knowledge across participating agents | Shared API/MCP consumption and portable approved releases | Successful reuse by each validated adapter; no assumed cross-agent transfer |
 | Keep accumulated knowledge trustworthy | Provenance, human review, evaluation, correction, expiry and rollback | Fewer harmful releases, traceable decisions and demonstrated recovery |
@@ -45,7 +45,7 @@ These are intended benefits, not guaranteed savings or accuracy claims. An agent
 
 Provide a provider-independent publishing and consumption workflow in which a human can answer: what was learned, what evidence supports it, where it applies, which release an agent consumed, and whether outcomes improved. Git or SQLite stores approved knowledge; release evaluation and rollback govern its use. Agent capability changes through improved working context, without model-weight training.
 
-The pilot succeeds when held-out recurring work shows improved quality, or comparable quality with lower total effort, within the project's critical-regression and cost limits. Report failed and inconclusive experiments alongside successes. Collect the no-memory and current-memory baselines before claiming improvement.
+The pilot succeeds when held-out recurring work shows improved quality, or comparable quality with lower total effort, within the publication policy’s regression and cost limits. Report failed and inconclusive experiments alongside successes. Collect the no-memory and current-memory baselines before claiming improvement.
 
 ## The learning contract
 
@@ -65,15 +65,17 @@ Preserve provenance and treat retrieved content as reference material. Notes can
 
 ## Product lifecycle
 
-**Capture → propose → consolidate → evaluate → review → publish → consume → observe → correct or retire.**
+**Select session evidence → draft a lesson → save its first revision → evaluate the candidate → human publication → verify the release.** Consumers can read the verified release by ID. Corrections and retirements go through another candidate.
+
+The source can be selected turns in an ongoing agent session or a fixed session artifact such as a Markdown transcript. The original agent or another model may draft zero, one, or several lessons. Each accepted draft cites its source and identifies its drafter. [Note lifecycle](docs/product-spec.md#what-a-note-is-and-how-it-changes)
 
 **Capture and consolidation**
 
 - Accept agent drafts on demand and through guarded Codex end-of-turn hooks.
 - Allow “no durable lesson”; avoid forcing every interaction into memory.
 - During sleep time, examine new evidence and relevant existing memory for duplicates, contradictions, corrections, and reusable guidance.
-- Run after 30 minutes of project inactivity, at most once per project per day, with a 15-minute timeout.
-- Use frozen snapshots, persistent job state, and per-project locking. Disable recursive capture during consolidation.
+- Run after 30 minutes of inactivity, at most once per installation per day, with a 15-minute timeout.
+- Use frozen snapshots, persistent job state, and an installation lock. Disable recursive capture during consolidation.
 - Produce reviewable proposals; never automatically publish or silently resolve conflicting claims.
 
 **Human review**
@@ -86,7 +88,7 @@ Preserve provenance and treat retrieved content as reference material. Notes can
 
 **Consumption and outcomes**
 
-- At startup, provide a compact project index and approved core notes. Retrieve task-specific lessons when the task is known.
+- At startup, provide a compact note index and approved core notes. Retrieve task-specific lessons when the task is known.
 - Pin sessions to an exact memory release; record explicit refreshes.
 - Record notes delivered separately from agent-reported use and experimentally demonstrated benefit.
 - Capture subsequent corrections and failures as evidence for the next improvement cycle.
@@ -103,7 +105,7 @@ Measure:
 - Tokens, tool calls, elapsed time, consolidation expense, and human review effort.
 - Coverage, sample size, and uncertainty.
 
-Before promotion, each project defines critical failures, tolerated quality loss, cost limits, and required evidence. Defaults are zero new critical regressions and zero tolerated quality loss; missing or inconclusive evidence keeps the current release active. First-release evaluation uses the no-memory baseline.
+Before promotion, the publication policy defines critical failures, tolerated quality loss, cost limits, and required evidence. Defaults are zero new critical regressions and zero tolerated quality loss; missing or inconclusive evidence keeps the current release active. First-release evaluation uses the no-memory baseline.
 
 Use three repeats per task initially, report paired task-level confidence intervals, and support additional runs when evidence is insufficient. Never describe statistical non-degradation as proven improvement.
 
@@ -120,7 +122,7 @@ Build a local TypeScript service with SQLite operational storage, a React dashbo
 - **SQLite, default:** immutable note revisions and approved release manifests.
 - **Git:** Markdown notes with structured metadata and versioned release manifests; SQLite supplies a rebuildable index and stores drafts, evaluations, jobs, and audit events.
 
-Choose the backend per project. Keep retrieval and publication contracts identical. Git publication must detect concurrent branch changes, avoid force-pushes, and complete any configured remote push before reporting success. Ordinary commits are not approved releases.
+Choose the backend when initializing the installation. Each running instance opens one release history. Keep retrieval and publication contracts identical. Git publication must detect concurrent branch changes, avoid force-pushes, and complete any configured remote push before reporting success. Ordinary commits are not approved releases.
 
 Provide backup/restore and portable export/import. Distinguish retirement from deletion: retirement prevents future retrieval while preserving history. Full historical erasure, particularly from Git and backups, is a separate administrative operation and is not promised by v1.
 
@@ -139,7 +141,7 @@ Use neutral usefulness without evidence, preserve durable facts without arbitrar
 
 Use accessible tables and forms, keyboard navigation, and explicit empty, error, and insufficient-evidence states.
 
-Administrators configure storage and project policy; reviewers publish; agents submit drafts and consume approved memory. Enforce this separation in API credentials, not only the UI.
+Administrators configure storage and publication policy; reviewers publish; agents submit drafts and consume approved memory. Enforce this separation in API credentials, not only the UI.
 
 ## Publisher delivery and acceptance
 

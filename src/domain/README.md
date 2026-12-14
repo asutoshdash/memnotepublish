@@ -1,10 +1,8 @@
 # Authenticated local memory domain
 
-`initializeWorkspace(home, { projectId, backend, policy? })` provisions a new private
-workspace; it refuses an existing path. `openWorkspace(home)` returns the shared
+`initializeWorkspace` creates a private installation with one release history and refuses an existing path. `openWorkspace(home)` returns the shared
 application used by the CLI. Its `execute(credential, command)` validates the frozen
-command schema, authenticates a random credential digest and enforces role/project
-permissions. Agents can propose/edit and consume; reviewers can record evidence,
+command schema, authenticates a random credential digest and enforces the credential’s role and access to the installation. Agents can propose/edit and consume; reviewers can record evidence,
 review, publish and roll back. Administrator credentials do not publish. Bootstrap
 returns file paths, never credential values. The owner must protect the entire
 workspace and distribute only the intended credential; credentials do not protect
@@ -38,8 +36,7 @@ approval bypass. A known storage conflict can require administrative inspection;
 automatic merge or abandonment of uncertain publication occurs.
 
 Sessions are scoped to credential subject plus session ID. Starting an existing session
-retains its pin; refresh is explicit and traced. Retrieval verifies published project/
-release membership, expiry and applicability before scoring. Applicability v1 requires
+retains its pin; refresh is explicit and traced. Retrieval verifies membership in the pinned release, expiry and applicability before scoring. Applicability v1 requires
 exact scope and prerequisite strings in the supplied context; a matching exception
 excludes a note. It does not claim natural-language applicability inference. Ranking
 uses 50/25/15/10 weights, lexical relevance, verified-source ratio, neutral usefulness

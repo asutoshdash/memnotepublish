@@ -24,9 +24,28 @@ export function safeTransportFailure(error: unknown, requestId: string = randomU
   return transportFailure('storage-unavailable', 'The local operation could not complete', requestId);
 }
 
+function omitStorageScope(value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || !('projectId' in value)) return value;
+  const { projectId: _scope, ...record } = value;
+  return record;
+}
+
+/** Present operational records without exposing internal storage identity. Release bytes remain exact. */
+export function publicCommandResult(command: ApplicationCommand['command'], value: unknown): unknown {
+  switch (command) {
+    case 'trace.list': return Array.isArray(value) ? value.map(omitStorageScope) : value;
+    case 'status': case 'session.pin': case 'retrieve': return omitStorageScope(value);
+    default: return value;
+  }
+}
+
 /** Both network and agent transports delegate to the same authenticated domain. */
 export async function executeTransportCommand<Access>(application: { execute(access: Access, command: ApplicationCommand): Promise<unknown> }, credential: NoInfer<Access>, input: unknown, requestId: string = randomUUID()): Promise<Result<unknown>> {
-  try { return { ok: true, value: await application.execute(credential, ApplicationCommand.parse(input)) }; }
+  try {
+    const command = ApplicationCommand.parse(input);
+    const value = await application.execute(credential, command);
+    return { ok: true, value: publicCommandResult(command.command, value) };
+  }
   catch (error) { return safeTransportFailure(error, requestId); }
 }
 

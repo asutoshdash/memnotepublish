@@ -6,14 +6,13 @@ import { DashboardPairing } from './pairing.js';
 import { DomainError, openWorkspace } from '../domain/index.js';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { managedProjectDirectory } from '../project/location.js';
+import { installationDirectory } from '../publisher/location.js';
 import { startHttpServer } from './index.js';
 import { safeTransportFailure } from '../transports/common.js';
 
 try {
   const { values } = parseArgs({ options: {
     workspace: { type: 'string' },
-    project: { type: 'string' },
     port: { type: 'string', default: '43123' },
     'allow-origin': { type: 'string', multiple: true },
     dashboard: { type: 'string' },
@@ -24,10 +23,9 @@ try {
     help: { type: 'boolean' },
   }, allowPositionals: false, strict: true });
   if (values.help) {
-    process.stdout.write('memnote-http [--project ID] [--port PORT] [--dashboard dist/dashboard] [--allow-origin http://localhost:PORT] [--dashboard-credential-file FILE [--dashboard-windows-confirm]] [--hr-openai | --hr-openai-key-file FILE]\nLoopback only. Dashboard commands use the project reviewer. API commands require a bearer credential. Both require X-Memnote-Request: 1.\n');
+    process.stdout.write('memnote-http [--port PORT] [--dashboard dist/dashboard] [--allow-origin http://localhost:PORT] [--dashboard-credential-file FILE [--dashboard-windows-confirm]] [--hr-openai | --hr-openai-key-file FILE]\nLoopback only. Dashboard commands use the local reviewer. API commands require a bearer credential. Both require X-Memnote-Request: 1.\n');
   } else {
-    if (values.workspace !== undefined && values.project !== undefined) throw new DomainError('invalid-input', 'Choose one project selector');
-    const directory = values.workspace ?? managedProjectDirectory(values.project);
+    const directory = values.workspace ?? installationDirectory();
     if (!/^\d+$/.test(values.port)) throw new Error('Invalid port');
     const keyFile = values['hr-openai-key-file'];
     if (keyFile && values['hr-openai']) throw new Error('Select one OpenAI credential source');
@@ -50,7 +48,7 @@ try {
       browserKey = createHmac('sha256', credential).update(JSON.stringify(['memnote-dashboard-pair-v1', resolve(directory), values.port])).digest();
       pairing = new DashboardPairing(browserKey, credential);
     }
-    const server = await startHttpServer({ ...(values.workspace !== undefined ? { workspace: directory } : values.project !== undefined ? { projectId: values.project } : {}), ...(pairing ? { pairing } : {}), ...(browserKey && values['dashboard-windows-confirm'] ? { windowsEnrollment: new WindowsEnrollment(browserKey) } : {}), ...(key ? { hrOpenAIKey: key } : {}), port: Number(values.port), allowedOrigins: values['allow-origin'] ?? [], ...(values.dashboard ? { dashboardDirectory: values.dashboard } : {}) });
+    const server = await startHttpServer({ ...(values.workspace !== undefined ? { workspace: directory } : {}), ...(pairing ? { pairing } : {}), ...(browserKey && values['dashboard-windows-confirm'] ? { windowsEnrollment: new WindowsEnrollment(browserKey) } : {}), ...(key ? { hrOpenAIKey: key } : {}), port: Number(values.port), allowedOrigins: values['allow-origin'] ?? [], ...(values.dashboard ? { dashboardDirectory: values.dashboard } : {}) });
     let launcher: string | undefined;
     if (browserKey) {
       launcher = join(resolve(directory), 'open-dashboard.html');

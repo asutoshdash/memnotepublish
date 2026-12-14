@@ -34,7 +34,7 @@ Reviewers can inspect both fields alongside the results. A reviewer-attested imp
 
 Start with three repeats per task per condition. Aggregate repeats within each task and report a paired 95% task-level confidence interval. Record correctness, recurring mistakes, newly failing tasks and severity, tokens, tool calls, elapsed time, available monetary cost and human review effort. Mark missing measurements as unavailable. A required missing measurement blocks promotion.
 
-Freeze the project policy before seeing results. Defaults allow zero new critical regressions and zero tolerated quality loss. Report improvement, degradation, no demonstrated change, or insufficient evidence as warranted. Claim the planned benefit only for measured quality improvement or comparable quality with a demonstrated reduction in total effort. An inconclusive or ineligible A leaves the draft unpublished. An inconclusive or ineligible B leaves A active. Retain the evidence for either decision.
+Freeze the publication policy before seeing results. Defaults allow zero new critical regressions and zero tolerated quality loss. Report improvement, degradation, no demonstrated change, or insufficient evidence as warranted. Claim the planned benefit only for measured quality improvement or comparable quality with a demonstrated reduction in total effort. An inconclusive or ineligible A leaves the draft unpublished. An inconclusive or ineligible B leaves A active. Retain the evidence for either decision.
 
 ## Completion record
 

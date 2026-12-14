@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -14,11 +13,11 @@ const { values } = parseArgs({ options: { backend: { type: 'string', default: 's
 assert.ok(['sqlite', 'git'].includes(values.backend), 'Backend must be sqlite or git');
 mkdirSync(join(root, '.local'), { recursive: true });
 const directory = values.directory ? resolve(values.directory) : mkdtempSync(join(root, '.local', `transports-${values.backend}-`));
-const projectId = 'transport-demo-' + randomUUID();
+process.env.MEMNOTE_HOME = join(directory, 'memnote');
 const examples = join(directory, 'examples');
 const cliEntry = join(root, 'dist/cli/main.js');
 function cli(args, credential) {
-  const child = spawnSync(process.execPath, [cliEntry, ...args, '--project', projectId, '--json', ...(credential ? ['--credential-file', credential] : [])], { encoding: 'utf8', timeout: 30000 });
+  const child = spawnSync(process.execPath, [cliEntry, ...args, '--json', ...(credential ? ['--credential-file', credential] : [])], { encoding: 'utf8', timeout: 30000 });
   if (child.error) throw child.error;
   assert.equal(child.status, 0, `CLI failed: ${child.stderr}`);
   const result = JSON.parse(child.stdout);
@@ -37,7 +36,7 @@ try {
   const draft = cli(['draft', 'add', '--file', join(examples, 'note.json')], init.credentials.agent);
   const candidateId = draft.candidate.candidateId;
   show('1. Note submitted through CLI', note);
-  server = await startHttpServer({ projectId, port: 0 });
+  server = await startHttpServer({ port: 0 });
   const agentToken = readFileSync(init.credentials.agent, 'utf8').trim();
   const reviewerToken = readFileSync(init.credentials.reviewer, 'utf8').trim();
   async function http(command, token = agentToken) {
@@ -56,8 +55,8 @@ try {
   assert.equal(denied.result.error.code, 'forbidden');
   show('Agent approval denied over HTTP', denied.result);
 
-  const storageEnv = Object.fromEntries(['XDG_DATA_HOME', 'LOCALAPPDATA'].filter(key => process.env[key]).map(key => [key, process.env[key]]));
-  transport = new StdioClientTransport({ env: storageEnv, command: process.execPath, args: [join(root, 'dist/mcp/main.js'), '--project', projectId, '--credential-file', init.credentials.agent], stderr: 'pipe' });
+  const storageEnv = { MEMNOTE_HOME: process.env.MEMNOTE_HOME };
+  transport = new StdioClientTransport({ env: storageEnv, command: process.execPath, args: [join(root, 'dist/mcp/main.js'), '--credential-file', init.credentials.agent], stderr: 'pipe' });
   // Drain diagnostics without printing private paths or credentials.
   transport.stderr?.on('data', () => {});
   client = new Client({ name: 'memnote-walkthrough', version: '0.1.0' });
@@ -79,9 +78,9 @@ try {
   show('5. Publication blocked without qualifying evidence', blocked.result);
   const status = cli(['status'], init.credentials.agent);
   assert.equal(status.head.releaseId, null);
-  console.log(`\nWalkthrough passed. Project: ${projectId}`);
+  console.log(`\nWalkthrough passed. Memnote data: ${process.env.MEMNOTE_HOME}`);
   console.log(`Candidate: ${candidateId}; version: 2; no release published.`);
-  console.log('Inspect using memnote draft show with the candidate above, --project and --credential-file.');
+  console.log('Inspect using memnote draft show with the candidate and credential file above with MEMNOTE_HOME set to the directory shown.');
   console.log(`Reviewer credential file: ${init.credentials.reviewer}`);
 } finally {
   await client?.close();
