@@ -1,8 +1,8 @@
-# Memnote — trusted memory for AI agents
+# MemnotePublish — publish versioned notes from AI agent sessions
 
 AI agents often lose useful corrections when a session ends, rediscover established knowledge, or repeat an earlier mistake. Saving every transcript does not solve that problem: a future agent still cannot tell which lesson is correct, where it applies, or whether following it actually helps.
 
-Memnote publishes lessons grounded in agent sessions as **immutable, versioned notes**. Each note carries its source and conditions of use. Publication is complete when the release ID resolves to the exact note revisions in the evaluated candidate. Each user or calling service decides how to use those notes. [Product specification](docs/product-spec.md)
+MemnotePublish publishes lessons grounded in agent sessions as **immutable, versioned notes**. Each note carries its source and conditions of use. Publication is complete when the release ID resolves to the exact note revisions in the evaluated candidate. Each user or calling service decides how to use those notes. [Product specification](docs/product-spec.md)
 
 ## How notes are published
 
