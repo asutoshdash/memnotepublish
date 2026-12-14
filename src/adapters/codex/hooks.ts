@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { z } from 'zod';
-import { Id, canonicalJson, digest } from '../../contracts/index.js';
+import { Id, DraftingAgent, canonicalJson, digest, captureSessionSource } from '../../contracts/index.js';
 import { publicCommandResult } from '../../transports/common.js';
 import { DomainError, openWorkspace } from '../../domain/index.js';
 
@@ -81,15 +81,19 @@ export async function handleHook(options: HookOptions, input: unknown): Promise<
     const inserted = db.prepare('INSERT OR IGNORE INTO events VALUES (?,?,?,?,?)').run(subject, event.session_id, 'Stop', event.turn_id, '{}');
     if (!inserted.changes) return {};
     const captureCommand = [process.execPath, fileURLToPath(new URL('./main.js', import.meta.url)), 'capture', ...hookConnectionArgs(options), '--session', event.session_id, '--turn', event.turn_id, '--note', '/absolute/path/to/note.json'].map(quote).join(' ');
-    return { decision: 'block', reason: `Consider whether this turn produced a durable, evidence-backed lesson. If not, finish without a note. If yes, submit one draft with ${captureCommand}. Replace the note path placeholder with your note JSON file; use only the configured agent credential. Preserve provenance and applicability; do not publish. This is the only drafting continuation for this turn.` };
+    return { decision: 'block', reason: `Consider whether this turn produced a durable, evidence-backed lesson. If not, finish without a note. If yes, submit one draft with ${captureCommand}. Use a JSON file with content (the proposed note), passage (a verbatim excerpt from this turn), and drafter ({kind: "agent" or "model", name: the drafting identity}). Replace the note path placeholder; use only the configured agent credential. Preserve provenance and applicability; do not publish. This is the only drafting continuation for this turn.` };
   } finally { db?.close(); await application.close(); }
 }
+
+const CaptureFile = z.strictObject({
+  content: DraftContent, passage: z.string().min(1), drafter: DraftingAgent,
+  sourceAgent: z.string().min(1).optional(),
+});
 
 /** Reserve before submit: interruption can lose a capture, but cannot automatically duplicate it. */
 export async function captureNote(options: HookOptions, sessionId: string, turnId: string, value: unknown): Promise<unknown> {
   if (disabled(options)) throw new DomainError('forbidden', 'Capture is disabled for this job');
   Id.parse(sessionId); Id.parse(turnId);
-  const input = DraftContent.parse(value);
   const { application, token, status } = await authenticated(options);
   let db: Database.Database | undefined;
   try {
@@ -98,14 +102,19 @@ export async function captureNote(options: HookOptions, sessionId: string, turnI
     const saved = db.prepare('SELECT body FROM events WHERE subject=? AND session=? AND event=? AND turn=?').get(subject, sessionId, 'Capture', turnId) as { body: string } | undefined;
     if (saved) {
       const prior = JSON.parse(saved.body);
-      if (prior.inputDigest !== digest(input)) throw new DomainError('conflict', 'This turn already reserved a different capture');
+      // A successful capture from an older installation can be read back using its original file.
+      const original = z.union([CaptureFile, DraftContent]).parse(value);
+      if (prior.inputDigest !== digest(original)) throw new DomainError('conflict', 'This turn already reserved a different capture');
       if (prior.candidateId) return await application.execute(token, { command: 'draft.show', candidateId: prior.candidateId });
       throw new DomainError('conflict', 'Capture outcome is uncertain; inspect existing drafts before manual recovery');
     }
+    const input = CaptureFile.parse(value);
+    const source = { kind: 'live' as const, sessionId, firstTurn: turnId, lastTurn: turnId, text: input.passage, sourceAgent: input.sourceAgent ?? 'Codex' };
+    captureSessionSource(source);
+    const content = DraftContent.parse({ ...input.content, provenance: `${input.content.provenance}\nCodex capture session=${sessionId}; turn=${turnId}. Agent-proposed, not independently verified.`, evidence: input.content.evidence.map(item => ({ ...item, verification: 'unverified' })) });
     const inserted = db.prepare('INSERT OR IGNORE INTO events VALUES (?,?,?,?,?)').run(subject, sessionId, 'Capture', turnId, canonicalJson({ inputDigest: digest(input), state: 'reserved' }));
     if (!inserted.changes) throw new DomainError('conflict', 'Capture already reserved');
-    const content = DraftContent.parse({ ...input, provenance: `${input.provenance}\nCodex capture session=${sessionId}; turn=${turnId}. Agent-proposed, not independently verified.`, evidence: input.evidence.map(item => ({ ...item, verification: 'unverified' })) });
-    const result = await application.execute(token, { command: 'draft.submit', content });
+    const result = await application.execute(token, { command: 'draft.submit', content, source, drafter: input.drafter });
     const record = z.object({ candidate: z.object({ candidateId: Id }) }).parse(result);
     db.prepare('UPDATE events SET body=? WHERE subject=? AND session=? AND event=? AND turn=?').run(canonicalJson({ inputDigest: digest(input), candidateId: record.candidate.candidateId }), subject, sessionId, 'Capture', turnId);
     return result;

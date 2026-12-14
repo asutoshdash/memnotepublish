@@ -155,6 +155,9 @@ export async function startHttpServer(options: { workspace?: string; port?: numb
       const length = single(request, 'content-length');
       if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > MAX_TRANSPORT_BYTES)) throw new Error('Invalid body size');
       const body: unknown = JSON.parse(await readBody(request));
+      if (typeof body === 'object' && body !== null && 'command' in body && body.command === 'draft.generate') {
+        request.socket.setTimeout(70_000);
+      }
       const isHr = typeof body === 'object' && body !== null && 'command' in body && typeof body.command === 'string' && body.command.startsWith('hr.');
       const bearer = credential?.slice(7) ?? '';
       const sessionCredential = pairing?.resolve(bearer);

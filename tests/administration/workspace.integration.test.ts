@@ -8,7 +8,7 @@ import { backupWorkspace, restoreWorkspace } from '../../src/administration/inde
 import { initializeWorkspace, openWorkspace } from '../../src/domain/index.js';
 import { GitMemoryStore } from '../../src/storage/git/index.js';
 import { SQLiteMemoryStore } from '../../src/storage/sqlite/index.js';
-import { release, revision } from '../contracts/fixtures.js';
+import { release, revision, sessionDraft } from '../contracts/fixtures.js';
 import { rotateCredential } from '../../src/domain/rotation.js';
 
 const roots: string[] = [];
@@ -21,7 +21,7 @@ async function setup(backend: 'sqlite'|'git', withRemote = false) {
   const administrator = (await readFile(initialized.credentials.administrator, 'utf8')).trim();
   const agent = (await readFile(initialized.credentials.agent, 'utf8')).trim();
   const app = await openWorkspace(workspace);
-  try { await app.execute(agent, { command: 'draft.submit', content: revision.content }); }
+  try { await app.execute(agent, { command: 'draft.submit', ...sessionDraft, content: revision.content }); }
   finally { await app.close(); }
   const store = backend === 'sqlite'
     ? new SQLiteMemoryStore(join(workspace, 'memory.sqlite'))

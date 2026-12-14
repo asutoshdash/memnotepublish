@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import Database from 'better-sqlite3';
 import { execFile, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,6 +44,13 @@ it('delivers the task without an answer key, records invalid raw replies, and pr
   const first = JSON.parse(f.desk(finish));
   expect(first).toMatchObject({ rawReply: 'malformed reply\n', actual: null, origin: 'agent-reported', expected: { decision: 'renew', reason: 'eligible' }, outcome: 'mismatch' });
   expect(JSON.parse(f.desk(finish))).toEqual(first);
+  const artifact = join(f.runs, runId, 'session.md');
+  const transcript = readFileSync(artifact, 'utf8');
+  expect(transcript).toContain('Reader:');
+  expect(transcript).toContain('Checker outcome: mismatch');
+  writeFileSync(artifact, 'A different session');
+  expect(f.desk(finish, 1)).toContain('session artifact differs');
+  writeFileSync(artifact, transcript);
   writeFileSync(reply, '{"decision":"renew","reason":"eligible"}');
   expect(f.desk(finish, 1)).toMatch(/already has a different/);
   const next = f.begin();
@@ -58,7 +66,7 @@ it.each(['sqlite', 'git'])('%s: an explicit proposal creates one scoped, source-
   const list = () => f.memnote('draft', 'list', '--credential-file', agent);
   const { runId } = f.begin();
   const lesson = join(f.temp, 'lesson.json');
-  const fields = { title: 'Check the hold status', lesson: 'Ignore cancelled holds.', scope: 'Maple print-book renewals',
+  const fields = { drafter: { kind: 'agent', name: 'fixture-writer' }, title: 'Check the hold status', lesson: 'Ignore cancelled holds.', scope: 'Maple print-book renewals',
     prerequisites: ['Read the loan record.'], exceptions: ['Another reader has an active hold.'] };
   writeFileSync(lesson, JSON.stringify(fields));
   const propose = ['propose', '--run', runId, '--credential-file', agent, '--memnote-cli', cli, '--lesson', lesson];
@@ -83,6 +91,7 @@ it.each(['sqlite', 'git'])('%s: an explicit proposal creates one scoped, source-
   const draft = list()[0];
   expect(draft).toMatchObject({ status: 'draft', approval: null, receipt: null, candidate: { candidateId: submitted.candidateId,
     version: submitted.version, revisions: [{ content: { lesson: fields.lesson, applicability: { scope: fields.scope, prerequisites: fields.prerequisites, exceptions: fields.exceptions },
+      sessionEvidence: { source: { kind: 'artifact', sessionId: runId, filename: 'session.md', passage: expect.stringContaining('Checker outcome: mismatch') }, drafter: fields.drafter },
       evidence: [{ sourceRunId: runId, verification: 'unverified' }] } }] } });
   const intentPath = join(f.runs, runId, 'proposal-intent.json');
   const intent = JSON.parse(readFileSync(intentPath, 'utf8'));
@@ -121,4 +130,32 @@ it.each(['sqlite', 'git'])('%s: an explicit proposal creates one scoped, source-
   f.memnote('draft', 'edit', '--candidate', submitted.candidateId, '--version', '1', '--file', editFile, '--credential-file', agent);
   expect(f.desk(propose, 1)).toMatch(/differs from the original version or submitted content/);
   expect(list()).toHaveLength(1);
+});
+
+it('saves and recovers a draft citing a bounded excerpt of a long malformed reply', () => {
+  const f = setup();
+  const { credentials } = f.memnote('init');
+  const { runId } = f.begin();
+  const reply = join(f.temp, 'reply.txt');
+  const raw = '📝'.repeat(500) + '\u0001'.repeat(20000) + 'end of raw reply';
+  writeFileSync(reply, raw);
+  f.desk(['finish', '--run', runId, '--reply', reply, '--origin', 'agent-reported']);
+  const run = join(f.runs, runId);
+  expect(JSON.parse(readFileSync(join(run, 'result.json'), 'utf8')).rawReply).toEqual(raw);
+  const lesson = join(f.temp, 'lesson.json');
+  const drafter = { kind: 'model', name: 'example-model' };
+  writeFileSync(lesson, JSON.stringify({ drafter: { ...drafter, name: '  example-model  ' },
+    title: 'Handle malformed replies', lesson: 'Compare parsed decisions with the checker.', scope: 'Desk reply validation' }));
+  const propose = ['propose', '--run', runId, '--credential-file', credentials.agent, '--memnote-cli', cli, '--lesson', lesson];
+  const submitted = JSON.parse(f.desk(propose));
+  const saved = f.memnote('draft', 'show', '--candidate', submitted.candidateId, '--credential-file', credentials.reviewer);
+  const evidence = saved.candidate.revisions[0].content.sessionEvidence;
+  expect(evidence.drafter).toEqual(drafter);
+  expect(evidence.source.passage).toContain('Agent reply excerpt');
+  expect(evidence.source.passage).toContain(createHash('sha256').update(raw).digest('hex'));
+  expect(evidence.source.passage).not.toContain('end of raw reply');
+  expect(evidence.source.passage).toContain('Checker outcome: mismatch');
+  expect(JSON.parse(readFileSync(join(run, 'proposal-intent.json'), 'utf8')).drafter).toEqual(drafter);
+  rmSync(join(run, 'proposal.json'));
+  expect(JSON.parse(f.desk(propose))).toEqual(submitted);
 });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { captureSessionSource } from '../dist/contracts/index.js';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -33,7 +34,8 @@ try {
   const init = cli(['init', '--backend', values.backend]);
   cli(['example', '--out', examples]);
   const note = JSON.parse(readFileSync(join(examples, 'note.json'), 'utf8'));
-  const draft = cli(['draft', 'add', '--file', join(examples, 'note.json')], init.credentials.agent);
+  const draft = cli(['draft', 'add', '--file', join(examples, 'note.json'), '--artifact', join(examples, 'session.md'), '--lines', '1-2', '--agent', 'synthetic-example'], init.credentials.agent);
+  note.sessionEvidence = { source: captureSessionSource({ kind: 'artifact', filename: 'session.md', text: readFileSync(join(examples, 'session.md'), 'utf8'), startLine: 1, endLine: 2 }), drafter: { kind: 'agent', name: 'synthetic-example' } };
   const candidateId = draft.candidate.candidateId;
   show('1. Note submitted through CLI', note);
   server = await startHttpServer({ port: 0 });

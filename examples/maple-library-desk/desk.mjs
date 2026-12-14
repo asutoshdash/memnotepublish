@@ -20,9 +20,9 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const load = path => JSON.parse(readFileSync(path, 'utf8'));
 const save = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n', { mode: 0o600, flag: 'wx', flush: true });
 
-function installOnce(directory, name, value) {
+function installOnce(directory, name, value, write = save) {
   const temporary = join(directory, '.' + randomUUID());
-  save(temporary, value);
+  write(temporary, value);
   try { linkSync(temporary, join(directory, name)); return true; }
   catch (error) { if (error.code === 'EEXIST') return false; throw error; }
   finally { rmSync(temporary); }
@@ -65,6 +65,30 @@ function runDirectory(args) {
   return join(resolve(args.runs), args.run);
 }
 
+function sessionArtifact(directory, start, result) {
+  // A control character can occupy six characters in the JSON-quoted passage.
+  // Bound the excerpt before quoting and keep complete Unicode code points.
+  const characterLimit = 1024;
+  const prefix = result.rawReply.slice(0, 2 * characterLimit);
+  const excerpt = Array.from(prefix).slice(0, characterLimit).join('');
+  const replyLine = excerpt.length < result.rawReply.length
+    ? 'Agent reply excerpt (' + result.origin + ', full reply SHA-256 ' + hash(result.rawReply) + '): ' + JSON.stringify(excerpt)
+    : 'Agent reply (' + result.origin + '): ' + JSON.stringify(result.rawReply);
+  const lines = [
+    'Run ' + start.runId + ' at policy revision ' + start.policyRevision,
+    'Reader: ' + JSON.stringify(start.agentInput.question),
+    'Loan: ' + JSON.stringify(start.agentInput.loan),
+    replyLine,
+    'Checker expectation: ' + JSON.stringify(result.expected),
+    'Checker outcome: ' + result.outcome,
+  ];
+  const text = lines.join('\n') + '\n';
+  const path = join(directory, 'session.md');
+  installOnce(directory, 'session.md', text, (file, value) => writeFileSync(file, value, { mode: 0o600, flag: 'wx', flush: true }));
+  if (readFileSync(path, 'utf8') !== text) throw new Error('The session artifact differs from the recorded run.');
+  return { path, filename: 'session.md', startLine: 1, endLine: lines.length, digest: hash(text), passage: lines.join('\n') };
+}
+
 function finish(args) {
   if (!['scripted-fixture', 'agent-reported'].includes(args.origin)) throw new Error('Unknown reply origin.');
   const directory = runDirectory(args);
@@ -74,6 +98,7 @@ function finish(args) {
   function recordedReply() {
     const existing = load(join(directory, 'result.json'));
     if (existing.rawReply !== rawReply || existing.origin !== args.origin) throw new Error('This run already has a different recorded reply.');
+    sessionArtifact(directory, start, existing);
     return existing;
   }
   try { return recordedReply(); }
@@ -84,7 +109,8 @@ function finish(args) {
   const expected = checkRenewal(start.agentInput.loan);
   const result = { runId: args.run, recordedAt: new Date().toISOString(), origin: args.origin, rawReply, actual, expected,
     outcome: isDeepStrictEqual(actual, expected) ? 'correct' : 'mismatch' };
-  return installOnce(directory, 'result.json', result) ? result : recordedReply();
+  installOnce(directory, 'result.json', result);
+  return recordedReply();
 }
 
 function lessonFields(lesson) {
@@ -119,7 +145,14 @@ function proposeLocked(args, directory, fd) {
   const start = load(join(directory, 'start.json'));
   const result = load(join(directory, 'result.json'));
   if (start.runId !== args.run || result.runId !== args.run) throw new Error('Run identity mismatch.');
-  const lesson = lessonFields(load(args.lesson));
+  const supplied = load(args.lesson);
+  const lesson = lessonFields(supplied);
+  const identity = supplied.drafter;
+  const drafter = identity && { kind: identity.kind, name: typeof identity.name === 'string' ? identity.name.trim() : '' };
+  if (drafter && (!['model', 'agent'].includes(drafter.kind) || !drafter.name || drafter.name.length > 256)) throw new Error('Invalid drafter identity.');
+  const { path: artifactFile, ...artifact } = sessionArtifact(directory, start, result);
+  const sessionEvidence = { source: { kind: 'artifact', sessionId: args.run, ...artifact }, drafter };
+
   const cli = (...options) => JSON.parse(execFileSync(process.execPath, [resolve(args['memnote-cli']), ...options,
     '--credential-file', resolve(args['credential-file']), '--json'],
     { stdio: ['ignore', 'pipe', 'pipe', fd], encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })).value;
@@ -144,7 +177,7 @@ function proposeLocked(args, directory, fd) {
     target = { projectId: previous.projectId, agent };
   }
   if (previous?.agent && previous.agent !== agent) throw new Error('Recover the original proposal with its original credential.');
-  const intent = { runId: args.run, ...target, lessonDigest: hash(JSON.stringify(lesson)), resultDigest: hash(JSON.stringify(result)) };
+  const intent = { runId: args.run, ...target, ...(drafter && { drafter, artifactDigest: artifact.digest }), lessonDigest: hash(JSON.stringify(lesson)), resultDigest: hash(JSON.stringify(result)) };
   const receipt = optionalRecord(join(directory, 'proposal.json'));
   if (receipt) {
     if (!isDeepStrictEqual(previous, intent)) throw new Error('A different proposal was already submitted for this run.');
@@ -163,6 +196,7 @@ function proposeLocked(args, directory, fd) {
     const [evidence] = content.evidence;
     const expectedScope = { scope: lesson.scope.trim(), prerequisites: lesson.prerequisites.map(s => s.trim()), exceptions: lesson.exceptions.map(s => s.trim()) };
     if (submitted.version !== 1 || revision.author !== status.principal.subject || (previous.projectId && previous.projectId !== submitted.projectId)
+        || (drafter && !isDeepStrictEqual(content.sessionEvidence, sessionEvidence))
         || content.kind !== 'lesson' || content.title !== lesson.title.trim() || content.lesson !== lesson.lesson.trim()
         || content.experience !== experience || !isDeepStrictEqual(content.applicability, expectedScope) || content.expiresAt !== null
         || content.evidence.length !== 1 || evidence.sourceRunId !== args.run || evidence.source !== source
@@ -172,11 +206,13 @@ function proposeLocked(args, directory, fd) {
   } else {
     // No matching note exists and this process owns the lock. A previous crash or
     // validation error before creation may be retried with corrected inputs.
+    if (!drafter) throw new Error('Specify drafter.kind (agent or model) and drafter.name in the lesson file.');
     const temporary = join(directory, '.' + randomUUID());
     // A new submission after a previous failed attempt gets the current binding.
-    save(temporary, { runId: intent.runId, agent, lessonDigest: intent.lessonDigest, resultDigest: intent.resultDigest });
+    save(temporary, { runId: intent.runId, agent, drafter, artifactDigest: artifact.digest, lessonDigest: intent.lessonDigest, resultDigest: intent.resultDigest });
     try { renameSync(temporary, intentPath); } finally { rmSync(temporary, { force: true }); }
     const draft = cli('note', 'add', '--note-id', noteId, '--title', lesson.title, '--lesson', lesson.lesson, '--scope', lesson.scope,
+      '--artifact', artifactFile, '--lines', '1-' + artifact.endLine, '--session', args.run, drafter.kind === 'model' ? '--draft-model' : '--agent', drafter.name,
       '--experience', experience, '--source', source, '--source-run', args.run,
       ...lesson.prerequisites.flatMap(label => ['--prerequisite', label]), ...lesson.exceptions.flatMap(label => ['--exception', label]));
     submitted = draft.candidate;

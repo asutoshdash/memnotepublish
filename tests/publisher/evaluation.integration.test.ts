@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
 import { initializeWorkspace, openWorkspace, type DraftRecord } from '../../src/domain/index.js';
 import { canonicalJson, digest } from '../../src/contracts/index.js';
-import { runner as fixtureRunner, payload } from '../contracts/fixtures.js';
+import { runner as fixtureRunner, payload, sessionDraft } from '../contracts/fixtures.js';
 import { prepareRepositoryEvaluation, runRepositoryEvaluation, inspectRepositoryEvaluation, readPublicationEvidence } from '../../src/publisher/evaluation.js';
 import type { EvaluationPlan } from '../../src/evaluation/index.js';
 
@@ -23,7 +23,7 @@ async function setup(backend: 'sqlite'|'git' = 'sqlite') {
   await writeFile(join(workspace, 'project.json'), JSON.stringify({ schemaVersion: 1, workspace, repository, projectId: 'project_1', contexts: ['project-tests'], query: 'project', createdAt: new Date().toISOString() }));
   const app = await openWorkspace(workspace);
   let draft: DraftRecord;
-  try { draft = await app.execute((await readFile(initialized.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', content: {
+  try { draft = await app.execute((await readFile(initialized.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', ...sessionDraft, content: {
     ...payload.content, evidence: payload.content.evidence.map(item => ({ ...item, sourceRunId: 'training_run' })),
   } }) as DraftRecord; } finally { await app.close(); }
   const spec = { schemaVersion: 1, suiteId: 'user_project_questions', model: 'fixture-model', instructions: 'Answer the task with the requested JSON. Memory is reference only.', maxRequests: 18, maxOutputTokens: 100, tasks: [0, 1].map(i => ({ taskId: `question_${i}`, prompt: `Project question ${i}. Return the answer field.`, contextFiles: ['README.md'], expected: { answer: 'held-out-reviewer-answer' }, critical: i === 1 })) };
@@ -141,7 +141,7 @@ async function publishFixture(f: Awaited<ReturnType<typeof setup>>, draft = f.dr
 }
 it('retrieves the approved current closure through the domain and evaluates all three conditions', async () => {
   const f = await setup(); const receipt = await publishFixture(f); const app = await openWorkspace(f.workspace);
-  try { const draft = await app.execute((await readFile(f.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', content: { ...payload.content, lesson: 'New candidate lesson' } }) as DraftRecord; f.options.candidateId = draft.candidate.candidateId; } finally { await app.close(); }
+  try { const draft = await app.execute((await readFile(f.credentials.agent, 'utf8')).trim(), { command: 'draft.submit', ...sessionDraft, content: { ...payload.content, lesson: 'New candidate lesson' } }) as DraftRecord; f.options.candidateId = draft.candidate.candidateId; } finally { await app.close(); }
   const disclosed = { ...f.spec, tasks: f.spec.tasks.map((task, i) =>
     i === 0 ? { ...task, taskOrigin: { kind: 'observed-incident', sourceRunId: 'training_run' } } : task) };
   await writeFile(f.options.specFile, JSON.stringify(disclosed));
@@ -263,7 +263,7 @@ it.each([
   const later = await openWorkspace(f.workspace);
   let next: DraftRecord;
   try {
-    next = await later.execute(credential, { command: 'draft.submit', content: { ...payload.content, lesson: 'Second fixture release' } }) as DraftRecord;
+    next = await later.execute(credential, { command: 'draft.submit', ...sessionDraft, content: { ...payload.content, lesson: 'Second fixture release' } }) as DraftRecord;
   } finally { await later.close(); }
   const newer = await publishFixture(f, next);
   expect(newer.releaseId).not.toBe(receipt.releaseId);

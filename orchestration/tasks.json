@@ -2937,6 +2937,34 @@
         "Dashboard, command, documentation, and storage specialists integrated in shared checkout. New manifest version 3; prior release records retain their original canonical bytes.",
         "Uncommitted integrated working tree passed npm run verify: 15 orchestration checks, 131 unit tests, 262 integration tests, 7 Chromium tests. Checked the default dashboard on loopback."
       ]
+    },
+    {
+      "id": "W91",
+      "milestone": 1,
+      "role": "orchestrator",
+      "owner": "/root",
+      "title": "Create session-backed notes from live turns or saved artifacts",
+      "depends_on": [
+        "W04"
+      ],
+      "allowed_paths": [
+        "src/contracts/session-source.ts",
+        "src/drafting/",
+        "tests/drafting/"
+      ],
+      "acceptance": [
+        "Require session evidence on creation. Preserve attribution through review and release readback on both backends. Preview zero or more model suggestions before saving."
+      ],
+      "status": "review",
+      "workspace": "/home/asutosh/workspace/memnotepublish",
+      "started_at": "2026-12-14T11:58:47.369041+00:00",
+      "base_revision": "8764739ae1b2cb272571610b6989b502d9424895",
+      "attempt": 1,
+      "evidence": [
+        "Independent review covered legacy capture recovery, binding paid CLI generation to the inspected passage, and bounded excerpts for long Maple replies. Regression tests cover all three.",
+        "Integrated working tree passed npm run verify: typecheck, production builds, 15 orchestration checks, 139 unit tests, 265 integration tests and 8 Chromium tests. SQLite and Git were exercised with synthetic data.",
+        "Confirmed session source selection in the running local dashboard. Real provider drafting and paid release signoff remain unverified."
+      ]
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { execFile, spawnSync } from 'node:child_process';
+import Database from 'better-sqlite3';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
@@ -8,8 +9,9 @@ import { initializeWorkspace, openWorkspace } from '../../../src/domain/index.js
 import { digest } from '../../../src/contracts/index.js';
 import { captureNote, handleHook, proposedHooks, createCodexRunner, taskFingerprint } from '../../../src/adapters/codex/index.js';
 import type { EvaluationPlan, RunnerInvocation } from '../../../src/evaluation/index.js';
-import { candidate, payload, release, revision, runner as fixtureRunner } from '../../contracts/fixtures.js';
+import { candidate, payload, sessionDraft, release, revision, runner as fixtureRunner } from '../../contracts/fixtures.js';
 
+const captureFile = { content: payload.content, passage: sessionDraft.source.text, drafter: sessionDraft.drafter };
 const directories: string[] = [];
 const originalPath = process.env.PATH;
 afterEach(async () => { process.env.PATH = originalPath; for (const directory of directories.splice(0)) await rm(directory, { recursive: true, force: true }); });
@@ -28,6 +30,22 @@ async function publishArtificial(w: Awaited<ReturnType<typeof workspace>>, candi
     return await app.execute(reviewer, { command: 'publish', ...version, requestId: 'hook_fixture' }) as { releaseId: string };
   } finally { await app.close(); }
 }
+it('recovers completed legacy captures by their original digest and permits only session-backed new captures', async () => {
+  const w = await workspace('sqlite');
+  const draft: any = await captureNote(w, 'legacy', 'one', captureFile);
+  const db = new Database(join(w.workspace, 'codex-hooks.sqlite'));
+  try {
+    const update = db.prepare("UPDATE events SET body=? WHERE session='legacy' AND event='Capture' AND turn='one'");
+    update.run(JSON.stringify({ inputDigest: digest(payload.content), candidateId: draft.candidate.candidateId }));
+    expect(await captureNote(w, 'legacy', 'one', payload.content)).toEqual(draft);
+    await expect(captureNote(w, 'legacy', 'one', { ...payload.content, title: 'Changed' })).rejects.toMatchObject({ code: 'conflict' });
+    update.run(JSON.stringify({ inputDigest: digest(payload.content), state: 'reserved' }));
+    await expect(captureNote(w, 'legacy', 'one', payload.content)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(captureNote(w, 'legacy', 'two', payload.content)).rejects.toThrow();
+    expect(db.prepare("SELECT COUNT(*) FROM events WHERE event='Capture'").pluck().get()).toBe(1);
+  } finally { db.close(); }
+});
+
 for (const backend of ['sqlite', 'git'] as const) {
   it(`${backend}: persistent hook guards, agent-only capture, readback and no publication`, async () => {
     const w = await workspace(backend);
@@ -38,12 +56,12 @@ for (const backend of ['sqlite', 'git'] as const) {
     expect(await handleHook(w, stop)).toEqual({});
     expect(await handleHook(w, { ...stop, turn_id: 'turn_2', stop_hook_active: true })).toEqual({});
     expect(await handleHook({ ...w, captureEnabled: false }, { ...stop, turn_id: 'turn_3' })).toEqual({});
-    const draft: any = await captureNote(w, 'session_1', 'turn_1', payload.content);
+    const draft: any = await captureNote(w, 'session_1', 'turn_1', captureFile);
     expect(draft.candidate.revisions[0].content.evidence[0].verification).toBe('unverified');
     expect(draft.candidate.revisions[0].content.provenance).toContain('session=session_1; turn=turn_1');
-    expect(await captureNote(w, 'session_1', 'turn_1', payload.content)).toEqual(draft);
-    await expect(captureNote(w, 'session_1', 'turn_1', { ...payload.content, lesson: 'Different' })).rejects.toMatchObject({ code: 'conflict' });
-    await expect(captureNote({ ...w, credentialFile: w.credentials.reviewer }, 'session_1', 'turn_1', payload.content)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await captureNote(w, 'session_1', 'turn_1', captureFile)).toEqual(draft);
+    await expect(captureNote(w, 'session_1', 'turn_1', { ...captureFile, content: { ...payload.content, lesson: 'Different' } })).rejects.toMatchObject({ code: 'conflict' });
+    await expect(captureNote({ ...w, credentialFile: w.credentials.reviewer }, 'session_1', 'turn_1', captureFile)).rejects.toMatchObject({ code: 'forbidden' });
     await handleHook(w, { ...start, hook_event_name: 'SessionEnd', reason: 'other' });
     expect(await handleHook(w, { ...stop, turn_id: 'after_end' })).toEqual({});
     await handleHook(w, { ...start, source: 'resume' });
@@ -61,7 +79,7 @@ for (const backend of ['sqlite', 'git'] as const) {
     const w = await workspace(backend); const options = { ...w, context: [payload.content.applicability.scope], query: 'fixture paths' };
     const start = { hook_event_name: 'SessionStart', session_id: 'old', cwd: w.dir, source: 'startup' };
     await handleHook(options, start);
-    const draft: any = await captureNote(w, 'capture', 'one', payload.content);
+    const draft: any = await captureNote(w, 'capture', 'one', captureFile);
     const publication = await publishArtificial(w, draft.candidate.candidateId);
     const old: any = await handleHook(options, { ...start, source: 'resume' });
     expect(old.hookSpecificOutput.additionalContext).toContain('"releaseId":null');
@@ -85,7 +103,7 @@ it('prints proposed hooks without installing them and safely handles malformed C
   const tooBig = spawnSync(process.execPath, args, { input: 'x'.repeat(1024 * 1024 + 1), encoding: 'utf8' });
   expect(tooBig.status).toBe(0);
   expect(JSON.parse(tooBig.stdout).systemMessage).toBeTruthy();
-  const notePath = join(w.dir, 'note.json'); await writeFile(notePath, JSON.stringify(payload.content));
+  const notePath = join(w.dir, 'note.json'); await writeFile(notePath, JSON.stringify(captureFile));
   const captured = await promisify(execFile)(process.execPath, [entry, 'capture', '--workspace', w.workspace, '--credential-file', w.credentialFile, '--session', 'cli_session', '--turn', 'cli_turn', '--note', notePath]);
   expect(JSON.parse(captured.stdout).value.candidate.version).toBe(1);
 });

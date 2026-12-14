@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SessionCitation } from './session-capture.js';
 import { canonicalJson } from '../contracts/canonical-json.js';
 import type { Release, Revision } from '../contracts/index.js';
 import type { DraftRecord } from '../domain/index.js';
@@ -48,7 +49,7 @@ async function compareBundle(draft: DraftRecord, bundle: Bundle) {
     throw new Error('Unrecognized release format.');
   }
 
-  const expectedNotes = candidate.revisions.map(({ content, revisionId }) => ({ noteId: content.noteId, revisionId }));
+  const expectedNotes = candidate.revisions.map(({ content, revisionId, author }) => ({ noteId: content.noteId, revisionId }));
   if (canonicalJson(manifest.notes) !== canonicalJson(expectedNotes) || revisions.length !== candidate.revisions.length ||
       revisions.some((revision, i) => canonicalJson(revision) !== canonicalJson(candidate.revisions[i]))) {
     throw new Error('The published notes differ from the evaluated revision set or its contents.');
@@ -90,8 +91,8 @@ function PublishedNotes({ draft, command, onCheck }: Props) {
     {check.state === 'error' && <p className="error" role="alert">{check.message}</p>}
     {check.state === 'matched' && <details><summary>Inspect {check.revisions.length} published {check.revisions.length === 1 ? 'revision' : 'revisions'}</summary>
       {check.revisions.length === 0 && <p>This release contains no notes.</p>}
-      {check.revisions.map(({ content, revisionId }) => <article className="revision" key={revisionId}>
-        <h4>{content.title}</h4><p>{content.lesson}</p><p className="muted">{content.applicability.scope}</p><code>{revisionId}</code>
+      {check.revisions.map(({ content, revisionId, author }) => <article className="revision" key={revisionId}>
+        <h4>{content.title}</h4><p>{content.lesson}</p><p className="muted">{content.applicability.scope}</p><code>{revisionId}</code><SessionCitation note={content} submitter={author} />
       </article>)}
     </details>}
   </section>;

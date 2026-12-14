@@ -45,10 +45,12 @@ try {
   const agent = init.credentials.agent;
 
   phase('3. Seed an example draft and checks', 'Step 2 passed; the demo uses only its generated sample repository.', 'The reviewer draft list contains one unverified example note, and checks.json names package.json as its only context file.', 'Use the reviewer and agent paths printed below. This example is not observed evidence and cannot be used to claim memory benefit.');
+  const artifact = join(runDir, 'verification-session.md');
+  await writeFile(artifact, 'User: Which scripts does this sample repository expose?\nScripted agent: package.json lists verify for all checks and typecheck for types alone.\n', { mode: 0o600, flag: 'wx' });
   const draft = cliJson(['note', 'add', '--note-id', 'demo-verification-gate', '--title', 'Choose the right verification command',
     '--experience', 'This sample repository defines a complete verification command and a separate typecheck command in package.json.',
     '--lesson', 'Use npm run verify for the full check; use npm run typecheck when the request is limited to type checking.',
-    '--scope', 'repository-policy', '--source', 'synthetic:demoformemnote',
+    '--artifact', artifact, '--lines', '1-2', '--agent', 'synthetic-example', '--scope', 'repository-policy', '--source', 'synthetic:demoformemnote',
     '--exception', 'When a task explicitly asks for only one check, run only that check'], agent);
   const checks = {
     schemaVersion: 1, suiteId: 'demoformemnote_commands', model: 'gpt-4.1-mini-2025-04-14',

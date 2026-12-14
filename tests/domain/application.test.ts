@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,7 @@ import { initializeWorkspace, openWorkspace } from '../../src/domain/index.js';
 import type { DraftRecord } from '../../src/domain/index.js';
 import type { WorkspaceApplication } from '../../src/contracts/application.js';
 import { canonicalJson, digest } from '../../src/contracts/index.js';
-import { payload } from '../contracts/fixtures.js';
+import { payload, sessionDraft } from '../contracts/fixtures.js';
 import { evaluateMeasurements, type EvaluationPlan, type Report } from '../../src/evaluation/index.js';
 
 const directories: string[] = []; const apps: WorkspaceApplication[] = [];
@@ -24,7 +25,7 @@ async function setup(backend: 'sqlite' | 'git' = 'sqlite', withRemote = false) {
 }
 const suite = { suiteId: 'held_out', frozenAt: '2026-01-01T00:00:00.000Z', tasks: Array.from({ length: 12 }, (_, i) => ({ taskId: `task_${i}`, inputDigest: digest(`input_${i}`), graderDigest: digest(`grader_${i}`) })) };
 const runner = { adapter: 'test-fixture-only', runnerVersion: '1', model: 'synthetic-numerical-data', instructionsDigest: digest('instructions'), toolsDigest: digest('tools'), agentConfigDigest: digest('config') };
-async function submit(app: WorkspaceApplication, token: string, lesson = payload.content.lesson): Promise<DraftRecord> { return await app.execute(token, { command: 'draft.submit', content: { ...payload.content, lesson } }) as DraftRecord; }
+async function submit(app: WorkspaceApplication, token: string, lesson = payload.content.lesson): Promise<DraftRecord> { return await app.execute(token, { command: 'draft.submit', ...sessionDraft, content: { ...payload.content, lesson } }) as DraftRecord; }
 async function evidence(app: WorkspaceApplication, token: string, draft: DraftRecord, simulated = false) {
   const plan = await app.execute(token, { command: 'evaluation.plan', candidateId: draft.candidate.candidateId, expectedVersion: draft.candidate.version, suite, runner, simulated }) as EvaluationPlan;
   // Artificial numerical fixtures test authorization/gates only. They are NOT model evidence.
@@ -54,10 +55,22 @@ describe('workspace provisioning and authenticated domain', () => {
     await expect(app.execute(other.credentials.agent, { command: 'status' })).rejects.toMatchObject({ code: 'unauthenticated' });
     await expect(app.execute(other.credentials.agent, { command: 'release.bundle', releaseId: digest('unknown') })).rejects.toMatchObject({ code: 'unauthenticated' });
     await expect(app.execute(credentials.agent, { command: 'release.bundle', releaseId: digest('unapproved') })).rejects.toMatchObject({ code: 'not-found' });
-    await expect(app.execute(credentials.agent, { command: 'draft.submit', content: { ...payload.content, projectId: 'other' } })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(app.execute(credentials.agent, { command: 'draft.submit', ...sessionDraft, content: { ...payload.content, projectId: 'other' } })).rejects.toMatchObject({ code: 'forbidden' });
     await expect(app.execute(credentials.agent, { command: 'status', role: 'reviewer' } as never)).rejects.toMatchObject({ code: 'invalid-input' });
     const draft = await submit(app, credentials.agent);
     for (const token of [credentials.agent, credentials.administrator]) await expect(approve(app, token, draft)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+  it('permits another note in the same candidate when its own source is supplied', async () => {
+    const { app, credentials } = await setup();
+    const first = await submit(app, credentials.agent);
+    const edit = { command: 'draft.edit' as const, candidateId: first.candidate.candidateId, expectedVersion: 1,
+      content: { ...payload.content, noteId: 'another_note' } };
+    await expect(app.execute(credentials.agent, edit)).rejects.toMatchObject({ code: 'invalid-input' });
+    const source = { ...sessionDraft.source, sessionId: 'another_session' };
+    const updated = await app.execute(credentials.agent, { ...edit, drafter: sessionDraft.drafter, source }) as DraftRecord;
+    expect(updated.candidate.version).toBe(2);
+    expect(updated.candidate.revisions[0]).toEqual(first.candidate.revisions[0]);
+    expect(updated.candidate.revisions[1]?.content.sessionEvidence?.source.sessionId).toBe('another_session');
   });
   it('blocks simulated or absent evidence and requires attestation for real-result imports', async () => {
     const { app, credentials } = await setup(); const draft = await submit(app, credentials.agent);
@@ -124,6 +137,46 @@ describe('workspace provisioning and authenticated domain', () => {
 });
 
 for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real domain flow with synthetic numerical evidence`, () => {
+  it('checks the session source before saving and preserves the selected passage through editing and publication', async () => {
+    const { app, credentials } = await setup(backend);
+    const source = { kind: 'artifact' as const, filename: 'desk.md', sessionId: 'desk', sourceAgent: 'desk agent',
+      text: 'Private earlier conversation\r\nAgent: assumed the hold was active.\r\nChecker: hold expired.\r\nUnrelated later text.', startLine: 2, endLine: 3 };
+    const drafter = { kind: 'model' as const, name: 'synthetic-editor' };
+    const content = payload.content;
+    const create = { command: 'draft.submit' as const, content };
+    // @ts-expect-error Exercise untyped requests that omit the session and drafter.
+    await expect(app.execute(credentials.reviewer, create)).rejects.toMatchObject({ code: 'invalid-input' });
+    // @ts-expect-error The drafting identity is required on every submission.
+    await expect(app.execute(credentials.reviewer, { ...create, source })).rejects.toMatchObject({ code: 'invalid-input' });
+    await expect(app.execute(credentials.reviewer, { ...create, source: { ...source, endLine: 8 }, drafter })).rejects.toMatchObject({ code: 'invalid-input' });
+    await expect(app.execute(credentials.agent, { command: 'draft.generate', source, confirmPaid: true, model: 'fixture' })).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await app.execute(credentials.reviewer, { command: 'draft.list' })).toEqual([]);
+
+    const first = await app.execute(credentials.reviewer, { ...create, source, drafter }) as DraftRecord;
+    const revision = first.candidate.revisions[0]!;
+    const citation = revision.content.sessionEvidence!;
+    expect(revision.author).not.toBe(drafter.name);
+    expect(citation).toEqual({ drafter, source: { kind: 'artifact', filename: 'desk.md', sessionId: 'desk', sourceAgent: 'desk agent',
+      digest: createHash('sha256').update(source.text).digest('hex'), startLine: 2, endLine: 3,
+      passage: 'Agent: assumed the hold was active.\nChecker: hold expired.' } });
+    expect(JSON.stringify(first)).not.toContain('Private earlier conversation');
+    const edit = { command: 'draft.edit' as const, candidateId: first.candidate.candidateId, expectedVersion: 1 };
+    await expect(app.execute(credentials.agent, { ...edit, content: { ...content, noteId: 'another_note' } })).rejects.toMatchObject({ code: 'invalid-input' });
+    // @ts-expect-error Stored metadata cannot replace intake of a session on a new submission.
+    await expect(app.execute(credentials.agent, { ...create, content: revision.content })).rejects.toMatchObject({ code: 'invalid-input' });
+    await expect(app.execute(credentials.agent, { ...edit, content: { ...content, sessionEvidence: { ...citation, drafter: { ...drafter, name: 'changed' } } } })).rejects.toMatchObject({ code: 'invalid-input' });
+    const edited = await app.execute(credentials.agent, { ...edit, content: { ...content, lesson: 'Read the current hold status.' } }) as DraftRecord;
+    expect(edited.candidate.revisions[0]!.content.sessionEvidence).toEqual(citation);
+    expect(edited.candidate.revisions[0]!.revisionId).not.toBe(revision.revisionId);
+
+    const tasks = suite.tasks.map((task, i) => i === 0 ? { ...task, taskOrigin: {kind: 'observed-incident' as const, sourceRunId: 'desk'} } : task);
+    await expect(app.execute(credentials.reviewer, { command: 'evaluation.plan', candidateId: first.candidate.candidateId,
+      expectedVersion: 2, suite: { ...suite, tasks }, runner, simulated: true })).rejects.toMatchObject({ code: 'invalid-input' });
+    await evidence(app, credentials.reviewer, edited);
+    const receipt = await publish(app, credentials.reviewer, edited);
+    expect(await app.execute(credentials.agent, { command: 'release.bundle', releaseId: receipt.releaseId }))
+      .toMatchObject({ revisions: [{ content: { sessionEvidence: citation } }] });
+  });
   it('publishes the evaluated version directly, survives restart, preserves old pins and supports audited rollback', async () => {
     const { app, home, credentials } = await setup(backend);
     expect(await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'empty', refresh: false })).toMatchObject({ releaseId: null });
@@ -191,7 +244,7 @@ for (const backend of ['sqlite', 'git'] as const) describe(`${backend} real doma
     const first = await submit(app, credentials.agent);
     await evidence(app, credentials.reviewer, first);
     const parent = await publish(app, credentials.reviewer, first);
-    const draft = await app.execute(credentials.agent, { command: 'draft.submit', content: { ...payload.content, noteId: 'second_note' } }) as DraftRecord;
+    const draft = await app.execute(credentials.agent, { command: 'draft.submit', ...sessionDraft, content: { ...payload.content, noteId: 'second_note' } }) as DraftRecord;
     expect(draft.candidate.revisions).toHaveLength(2);
     await evidence(app, credentials.reviewer, draft);
     await approve(app, credentials.reviewer, draft);
@@ -246,7 +299,7 @@ it('filters before ranking, preserves qualifications, and counts metadata/omissi
   const bounded = await app.execute(credentials.agent, { ...request, tokenBudget: 600 }) as { totalTokens: number; notes: unknown[]; omitted: unknown[] };
   expect(bounded.notes).toEqual([]); expect(bounded.omitted).toHaveLength(1); expect(bounded.totalTokens).toBeLessThanOrEqual(600); expect(bounded.totalTokens).toBe(Buffer.byteLength(canonicalJson(bounded)));
   await expect(app.execute(credentials.agent, { ...request, tokenBudget: 1 })).rejects.toMatchObject({ code: 'invalid-input' });
-  const expired = await app.execute(credentials.agent, { command: 'draft.submit', content: { ...payload.content, expiresAt: '2020-01-01T00:00:00.000Z' } }) as DraftRecord;
+  const expired = await app.execute(credentials.agent, { command: 'draft.submit', ...sessionDraft, content: { ...payload.content, expiresAt: '2020-01-01T00:00:00.000Z' } }) as DraftRecord;
   await evidence(app, credentials.reviewer, expired); await approve(app, credentials.reviewer, expired); await publish(app, credentials.reviewer, expired, 'expire');
   await app.execute(credentials.agent, { command: 'session.pin', sessionId: 'session', refresh: true });
   expect(await app.execute(credentials.agent, request)).toMatchObject({ notes: [] });

@@ -30,8 +30,12 @@ export function checkHeldOutSources(candidate: Candidate, tasks: ReadonlyArray<P
   const observed = tasks.flatMap(task => task.taskOrigin?.kind === 'observed-incident' ? [task.taskOrigin.sourceRunId] : []);
   if (!observed.length) return;
   if (new Set(observed).size !== observed.length) throw new EvaluationError('Multiple held-out tasks originate from the same observed run');
-  const sources = new Set([...candidate.revisions, ...baseline].flatMap(revision =>
-    revision.content.evidence.flatMap(evidence => evidence.sourceRunId ? [evidence.sourceRunId] : [])));
+  const sources = new Set([...candidate.revisions, ...baseline].flatMap(({ content }) => {
+    const runIds = content.evidence.flatMap(evidence => evidence.sourceRunId ? [evidence.sourceRunId] : []);
+    const sessionId = content.sessionEvidence?.source.sessionId;
+    if (sessionId) runIds.push(sessionId);
+    return runIds;
+  }));
   if (observed.some(runId => sources.has(runId))) {
     throw new EvaluationError('A held-out evaluation task uses a source run disclosed in candidate or current memory');
   }

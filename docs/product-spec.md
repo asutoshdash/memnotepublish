@@ -31,7 +31,7 @@ Memnote’s responsibility ends at publication. Each user or calling service dec
 
 A **note** (or **memnote**) is a first-class content object. Its stable `noteId` identifies the lesson across corrections. A `revisionId` identifies one exact version, including its wording, evidence, applicability, author, and creation time. Review and evaluation apply to a **candidate**, which can contain several notes. Each published **release** records the exact revision of each note it includes. This lets a consumer answer both “Which lesson is this?” and “Which version did I read?”
 
-The diagram shows the target lifecycle. Current adapters accept prepared draft content and can record source runs. Session artifact import, separate-model drafting inside Memnote, and the required source check at draft creation remain to be implemented.
+A draft begins with selected turns or a passage from a saved session. Memnote records the SHA-256 digest of the full UTF-8 artifact or live passage, the selected text and its locator, and the drafting identity. Earlier releases retain their original records.
 
 ```mermaid
 flowchart TD
@@ -102,7 +102,7 @@ Memnote manages persistence for each installation using its configured SQLite or
 
 ### Interfaces
 
-Opening the dashboard shows the publication queue immediately. Opening or reloading the page only reads the queue and its supporting records. The target capture flow accepts selected live turns or a supplied session artifact and lets the submitter inspect the cited material and proposed wording before saving a draft. The dashboard and CLI expose draft inspection, candidate evaluation, explicit publication and release verification by ID. Keep loopback, host, origin, and request validation on dashboard commands. Paid evaluations require explicit consent for the inputs and spend.
+Opening the dashboard shows the publication queue immediately. Opening or reloading the page only reads the queue and its supporting records. The capture flow accepts selected live turns or a supplied session artifact and lets the submitter inspect the cited material and proposed wording before saving a draft. The dashboard and CLI expose draft inspection, candidate evaluation, explicit publication and release verification by ID. Keep loopback, host, origin, and request validation on dashboard commands. Paid evaluations require explicit consent for the inputs and spend.
 
 ## Validation
 

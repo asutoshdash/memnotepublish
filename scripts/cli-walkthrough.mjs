@@ -1,3 +1,4 @@
+import { captureSessionSource } from '../dist/contracts/index.js';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
@@ -51,7 +52,8 @@ try {
   const originalNote = JSON.parse(readFileSync(sourceFile, 'utf8'));
   show('Example note (built-in sample, not AI-generated)', originalNote);
   console.log(`Source file: ${sourceFile}`);
-  const submitted = call(['draft', 'add', '--file', join(examples, 'note.json')], agent);
+  const submitted = call(['draft', 'add', '--file', join(examples, 'note.json'), '--artifact', join(examples, 'session.md'), '--lines', '1-2', '--agent', 'synthetic-example'], agent);
+  originalNote.sessionEvidence = { source: captureSessionSource({ kind: 'artifact', filename: 'session.md', text: readFileSync(join(examples, 'session.md'), 'utf8'), startLine: 1, endLine: 2 }), drafter: { kind: 'agent', name: 'synthetic-example' } };
   const id = submitted.candidate.candidateId;
   const version = String(submitted.candidate.version);
   console.log(`2. Agent created draft ${id}, version ${version}.`);

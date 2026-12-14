@@ -1,3 +1,4 @@
+import { sessionDraft } from '../../contracts/fixtures.js';
 import Database from 'better-sqlite3';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -43,7 +44,7 @@ it('runs the local dashboard as the existing workspace reviewer without credenti
     const content = { kind: 'lesson', projectId: 'local', noteId: 'example', title: 'Example', experience: 'Observed in a test.',
       lesson: 'Check the current record.', evidence: [{ source: 'fixture', observedAt: '2026-01-01T00:00:00Z', digest: null, verification: 'unverified' }],
       applicability: { scope: 'local', prerequisites: [], exceptions: [] }, expiresAt: null, provenance: 'Fixture' };
-    const response = await (await post(route, { command: 'draft.submit', content })).json();
+    const response = await (await post(route, { command: 'draft.submit', ...sessionDraft, content })).json();
     expect(response).toMatchObject({ ok: true, value: { status: 'draft' } });
     const { candidateId, version } = response.value.candidate;
     const review = { candidateId, expectedVersion: version, reason: 'Review the observation.' };

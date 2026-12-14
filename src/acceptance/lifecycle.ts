@@ -173,7 +173,7 @@ export async function captureLifecycleStage(directory: string, stage: Stage, all
         proposed = z.strictObject({ title: z.string(), experience: z.string(), lesson: z.string() }).parse(JSON.parse(answer));
       }
       if (!proposed || result.quality !== 1 || !lessons(stage).every(item => proposed!.lesson.includes(item.lesson))) throw new Error('Capture omitted one or more frozen lessons');
-      const draft = await captureNote({ workspace: join(directory, 'workspace'), credentialFile: join(directory, 'workspace', 'credentials', 'agent.token') }, `w08_v4_${stage}`, 'capture', note(stage, proposed, m)) as DraftRecord;
+      const draft = await captureNote({ workspace: join(directory, 'workspace'), credentialFile: join(directory, 'workspace', 'credentials', 'agent.token') }, `w08_v4_${stage}`, 'capture', { content: note(stage, proposed, m), passage: task.prompt, sourceAgent: runner.identity.adapter, drafter: m.testOnly ? { kind: 'agent', name: 'Lifecycle fixture' } : { kind: 'model', name: runner.identity.model } }) as DraftRecord;
       target.capture = 'ready'; target.candidateId = draft.candidate.candidateId; target.candidateVersion = draft.candidate.version; target.candidateDigest = digest(draft.candidate);
     } catch (error) { target.capture = 'blocked'; target.reason = error instanceof Error ? error.message : 'Capture failed'; }
     await saveState(directory, s);

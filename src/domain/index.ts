@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
-import { ActiveHead, Approval, Candidate, DEFAULT_RANKING, DeliveryTrace, NoteContent, Principal, ProjectPolicy, PublishReceipt, Release, SessionPin, canonicalJson, digest, revisionDigest, validatePublication, validateRelease, validateRevision } from '../contracts/index.js';
+import { ActiveHead, Approval, Candidate, DEFAULT_RANKING, DeliveryTrace, NoteContent, Principal, ProjectPolicy, PublishReceipt, Release, SessionPin, canonicalJson, captureSessionSource, digest, revisionDigest, validatePublication, validateRelease, validateRevision } from '../contracts/index.js';
 import type { MemoryStore, PublishRequest, Result, Revision } from '../contracts/index.js';
 import { ApplicationCommand, InitializeWorkspace, WorkspaceConfig } from '../contracts/application.js';
 import type { WorkspaceApplication, WorkspaceInitialization } from '../contracts/application.js';
@@ -12,6 +12,7 @@ import { checkHeldOutSources, createEvaluationPlan, evaluateMeasurements, recomp
 import type { EvaluationPlan, Report } from '../evaluation/index.js';
 import { SQLiteMemoryStore } from '../storage/sqlite/index.js';
 import { GitMemoryStore } from '../storage/git/index.js';
+import { DraftingError, generateDraftProposals } from '../drafting/index.js';
 import { createRetirementDraft } from './retirement.js';
 
 export class DomainError extends Error {
@@ -206,9 +207,19 @@ class Application implements WorkspaceApplication {
     return draft;
   }
   private invalidate(draft: DraftRecord) { draft.plan = null; draft.report = null; draft.approval = null; draft.attestation = null; draft.status = 'draft'; }
-  private revision(contentValue: Revision['content'], principal: Principal): Revision {
-    const { projectId, ...content } = NoteContent.parse(contentValue);
+  private revision(command: Extract<ApplicationCommand, { command: 'draft.submit' | 'draft.edit' }>, principal: Principal, previous?: Revision): Revision {
+    const { projectId, sessionEvidence: claimed, ...wording } = NoteContent.parse(command.content);
     if (projectId !== undefined && projectId !== this.config.projectId) return fail('forbidden', 'Draft belongs to another installation');
+    const inherited = previous?.content.sessionEvidence;
+    if ((command.source === undefined) !== (command.drafter === undefined)) return fail('invalid-input', 'Supply both the session source and the drafting agent');
+    const supplied = command.source && command.drafter ? { source: captureSessionSource(command.source), drafter: command.drafter } : undefined;
+    const sessionEvidence = inherited ?? supplied;
+    if (!sessionEvidence) return fail('invalid-input', 'A draft requires a session passage and the agent or model that drafted the lesson');
+    if ((claimed && canonicalJson(claimed) !== canonicalJson(sessionEvidence)) ||
+        (inherited && supplied && canonicalJson(inherited) !== canonicalJson(supplied))) {
+      return fail('invalid-input', 'The submitted citation differs from the original session evidence');
+    }
+    const content = { ...wording, sessionEvidence };
     const payload = { schemaVersion: 1 as const, content, createdAt: now(), author: principal.subject };
     return { ...payload, revisionId: revisionDigest(payload) };
   }
@@ -261,11 +272,16 @@ class Application implements WorkspaceApplication {
     try {
       if (!this.db.open) fail('storage-unavailable', 'Installation storage is closed');
       const principal = authenticateWorkspace(this.db, this.config.projectId, credential); const command = ApplicationCommand.parse(value);
+      if (command.command === 'draft.generate') {
+        this.require(principal, ['reviewer', 'administrator']);
+        return await generateDraftProposals({ source: command.source, model: command.model, confirmPaid: command.confirmPaid });
+      }
       lock = this.acquire(); this.active = true; this.dashboardAction = credential === localDashboardReviewer;
       if (this.config.gitRemote !== undefined) checkPublicationRemote(this.home, this.config.gitRemote);
       return await this.dispatch(principal, command);
     } catch (error) {
       if (error instanceof DomainError) throw error;
+      if (error instanceof DraftingError) throw new DomainError('storage-unavailable', error.message);
       if (error instanceof z.ZodError || (error instanceof Error && error.name === 'EvaluationError')) throw new DomainError('invalid-input', 'Invalid command or evaluation input');
       throw new DomainError('storage-unavailable', 'Operation failed');
     } finally {
@@ -279,14 +295,17 @@ class Application implements WorkspaceApplication {
       case 'draft.show': return this.getDraft(command.candidateId);
       case 'draft.submit': {
         this.require(principal, ['agent', 'reviewer']);
-        const revision = this.revision(command.content, principal); const baseHead = await this.head(); const closure = await this.currentClosure(baseHead);
+        const revision = this.revision(command, principal); const baseHead = await this.head(); const closure = await this.currentClosure(baseHead);
         const revisions = closure.filter(r => r.content.noteId !== revision.content.noteId); revisions.push(revision);
         const candidate = Candidate.parse({ schemaVersion: 1, candidateId: randomUUID(), version: 1, baseReleaseId: baseHead.releaseId, revisions, retiredNoteIds: [], createdAt: now() });
         const draft: DraftRecord = { candidate, baseHead, status: 'draft', plan: null, report: null, approval: null, receipt: null, rejection: null, attestation: null };
         this.db.transaction(() => { this.saveDraft(draft); this.onDraftSubmitted?.(this.db, draft, principal); this.audit(principal, command.command, { candidateId: candidate.candidateId }); }).immediate(); return draft;
       }
       case 'draft.edit': {
-        this.require(principal, ['agent', 'reviewer']); const draft = this.editable(command.candidateId, command.expectedVersion); const revision = this.revision(command.content, principal);
+        this.require(principal, ['agent', 'reviewer']);
+        const draft = this.editable(command.candidateId, command.expectedVersion);
+        const previous = draft.candidate.revisions.find(r => r.content.noteId === command.content.noteId);
+        const revision = this.revision(command, principal, previous);
         draft.candidate.revisions = draft.candidate.revisions.filter(r => r.content.noteId !== revision.content.noteId); draft.candidate.revisions.push(revision); draft.candidate.version++;
         this.invalidate(draft); this.db.transaction(() => { this.saveDraft(draft); this.audit(principal, command.command, { candidateId: command.candidateId, version: draft.candidate.version }); }).immediate(); return draft;
       }

@@ -67,7 +67,10 @@ function EvaluationCommands({ draft }: { draft: DraftRecord }) {
 export function PublicationWorkflow({ draft, verified }: { draft: DraftRecord; verified: boolean }) {
   const work = nextWork(draft);
   const plan = draft.plan;
-  const sourceRuns = new Set(draft.candidate.revisions.flatMap(r => r.content.evidence.flatMap(e => e.sourceRunId ? [e.sourceRunId] : [])));
+  const sourceRuns = new Set(draft.candidate.revisions.flatMap(({ content }) => {
+    const sessionId = content.sessionEvidence?.source.sessionId;
+    return [...(sessionId ? [sessionId] : []), ...content.evidence.flatMap(e => e.sourceRunId ? [e.sourceRunId] : [])];
+  }));
   const stageLabels = [
     sourceRuns.size ? `${sourceRuns.size} linked run${sourceRuns.size === 1 ? '' : 's'}` : 'Candidate saved',
     draft.report ? (draft.report.eligibleForApproval ? 'Qualifying report' : 'On hold') : plan ? (plan.simulated ? 'Simulated plan' : 'Plan frozen') : draft.rejection ? 'Comparison closed' : 'Awaiting evidence',

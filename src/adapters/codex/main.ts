@@ -19,7 +19,7 @@ try {
   const { values, positionals } = parseArgs({ args: process.argv.slice(3), options: { workspace: { type: 'string' }, project: { type: 'string' }, 'credential-file': { type: 'string' }, context: { type: 'string', multiple: true }, query: { type: 'string' }, session: { type: 'string' }, turn: { type: 'string' }, note: { type: 'string' } }, allowPositionals: false, strict: true });
   void positionals;
   if (!command || ['--help', 'help'].includes(command)) {
-    process.stdout.write('memnote-codex hooks-config|hook|capture [--credential-file AGENT_TOKEN_PATH]\nCapture requires --session ID --turn ID --note JSON_FILE. Hook reads a documented Codex event from stdin.\nHook config is printed only: review and trust through Codex /hooks before use. No real model runs are implicit.\n');
+    process.stdout.write('memnote-codex hooks-config|hook|capture [--credential-file AGENT_TOKEN_PATH]\nCapture requires --session ID --turn ID --note JSON_FILE. The JSON file supplies content, a verbatim passage from this turn, and drafter {kind, name}. Hook reads a documented Codex event from stdin.\nHook config is printed only: review and trust through Codex /hooks before use. No real model runs are implicit.\n');
   } else {
     if (values.workspace !== undefined && values.project !== undefined) throw new Error('Choose one storage location');
     const directory = values.workspace ?? installationDirectory(values.project);

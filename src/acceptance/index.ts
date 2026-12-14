@@ -82,11 +82,11 @@ export async function capture(directory: string, allowReal = false, factory: Run
       const measurement = Measurement.parse(await runner.run(invocation));
       if (!proposed) throw new Error('Capture produced no validated note');
       await save(join(directory, 'capture-runtime.json'), { measurement, invocation });
-      const draft = await captureNote({ workspace: join(directory, 'workspace'), credentialFile: join(directory, 'workspace', 'credentials', 'agent.token') }, 'w08_capture', 'training_1', {
+      const draft = await captureNote({ workspace: join(directory, 'workspace'), credentialFile: join(directory, 'workspace', 'credentials', 'agent.token') }, 'w08_capture', 'training_1', { passage: m.training, drafter: { kind: 'model', name: runner.identity.model }, sourceAgent: m.adapter, content: {
         noteId: 'fixture_path_convention', projectId: 'fixture_lab', kind: 'lesson', ...proposed,
         evidence: [{ source: 'Frozen constructed training experience', digest: digest(training), verification: 'unverified', observedAt: m.frozenAt }],
         applicability: { scope: 'fixture_lab project test fixtures', prerequisites: ['project test fixture'], exceptions: ['Caller-provided runtime paths', 'Unrelated tasks'] }, expiresAt: null, provenance: 'Model-proposed from a constructed training incident; no held-out answers supplied.',
-      }) as DraftRecord;
+      } }) as DraftRecord;
       state.capture = 'ready'; state.candidateId = draft.candidate.candidateId;
       state.candidateDigest = digest(draft.candidate); state.candidateVersion = draft.candidate.version;
       await save(join(directory, 'candidate.json'), draft);

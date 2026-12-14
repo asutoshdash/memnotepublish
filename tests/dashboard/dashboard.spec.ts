@@ -16,7 +16,15 @@ async function connect(page: Page, config: Fixture) {
   await expect(page.getByRole('heading', { name: 'Publication queue' })).toBeVisible();
 }
 async function createNote(page: Page, noteId: string, title: string) {
-  await page.getByRole('button', { name: 'Memory', exact: true }).click(); await page.getByRole('button', { name: 'Add a human note', exact: true }).click();
+  await page.getByRole('button', { name: 'Memory', exact: true }).click(); await page.getByRole('button', { name: 'Draft from session', exact: true }).click();
+  const source = page.getByRole('form', { name: 'Select session source' });
+  await source.getByLabel('Session ID *').fill('session_' + noteId);
+  await source.getByLabel('Session agent').fill('fixture-agent');
+  await source.getByLabel('First turn').fill('turn_1');
+  await source.getByLabel('Last turn').fill('turn_2');
+  await source.getByLabel('Observed passage').fill('Agent: fixture lookup failed. Checker: the path was relative to a different directory.');
+  await source.getByRole('button', { name: 'Preview cited passage' }).click();
+  await page.getByRole('button', { name: 'Review draft wording' }).click();
   const form = page.getByRole('form', { name: 'Create note' });
   await form.getByLabel('Note ID *', { exact: true }).fill(noteId); await form.getByLabel('Title *', { exact: true }).fill(title);
   await form.getByLabel('Experience *', { exact: true }).fill('A synthetic fixture path was resolved from the wrong directory.');
@@ -70,6 +78,11 @@ async function evaluateAndPublish(page: Page, config: Fixture, simulated: boolea
   await expect(page.getByText('The identical retry returned the original receipt.')).toBeVisible();
   await page.getByRole('button', { name: 'Check published notes' }).click();
   await expect(page.getByText('Published notes match the evaluated candidate.')).toBeVisible();
+  const readback = page.getByRole('region', { name: 'Published note readback' });
+  await readback.locator('summary').click();
+  await expect(readback).toContainText('fixture-agent (agent)');
+  await expect(readback).toContainText('turn_1–turn_2');
+  await expect(readback).toContainText('Revision submitted by');
   await page.route('**/v1/dashboard/commands', async route => {
     if (route.request().postDataJSON().command !== 'release.bundle') return route.continue();
     const response = await route.fetch();
@@ -186,7 +199,7 @@ test('stale reviews preserve edits; text stays inert; narrow keyboard flow and r
 test('memory library searches, filters by status, and opens proposal details with keyboard', async ({ page }) => {
   const config = fixture('sqlite'); await connect(page, config);
   await page.getByRole('button', { name: 'Memory', exact: true }).click();
-  await page.getByRole('button', { name: 'Add a human note', exact: true }).click();
+  await page.getByRole('button', { name: 'Draft from session', exact: true }).click();
   await expect(page.getByText(/This note will be saved as a draft/)).toBeVisible();
   await page.getByRole('button', { name: 'Close note editor' }).click();
   await createNote(page, 'library_alpha', 'A searchable alpha note');
@@ -214,4 +227,63 @@ test('a fresh browser can retry opening the publication queue after a network er
   await page.unroute('**/v1/dashboard/commands');
   await page.getByRole('button', { name: /retry/i }).click();
   await expect(page.getByRole('heading', { name: 'Publication queue' })).toBeVisible();
+});
+
+test('a saved transcript can yield zero or several suggestions before a reviewer saves one', async ({ page }) => {
+  const config = fixture('sqlite');
+  await connect(page, config);
+  await page.getByRole('button', { name: 'New proposal' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const source = page.getByRole('form', { name: 'Select session source' });
+  await source.getByRole('combobox', { name: 'Session source', exact: true }).selectOption('artifact');
+  const transcript = 'Private preamble\r\nAgent: refused renewal\r\nChecker: the hold was cancelled\r\nPrivate appendix';
+  await source.getByLabel('Session file *', { exact: true }).setInputFiles({ name: 'renewal.md', mimeType: 'text/markdown', buffer: Buffer.from(transcript) });
+  await source.getByLabel('Session agent').fill('desk-agent');
+  await source.getByLabel('First line').fill('2');
+  await source.getByLabel('Last line').fill('9');
+  await source.getByRole('button', { name: 'Preview cited passage' }).click();
+  await expect(page.getByRole('alert')).toContainText('between 1 and 4');
+  await source.getByLabel('Last line').fill('3');
+  await source.getByRole('button', { name: 'Preview cited passage' }).click();
+  await expect(page.getByRole('heading', { name: 'renewal.md · lines 2–3' })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  const form = page.getByRole('form', { name: 'Choose drafter' });
+  await form.getByRole('combobox', { name: 'Drafting method', exact: true }).selectOption('generate');
+  await form.getByLabel('OpenAI model ID').fill('fixture-model');
+  const requests: string[] = [];
+  const suggestions = ['Check active holds', 'Check renewal allowance'].map(title => ({
+    kind: 'lesson', title, applicability: { scope: 'renewals', prerequisites: [], exceptions: [] },
+    experience: 'The agent refused a renewal.', lesson: title,
+  }));
+  let generation = 0;
+  await page.route('**/v1/dashboard/commands', async route => {
+    const payload = route.request().postDataJSON();
+    requests.push(payload.command);
+    if (payload.command !== 'draft.generate') return route.continue();
+    expect(payload.confirmPaid).toBe(true);
+    expect(payload.model).toBe('fixture-model');
+    await route.fulfill({ json: { ok: true, value: { drafter: { kind: 'model', name: 'fixture-returned-model' }, proposals: generation++ === 0 ? [] : suggestions } } });
+  });
+  await form.getByRole('button', { name: 'Generate suggestions' }).click();
+  expect(requests).toEqual([]);
+  await form.getByRole('checkbox').check();
+  await form.getByRole('button', { name: 'Generate suggestions' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'No note was created' })).toBeVisible();
+  await form.getByRole('checkbox').check();
+  await form.getByRole('button', { name: 'Generate suggestions' }).click();
+  await expect(page.getByRole('combobox', { name: 'Suggested lesson', exact: true })).toBeVisible();
+  expect(requests).toEqual(['draft.generate', 'draft.generate']);
+  await page.getByRole('combobox', { name: 'Suggested lesson', exact: true }).selectOption('1');
+  const edit = page.getByRole('form', { name: 'Create note' });
+  await edit.getByLabel('Note ID').fill('selected_renewal_suggestion');
+  await edit.getByRole('button', { name: 'Submit draft' }).click();
+  await page.getByRole('button', { name: 'Open saved candidate' }).click();
+  const review = page.locator('#workflow-source');
+  await expect(review).toContainText('Check renewal allowance');
+  await expect(review).toContainText('desk-agent');
+  await expect(review).toContainText('fixture-returned-model');
+  await expect(review).toContainText('renewal.md · lines 2–3');
+  await expect(review).not.toContainText('Private preamble');
+  expect(requests.filter(command => command === 'draft.submit')).toHaveLength(1);
 });

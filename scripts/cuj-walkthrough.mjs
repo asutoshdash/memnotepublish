@@ -42,12 +42,18 @@ function adapter(label, command, args = [], event) {
   if (command === 'capture') { assert.equal(output.ok, true); return output.value; }
   return output;
 }
-function startup(label, session, releaseId, lesson) {
+function startup(label, session, releaseId, captured) {
   const output = adapter(label, 'hook', [], { hook_event_name: 'SessionStart', session_id: session, cwd: directory, source: 'startup' });
   const context = output.hookSpecificOutput?.additionalContext;
   assert.equal(typeof context, 'string');
   assert.ok(context.includes(`"releaseId":${JSON.stringify(releaseId)}`));
-  if (lesson) assert.ok(context.includes(lesson), 'SessionStart must deliver the captured lesson');
+  if (captured) {
+    const delivered = JSON.parse(context.slice(context.indexOf('\n') + 1));
+    const revision = captured.draft.candidate.revisions[0];
+    assert.ok(delivered.notes.some(note => note.revision.revisionId === revision.revisionId)
+      || delivered.omitted.some(pointer => pointer.noteId === revision.content.noteId && pointer.revisionId === revision.revisionId),
+      'Startup must return the pinned revision or its pointer within the startup budget');
+  }
   summary.pins[label] = releaseId;
   return output;
 }
@@ -71,10 +77,17 @@ try {
   // Forty task pairs make the artificial protocol fixture satisfy the unchanged policy.
   writeFileSync(files.suite, JSON.stringify({ suiteId: 'artificial_cuj_protocol', frozenAt: new Date().toISOString(), tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, taskOrigin: { kind: 'constructed-case' }, inputDigest: digest(`artificial_input_${i}`), graderDigest: digest(`artificial_grader_${i}`) })) }), { mode: 0o600 });
   function capture(label, turn) {
-    const draft = adapter(`${label}-capture`, 'capture', ['--session', 'training_fixture', '--turn', turn, '--note', files.note]);
+    let passage = readFileSync(files.session, 'utf8');
+    if (turn === 'two') passage += '\nChecker: shared fixture files contaminated another run. Isolating the files fixed it.';
+    const drafter = { kind: 'agent', name: 'synthetic-example' };
+    const captureFile = label + '-capture-input.json';
+    save(captureFile, { content: source, passage, drafter });
+    const draft = adapter(`${label}-capture`, 'capture', ['--session', 'training_fixture', '--turn', turn, '--note', join(directory, captureFile)]);
     const saved = cli(`${label}-readback`, ['draft', 'show', '--candidate', draft.candidate.candidateId]);
     assert.deepEqual(saved.candidate, draft.candidate);
     const note = saved.candidate.revisions[0].content;
+    assert.equal(note.sessionEvidence.source.passage, passage);
+    assert.deepEqual(note.sessionEvidence.drafter, drafter);
     assert.ok(note.provenance.includes(`turn=${turn}`));
     assert.ok(note.evidence.every(item => item.verification === 'unverified'));
     save(`${label}-full-note.json`, note); summary.notes.push({ file: `${label}-full-note.json`, candidateId: draft.candidate.candidateId, revisionId: draft.candidate.revisions[0].revisionId, noteId: note.noteId });
@@ -110,7 +123,7 @@ try {
   const release1 = publishFixture('first', first);
   startup('old-empty-stays-empty', 'old_empty', null);
   retrieve('old-empty-excludes-release1', 'old_empty', null);
-  startup('new-session-release1', 'pinned', release1.releaseId, first.note.lesson);
+  startup('new-session-release1', 'pinned', release1.releaseId, first);
   retrieve('release1-full-note', 'pinned', release1, first.note);
   source.lesson += ' Keep synthetic fixture files isolated.';
   writeFileSync(files.note, JSON.stringify(source), { mode: 0o600 });
@@ -120,17 +133,17 @@ try {
   const release2 = publishFixture('second', second);
   assert.notEqual(release2.releaseId, release1.releaseId);
   assert.equal(release2.generation, 2);
-  startup('existing-session-stays-release1', 'pinned', release1.releaseId, first.note.lesson);
+  startup('existing-session-stays-release1', 'pinned', release1.releaseId, first);
   retrieve('release1-still-full-note', 'pinned', release1, first.note);
   assert.equal(cli('explicit-refresh', ['session', 'refresh', '--session', 'pinned']).releaseId, release2.releaseId);
   retrieve('refreshed-release2-full-note', 'pinned', release2, second.note);
-  startup('new-session-release2', 'second_pin', release2.releaseId, second.note.lesson);
+  startup('new-session-release2', 'second_pin', release2.releaseId, second);
   const rollback = cli('rollback', ['rollback', '--release', release1.releaseId, '--expected-release', release2.releaseId, '--generation', '2', '--request', 'fixture_rollback', '--reason', notice], 'reviewer');
   assert.equal(rollback.generation, 3); assert.equal(rollback.releaseId, release1.releaseId);
   summary.releases.rollback = rollback;
-  startup('new-session-after-rollback', 'after_rollback', release1.releaseId, first.note.lesson);
+  startup('new-session-after-rollback', 'after_rollback', release1.releaseId, first);
   retrieve('rollback-full-note', 'after_rollback', release1, first.note);
-  startup('existing-session-stays-release2', 'second_pin', release2.releaseId, second.note.lesson);
+  startup('existing-session-stays-release2', 'second_pin', release2.releaseId, second);
   retrieve('old-release2-pin-stable', 'second_pin', release2, second.note);
   retrieve('refreshed-pin-stable-after-rollback', 'pinned', release2, second.note);
   for (const [session, expected] of [['pinned', [release1.releaseId, release2.releaseId]], ['second_pin', [release2.releaseId]], ['after_rollback', [release1.releaseId]]]) {

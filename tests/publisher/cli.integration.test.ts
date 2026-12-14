@@ -34,7 +34,9 @@ for (const backend of ['sqlite', 'git']) it(`${backend}: repository setup prepar
   const reviewer = join(workspace, 'credentials/reviewer.token');
   expect(cli(['status', '--workspace', workspace, '--credential-file', reviewer]).value.policy.criticalFailureDefinition).toBe('Incorrect critical task');
   expect(existsSync(join(repository, '.codex/hooks.json'))).toBe(false);
-  const note = cli(['note', 'add', '--workspace', workspace, '--credential-file', agent, '--title', 'Local convention', '--experience', 'The repository documents its test convention.', '--lesson', 'Use the blue convention for this repository.', '--scope', 'repository-policy', '--source', 'CONVENTIONS.md', '--source-run', 'incident_1']).value;
+  const sessionFile = join(parent, 'incident.md');
+  writeFileSync(sessionFile, 'Agent read the local test convention: blue.');
+  const note = cli(['note', 'add', '--workspace', workspace, '--credential-file', agent, '--title', 'Local convention', '--experience', 'The repository documents its test convention.', '--lesson', 'Use the blue convention for this repository.', '--scope', 'repository-policy', '--source', 'CONVENTIONS.md', '--source-run', 'incident_1', '--artifact', sessionFile, '--lines', '1-1', '--agent', 'synthetic-agent']).value;
   expect(note.candidate.revisions[0].content.evidence[0].sourceRunId).toBe('incident_1');
   expect(note.report).toBeNull(); expect(note.approval).toBeNull();
   expect(cli(['doctor', '--workspace', workspace, '--credential-file', agent]).ok).toBe(true);

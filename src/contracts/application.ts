@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { ActiveHead, Digest, EvaluationSuite, Id, Measurement, NoteContent, ProjectPolicy, RunnerIdentity } from './index.js';
+import { ActiveHead, DraftingAgent, SessionSourceInput, Digest, EvaluationSuite, Id, Measurement, NoteContent, ProjectPolicy, RunnerIdentity } from './index.js';
 
 export const GitRemoteEndpoint = z.string().min(1).max(4096).refine(value => {
   if (/[\x00-\x1f\x7f]/.test(value) || value !== value.trim()) return false;
@@ -26,14 +26,16 @@ export const WorkspaceConfig = z.strictObject({
   gitRemote: GitRemoteEndpoint.optional(), policy: ProjectPolicy,
 }).refine(remoteMatchesBackend, 'A publication remote requires the Git backend.');
 export const DraftContent = NoteContent.extend({ projectId: Id.optional() });
+const capture = { source: SessionSourceInput.optional(), drafter: DraftingAgent.optional() };
 const candidateVersion = { candidateId: Id, expectedVersion: z.number().int().positive() };
 const reason = z.string().trim().min(1).max(4000);
 export const ApplicationCommand = z.discriminatedUnion('command', [
   z.strictObject({ command: z.literal('status') }),
   z.strictObject({ command: z.literal('draft.list') }),
   z.strictObject({ command: z.literal('draft.show'), candidateId: Id }),
-  z.strictObject({ command: z.literal('draft.submit'), content: DraftContent }),
-  z.strictObject({ command: z.literal('draft.edit'), ...candidateVersion, content: DraftContent }),
+  z.strictObject({ command: z.literal('draft.generate'), source: SessionSourceInput, model: z.string().trim().min(1).max(128), confirmPaid: z.literal(true) }),
+  z.strictObject({ command: z.literal('draft.submit'), content: DraftContent, source: SessionSourceInput, drafter: DraftingAgent }),
+  z.strictObject({ command: z.literal('draft.edit'), ...candidateVersion, content: DraftContent, ...capture }),
   z.strictObject({ command: z.literal('draft.retire'), retiredNoteIds: z.array(Id).min(1).max(100) }),
   z.strictObject({ command: z.literal('draft.reject'), ...candidateVersion, reason }),
   z.strictObject({ command: z.literal('evaluation.plan'), ...candidateVersion, suite: EvaluationSuite, runner: RunnerIdentity, simulated: z.boolean() }),

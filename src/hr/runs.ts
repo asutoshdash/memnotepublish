@@ -98,8 +98,8 @@ export class HrRuns {
   }
 
   private async capture(run:HrRun, projectId:string, input:HrDraftInput, captureStep:HrStep) {
-    const steps=input.stepIds.map(id=>run.steps.find(s=>s.id===id));
-    if (!steps.length || steps.some(s=>!s)) throw new DomainError('invalid-input','Draft evidence must refer to saved steps in this run.');
+    const steps = run.steps.filter(step => input.stepIds.includes(step.id));
+    if (!steps.length || steps.length !== new Set(input.stepIds).size) throw new DomainError('invalid-input','Draft evidence must refer to saved steps in this run.');
     const credentialDir=join(this.workspace,'credentials');
     const files=(await readdir(credentialDir,{withFileTypes:true})).filter(f=>f.isFile() && /^agent(?:\.[A-Za-z0-9_-]+)*\.token$/.test(f.name));
     let credential: string|undefined;
@@ -117,11 +117,17 @@ export class HrRuns {
       persist(db,next);
     });
     try {
-      await writer.execute(credential,{command:'draft.submit',content:{
+      await writer.execute(credential, { command: 'draft.submit',
+        source: {
+          kind: 'live', sessionId: run.id, firstTurn: steps[0]!.id, lastTurn: steps.at(-1)!.id,
+          text: steps.map(step => JSON.stringify(step)).join('\n'), sourceAgent: run.persona.name,
+        },
+        drafter: run.model ? { kind: 'model', name: run.model } : { kind: 'agent', name: 'HR sandbox demo' },
+        content: {
         noteId:'hr_'+randomUUID(),projectId,kind:'lesson',title:input.title,experience:input.experience,lesson:input.lesson,
         applicability:{scope:'hr-onboarding-sandbox',prerequisites:[],exceptions:[]},expiresAt:null,
         provenance:`HR sandbox ${run.mode} run ${run.id}, persona ${run.persona.version}. Synthetic calendar observations.`,
-        evidence:steps.map(step=>({source:`hr-run/${run.id}/steps/${step!.id}`,sourceRunId:run.id,digest:digest(step),verification:'unverified',observedAt:step!.at})),
+        evidence:steps.map(step=>({source:`hr-run/${run.id}/steps/${step.id}`,sourceRunId:run.id,digest:digest(step),verification:'unverified',observedAt:step.at})),
       }});
       Object.assign(run,next);
     } finally {await writer.close();}

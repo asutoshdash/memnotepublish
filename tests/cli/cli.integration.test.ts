@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { digest } from '../../src/contracts/index.js';
 import type { EvaluationPlan } from '../../src/evaluation/index.js';
 
+const captureArgs = (file: string) => ['--artifact', file, '--lines', '1-2', '--agent', 'synthetic-example'];
 const cli = resolve('dist/cli/main.js');
 const directories: string[] = [];
 type Envelope = { ok: boolean; value?: any; error?: { code: string; message: string } };
@@ -57,8 +58,10 @@ describe('built user-facing CLI', () => {
     expect(init).not.toHaveProperty('workspace');
     const agent = ['--credential-file', init.credentials.agent];
     const reviewer = ['--credential-file', init.credentials.reviewer];
+    const transcript = join(directory, 'desk-session.md');
+    writeFileSync(transcript, 'Desk agent: Renewal declined.\nChecker: An active hold prevented renewal.\n');
     const draft = invoke(['note', 'add', ...agent, '--title', 'Check holds', '--experience', 'An active hold prevented renewal.',
-      '--lesson', 'Check active holds before renewal.', '--scope', 'Desk', '--source', 'case-1']).value;
+      '--lesson', 'Check active holds before renewal.', '--scope', 'Desk', '--source', 'case-1', ...captureArgs(transcript)]).value;
     const otherEnv = { ...env, MEMNOTE_HOME: join(directory, 'other') };
     const elsewhere = (args: string[], status = 0) => run(args, status, otherEnv);
     const other = elsewhere(['init', '--backend', 'git']).value;
@@ -95,7 +98,7 @@ describe('built user-facing CLI', () => {
     expect(JSON.stringify(init)).not.toContain(token);
     expect(run(['init', '--workspace', workspace], 1).ok).toBe(false);
     expect(readFileSync(init.credentials.agent, 'utf8').trim()).toBe(token);
-    const draft = run(['draft', 'add', ...agent, '--file', files.note]).value;
+    const draft = run(['draft', 'add', ...agent, '--file', files.note, ...captureArgs(files.session)]).value;
     const id = draft.candidate.candidateId;
     const version = String(draft.candidate.version);
     expect(run(['draft', 'list', ...agent]).value).toHaveLength(1);
@@ -119,9 +122,30 @@ describe('built user-facing CLI', () => {
     expect(run(['retrieve', ...agent, '--session', 'try_session', '--query', 'fixture', '--context', 'repository-tests']).value.notes).toEqual([]);
   }, 60000);
 
+  it('accepts one reviewed model suggestion only against its original source', () => {
+    const { files, directory, agent } = setup('sqlite');
+    const source = ['--artifact', files.session, '--lines', '2-2'];
+    const citation = run(['draft', 'preview', ...source]).value;
+    const previewFile = join(directory, 'preview.json');
+    writeFileSync(previewFile, JSON.stringify({ ok: true, value: citation }));
+    const file = join(directory, 'proposals.json');
+    const proposal = { kind: 'lesson', title: 'Fixture path', experience: 'The checker reproduced the failure.', lesson: 'Use a module-relative path.',
+      applicability: { scope: 'Repository tests', prerequisites: [], exceptions: [] } };
+    writeFileSync(file, JSON.stringify({ ok: true, value: { source: citation, drafter: { kind: 'model', name: 'offline-fixture' }, proposals: [proposal] } }));
+    const accept = ['draft', 'accept', ...agent, ...source, '--file', file];
+    expect(run([...accept, '--proposal', '2'], 1).error?.code).toBe('invalid-input');
+    expect(run(['draft', 'list', ...agent]).value).toEqual([]);
+    const saved = run([...accept, '--proposal', '1']).value.candidate.revisions[0];
+    expect(saved.content.sessionEvidence).toEqual({ source: citation, drafter: { kind: 'model', name: 'offline-fixture' } });
+    writeFileSync(files.session, 'Different first line\n' + citation.passage);
+    expect(run([...accept, '--proposal', '1'], 1).error?.code).toBe('conflict');
+    expect(run(['draft', 'generate', ...agent, ...source, '--preview', previewFile, '--model', 'fixture', '--confirm-paid'], 1).error?.code).toBe('conflict');
+    expect(run(['draft', 'list', ...agent]).value).toHaveLength(1);
+  });
+
   it('never lets the simulation helper execute a real plan', () => {
     const { files, agent, reviewer } = setup('sqlite');
-    const draft = run(['draft', 'add', ...agent, '--file', files.note]).value;
+    const draft = run(['draft', 'add', ...agent, '--file', files.note, ...captureArgs(files.session)]).value;
     const args = ['--candidate', draft.candidate.candidateId, '--version', String(draft.candidate.version)];
     run(['evaluation', 'plan', ...reviewer, ...args, '--suite', files.suite, '--runner', files.runner, '--real']);
     expect(run(['evaluation', 'simulate', ...reviewer, ...args], 1).error?.code).toBe('forbidden');
@@ -134,7 +158,7 @@ describe('built user-facing CLI', () => {
     const suite = { suiteId: 'artificial_protocol_suite', frozenAt: new Date().toISOString(), tasks: Array.from({ length: 40 }, (_, i) => ({ taskId: `task_${i}`, inputDigest: digest(`artificial_input_${i}`), graderDigest: digest(`artificial_grader_${i}`) })) };
     writeFileSync(files.suite, JSON.stringify(suite));
     function publish(request: string) {
-      const draft = run(['draft', 'add', ...agent, '--file', files.note]).value;
+      const draft = run(['draft', 'add', ...agent, '--file', files.note, ...captureArgs(files.session)]).value;
       const args = ['--candidate', draft.candidate.candidateId, '--version', String(draft.candidate.version)];
       const plan: EvaluationPlan = run(['evaluation', 'plan', ...reviewer, ...args, '--suite', files.suite, '--runner', files.runner, '--real']).value;
       const measurements = plan.suite.tasks.flatMap(task => Array.from({ length: plan.policy.repeatsPerTask }, (_, repeat) => (plan.candidate.baseReleaseId === null ? ['no-memory', 'candidate'] : ['no-memory', 'current', 'candidate']).map(condition => ({
@@ -161,7 +185,10 @@ describe('built user-facing CLI', () => {
     expect(bundle.release.manifest).not.toHaveProperty('approval');
     expect(bundle.revisions.map((r: { revisionId: string }) => r.revisionId)).toEqual(
       bundle.release.manifest.notes.map((n: { revisionId: string }) => n.revisionId));
-    expect(bundle.revisions[0].content).toEqual(JSON.parse(readFileSync(files.note, 'utf8')));
+    expect(bundle.revisions[0].content).toEqual({ ...JSON.parse(readFileSync(files.note, 'utf8')), sessionEvidence: {
+      source: run(['draft', 'preview', '--artifact', files.session, '--lines', '1-2']).value,
+      drafter: { kind: 'agent', name: 'synthetic-example' },
+    } });
     const pin = run(['session', 'start', ...agent, '--session', 'pinned']).value; expect(pin.releaseId).toBe(first.releaseId);
     const original = JSON.parse(readFileSync(files.note, 'utf8')); original.lesson += ' Keep synthetic fixtures isolated.'; writeFileSync(files.note, JSON.stringify(original));
     const second = publish('publish_second'); expect(second.generation).toBe(2);

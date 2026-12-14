@@ -17,7 +17,7 @@ npm run demo:dashboard:check
 npm run demo:dashboard:check -- --backend git
 ```
 
-The current dashboard reviews saved proposals. In the target capture workflow, a reviewer can inspect the cited live turns or artifact passage alongside the proposed wording and drafting author. Markdown import and model selection are pending. [Session-backed capture](product-spec.md#what-a-note-is-and-how-it-changes)
+Open **Memory → Draft from session** and select live turns or a saved session file. Preview the passage, then enter prepared wording or request model suggestions. Saving a suggestion opens it for review with the passage, source digest, drafting identity and revision submitter. [Session-backed capture](product-spec.md#what-a-note-is-and-how-it-changes)
 
 ## Review a note
 

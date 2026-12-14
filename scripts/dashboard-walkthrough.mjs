@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -21,8 +21,8 @@ function cli(args, credential) {
 }
 const init = cli(['init', '--backend', values.backend]);
 const examples = cli(['example', '--out', join(directory, 'examples')]);
-const note = JSON.parse(await readFile(examples.files.note, 'utf8'));
-const draft = cli(['draft', 'add', '--file', examples.files.note], init.credentials.agent);
+const draft = cli(['draft', 'add', '--file', examples.files.note, '--artifact', examples.files.session, '--lines', '1-2', '--agent', 'synthetic-example'], init.credentials.agent);
+const note = draft.candidate.revisions[0].content;
 const server = await startHttpServer({ port: 0, dashboardDirectory: join(root, 'dist/dashboard') });
 console.log(`Dashboard demo (${values.backend}); synthetic note, no model calls or publication.`);
 console.log(`Open: ${server.url}`);

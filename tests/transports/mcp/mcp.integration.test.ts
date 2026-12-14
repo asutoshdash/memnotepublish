@@ -10,7 +10,7 @@ import { initializeWorkspace, openWorkspace } from '../../../src/domain/index.js
 import { digest } from '../../../src/contracts/index.js';
 import type { EvaluationPlan } from '../../../src/evaluation/index.js';
 import { MEMORY_TOOL_NAMES } from '../../../src/mcp/index.js';
-import { payload, runner } from '../../contracts/fixtures.js';
+import { payload, runner, sessionDraft } from '../../contracts/fixtures.js';
 
 const entry = resolve('dist/mcp/main.js');
 const directories: string[] = [];
@@ -73,7 +73,7 @@ describe('official SDK stdio MCP agent adapter', () => {
     expect(status.principal.role).toBe('agent');
     expect(status).not.toHaveProperty('projectId');
     const { projectId: _legacyScope, ...content } = payload.content;
-    const draft = (await call(first.client, 'memory_draft_submit', { content })).value;
+    const draft = (await call(first.client, 'memory_draft_submit', { ...sessionDraft, content })).value;
     const candidateId = draft.candidate.candidateId;
     expect((await call(first.client, 'memory_draft_list')).value).toHaveLength(1);
     expect((await call(first.client, 'memory_draft_show', { candidateId })).value.candidate.version).toBe(1);

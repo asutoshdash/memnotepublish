@@ -58,6 +58,7 @@ if (finished.outcome !== 'mismatch') throw new Error('The cancelled-hold develop
 
 const lessonFile = join(directory, 'proposed-lesson.json');
 await writeFile(lessonFile, JSON.stringify({
+  drafter: { kind: 'agent', name: 'maple-scripted-proposer' },
   title: 'Check whether the hold is still active',
   lesson: 'A cancelled hold from another reader clears that reason for refusal. Check remaining renewals before renewing the print book.',
   scope: 'print-book-renewals', prerequisites: ['Current loan and hold records are available.'],
@@ -68,6 +69,7 @@ const proposed = json(desk, ['propose', '--runs', runs, '--run', started.runId, 
 const draft = json(cli, ['draft', 'show', '--credential-file', provision.credentials.reviewer,
   '--candidate', proposed.candidateId, '--json']).value;
 if (draft.status !== 'draft' || !draft.candidate.revisions.some(revision =>
+  revision.content.sessionEvidence?.source.sessionId === started.runId && revision.content.sessionEvidence.drafter.name === 'maple-scripted-proposer' &&
   revision.content.evidence.some(evidence => evidence.sourceRunId === started.runId))) {
   throw new Error('Reviewer readback failed to find the source-linked draft.');
 }

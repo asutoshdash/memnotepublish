@@ -8,7 +8,7 @@ The demo runs on Linux or WSL with Git, Node.js, npm, and the util-linux `flock`
 
 The scripted agent deliberately ignores the status of a hold. The demo grades its answer, submits a lesson, and reads the draft back with reviewer credentials. It makes zero model calls. The draft remains unpublished.
 
-In the target workflow a second model could read a Markdown export of this desk session, cite the mistaken refusal and the checker’s correction, and draft the renewal lesson. The runnable example below uses the saved run and a supplied lesson file. [Library capture example](../../docs/product-spec.md#example-capture-workflow)
+Finishing a run creates a private `session.md` alongside the checker result. Long replies appear as an explicitly marked excerpt with the SHA-256 digest of the complete reply retained in `result.json`. A separate model can draft from its six lines. The runnable example accepts a prepared lesson, binds it to those lines and the artifact digest, and records the drafter named in the lesson file. [Library capture example](../../docs/product-spec.md#example-capture-workflow)
 
 ## Record a task from your agent
 
@@ -26,7 +26,7 @@ node desk.mjs finish --runs "$DEMO_DIR/runs" --run "$RUN_ID" \
   --reply "$REPLY_FILE" --origin agent-reported
 ```
 
-Inspect the actual reply, expected decision, and outcome. The run is complete here. A useful correction can be proposed immediately or later. The proposer writes a JSON lesson with `title`, `lesson`, and `scope`, and can include arrays of `prerequisites` and `exceptions`. Write the lesson from this run’s evidence. The demo’s `proposed-lesson.json` illustrates the format.
+Inspect the actual reply, expected decision, and outcome. The run is complete here. A useful correction can be proposed immediately or later. The proposer writes a JSON lesson with `title`, `lesson`, `scope`, and `drafter` (for example `{"kind":"model","name":"actual-model-id"}`), and can include arrays of `prerequisites` and `exceptions`. Write the lesson from this run’s evidence. The demo’s `proposed-lesson.json` illustrates the format.
 
 ```sh
 node desk.mjs propose --runs "$DEMO_DIR/runs" --run "$RUN_ID" \

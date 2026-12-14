@@ -155,21 +155,33 @@ Use the active credential path for that history if credentials have been rotated
 
 ## 5. Add a genuine lesson
 
-Choose a lesson supported by a particular agent session. In the current CLI, supply the prepared wording, the run identifier when available, and a reference to the supporting turns. For a saved transcript, cite the passage you inspected. Passing a filename in the source field records a reference only. Built-in artifact import and separate-model drafting are specified in the [note lifecycle](product-spec.md#what-a-note-is-and-how-it-changes). Replace the example values below with your own.
+Select the material that supports the lesson. In the dashboard, open **Memory → Draft from session**, choose ongoing turns or a saved session file, and inspect the passage. You can enter wording prepared by the original agent or request suggestions from another model. Saving each chosen lesson creates a candidate.
+
+In the CLI, preview the passage locally before drafting. Line numbers start at one and include both endpoints. The saved citation includes the file digest and the selected passage. For live capture, use `--passage-file turns.txt --session desk-session --first-turn 4 --last-turn 6` in place of the artifact flags.
 
 ```sh
-memnote note add \
-  --credential-file "$AGENT_FILE" \
-  --note-id verification-command \
-  --title "Use the repository verification gate" \
-  --experience "A change passed a narrow test but failed the repository's complete verification command." \
-  --lesson "Before handoff, run the complete verification command documented by this repository." \
-  --scope repository-policy \
-  --source "Verification session, turns 4–6: narrow test passed, full verification failed" \
-  --exception "When the user explicitly requests only one narrow diagnostic, run only that diagnostic"
+memnote draft preview --artifact verification-session.md --lines 4-6
+memnote note add --credential-file "$AGENT_FILE" \
+  --artifact verification-session.md --lines 4-6 --agent repository-agent \
+  --note-id verification-command --title "Use the repository verification gate" \
+  --experience "The narrow test passed. The complete verification failed." \
+  --lesson "Run the documented verification command before handoff." \
+  --scope repository-policy --source "Verification session, lines 4–6" \
+  --exception "When the user requests only one diagnostic, run that diagnostic"
 ```
 
-The command returns a candidate ID and version. Source text is recorded as unverified provenance; Memnote does not silently fetch or validate the referenced source.
+For a separate drafting model, configure `OPENAI_API_KEY` in the CLI or dashboard server environment. Preview the source first. The following generation command consents to one OpenAI request containing the selected passage with an output cap of 2,048 tokens. Set `MODEL` to the Responses model you intend to use. The JSON holds the citation, reported model identity and zero or more suggestions. Read the file and accept a suggestion by its one-based number. An empty result completes capture with zero notes.
+
+```sh
+memnote draft preview --artifact verification-session.md --lines 4-6 --json > preview.json
+cat preview.json
+memnote draft generate --credential-file "$REVIEWER_FILE" --model "$MODEL" --preview preview.json \
+  --artifact verification-session.md --lines 4-6 --confirm-paid --json > proposals.json
+memnote draft accept --credential-file "$REVIEWER_FILE" --file proposals.json --proposal 1 \
+  --artifact verification-session.md --lines 4-6
+```
+
+Each save returns a candidate ID and version. The candidate retains the submitter, drafter and supporting passage for review.
 
 List and inspect the draft with the reviewer credential:
 

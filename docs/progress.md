@@ -2,7 +2,7 @@
 
 ## Current state
 
-- The target note lifecycle now requires live session evidence or a saved session artifact. The original agent or another model can draft a cited lesson. The current implementation accepts prepared drafts and supports turn-linked Codex capture. Artifact import, separate-model drafting, and enforcement at draft creation are pending. [Note creation acceptance](product-spec.md#note-creation-acceptance)
+- December 14. Session-backed drafting now binds observed turns or selected lines of a saved session to each new note. The dashboard and CLI support prepared wording and reviewer-requested model suggestions. SQLite and Git release bundles retain the source citation and drafting identity. The integrated working tree passed `npm run verify` with 15 orchestration checks, 139 unit tests, 265 integration tests and eight Chromium tests. Model drafting used offline provider fixtures. Live provider drafting and real-publication signoff remain open. [Capture workflow](publisher-guide.md#5-add-a-genuine-lesson)
 
 - December 14. Each Memnote installation serves one independent release history. Consumers read the immutable bundle by release ID using a credential for that installation. Existing histories reopen in place and earlier receipts retain their original bytes. New releases use manifest version 3. The dashboard, CLI, HTTP and MCP workflows passed `npm run verify`, including 15 orchestration checks, 131 unit tests, 262 integration tests and seven Chromium tests. These automated checks used synthetic evidence. Earlier dated entries record the interfaces that existed at the time. [Consumer journey](product-spec.md#critical-user-journey-cuj)
 

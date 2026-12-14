@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { resolve, join, basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ApplicationCommand, DraftContent, InitializeWorkspace } from '../contracts/application.js';
-import { digest } from '../contracts/index.js';
+import { captureSessionSource, DraftingAgent, SessionSourceInput, digest } from '../contracts/index.js';
 import { validateEvaluationPlan, runEvaluation } from '../evaluation/index.js';
 import { initializeWorkspace, openWorkspace } from '../domain/index.js';
 import { rotateCredential } from '../domain/rotation.js';
@@ -41,7 +41,7 @@ Real repository workflow:
   doctor --credential-file FILE
   hooks --credential-file AGENT_FILE [--apply]
   note add --title TEXT --experience TEXT --lesson TEXT --scope LABEL --source TEXT
-           [--note-id ID] [--source-run ID] [--prerequisite LABEL ...] [--exception TEXT ...]
+           SOURCE --agent NAME|--draft-model NAME [--note-id ID] [--source-run ID] [--prerequisite LABEL ...] [--exception TEXT ...]
   evaluate prepare --candidate ID --version N --spec FILE [--simulated]
   evaluate inspect --evaluation ID
   verify-publication --evaluation ID --release HASH
@@ -52,12 +52,19 @@ Evaluation uses selected tracked files and declarative JSON checks, not shell co
 Prepare and inspect inputs before opting into API calls. Evaluation never publishes.
 
 Drafts:
-  draft add --file note.json
+  draft add --file note.json SOURCE --agent NAME|--draft-model NAME
+  draft preview SOURCE
+  draft generate SOURCE --preview preview.json --model MODEL --confirm-paid  (reviewer only)
+  draft accept SOURCE --file proposals.json --proposal N [--note-id ID]
   draft list
   draft show --candidate ID
   draft edit --candidate ID --version N --file note.json
   draft retire --note ID [--note ID ...]
   draft reject --candidate ID --version N --reason TEXT
+
+SOURCE selects one observed segment:
+  --artifact FILE --lines FIRST-LAST [--session ID] [--source-agent NAME]
+  --passage-file FILE --session ID --first-turn ID --last-turn ID [--source-agent NAME]
 
 Administration:
   credential rotate --role administrator|reviewer|agent
@@ -82,7 +89,7 @@ Approved memory:
 Quick start:
   memnote init
   memnote example --out try-inputs
-  memnote draft add --credential-file AGENT_FILE --file try-inputs/note.json
+  memnote draft add --credential-file AGENT_FILE --file try-inputs/note.json --artifact try-inputs/session.md --lines 1-2 --agent synthetic-example
 
 Replace AGENT_FILE with the agent credential file reported by init.
 Use the returned candidate ID and version for later commands. Initialization
@@ -110,7 +117,10 @@ const optionTypes = {
   'git-remote': { type: 'string' }, spec: { type: 'string' }, evaluation: { type: 'string' }, directory: { type: 'string' }, 'allow-real': { type: 'boolean' },
   'confirm-budget': { type: 'boolean' }, 'confirm-inputs': { type: 'boolean' },
   note: { type: 'string', multiple: true }, role: { type: 'string' },
-  destination: { type: 'string' },
+  destination: { type: 'string' }, artifact: { type: 'string' }, lines: { type: 'string' },
+  'passage-file': { type: 'string' }, 'first-turn': { type: 'string' }, 'last-turn': { type: 'string' },
+  'source-agent': { type: 'string' }, 'draft-model': { type: 'string' }, agent: { type: 'string' },
+  model: { type: 'string' }, preview: { type: 'string' }, proposal: { type: 'string' }, 'confirm-paid': { type: 'boolean' },
 } as const;
 
 type Options = ReturnType<typeof argumentsFor>['values'];
@@ -133,6 +143,34 @@ function integer(options: Options, name: 'version' | 'generation' | 'budget', fa
 function allow(options: Options, names: string[], authenticated = true) {
   const allowed = new Set(['workspace', 'json', 'help', ...(authenticated ? ['credential-file'] : []), ...names]);
   if (Object.keys(options).some(name => !allowed.has(name))) throw new CliError('invalid-input', 'An option is not supported by this command. Use --help for usage.');
+}
+const sourceFlags = ['artifact', 'lines', 'session', 'source-agent', 'passage-file', 'first-turn', 'last-turn'];
+const authorFlags = ['agent', 'draft-model'];
+function drafter(options: Options) {
+  if (Boolean(options.agent) === Boolean(options['draft-model'])) {
+    throw new CliError('invalid-input', 'Identify the drafter with --agent or --draft-model.');
+  }
+  return DraftingAgent.parse(options.agent ? { kind: 'agent', name: options.agent } : { kind: 'model', name: options['draft-model'] });
+}
+async function sourceInput(options: Options) {
+  const artifact = options.artifact !== undefined;
+  if (artifact === (options['passage-file'] !== undefined) || (artifact && (options['first-turn'] || options['last-turn'])) || (!artifact && options.lines)) {
+    throw new CliError('invalid-input', 'Select a session artifact and lines, or a passage file and turn range.');
+  }
+  const file = required(options, artifact ? 'artifact' : 'passage-file');
+  let text: string;
+  try {
+    const metadata = await stat(file);
+    if (!metadata.isFile() || metadata.size > 131072) throw new Error();
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(file));
+  } catch { throw new CliError('invalid-input', 'Supply a readable UTF-8 session file of at most 128 KiB.'); }
+  const shared = { text, ...(options['source-agent'] && { sourceAgent: options['source-agent'] }) };
+  if (!artifact) return SessionSourceInput.parse({ ...shared, kind: 'live', sessionId: required(options, 'session'),
+    firstTurn: required(options, 'first-turn'), lastTurn: required(options, 'last-turn') });
+  const range = /^(\d+)-(\d+)$/.exec(required(options, 'lines'));
+  if (!range) throw new CliError('invalid-input', 'Use an inclusive line range such as --lines 2-5.');
+  return SessionSourceInput.parse({ ...shared, kind: 'artifact', filename: basename(file), startLine: Number(range[1]),
+    endLine: Number(range[2]), ...(options.session && { sessionId: options.session }) });
 }
 async function jsonFile(options: Options, name: keyof Options): Promise<unknown> {
   const file = required(options, name);
@@ -201,10 +239,10 @@ async function repositoryCommand(key: string, workspace: string, options: Option
       allow(options, ['apply']);
       return configureRepositoryHooks(workspace, credentialFile(options), options.apply ?? false);
     case 'note add':
-      allow(options, ['title', 'experience', 'lesson', 'scope', 'source', 'source-run', 'note-id', 'prerequisite', 'exception']);
+      allow(options, ['title', 'experience', 'lesson', 'scope', 'source', 'source-run', 'note-id', 'prerequisite', 'exception', ...sourceFlags, ...authorFlags]);
       return addNote({ workspace, credentialFile: credentialFile(options), title: required(options, 'title'),
         experience: required(options, 'experience'), lesson: required(options, 'lesson'), scope: required(options, 'scope'),
-        source: required(options, 'source'),
+        source: required(options, 'source'), sessionSource: await sourceInput(options), drafter: drafter(options),
         ...(options['source-run'] === undefined ? {} : { sourceRunId: options['source-run'] }), prerequisites: options.prerequisite ?? [], exceptions: options.exception ?? [],
         ...(options['note-id'] === undefined ? {} : { noteId: options['note-id'] }) });
     case 'evaluate prepare': {
@@ -268,7 +306,8 @@ async function example(options: Options) {
   const directory = resolve(required(options, 'out'));
   try { await mkdir(directory, { recursive: false, mode: 0o700 }); }
   catch { throw new CliError('conflict', 'Example output directory must be new, with an existing parent. No files were overwritten.'); }
-  const files = { note: join(directory, 'note.json'), suite: join(directory, 'suite.json'), runner: join(directory, 'runner.json') };
+  const files = { session: join(directory, 'session.md'), note: join(directory, 'note.json'), suite: join(directory, 'suite.json'), runner: join(directory, 'runner.json') };
+  await writeFile(files.session, 'Synthetic test agent: Running the fixture test from a different working directory failed.\nChecker: Resolving the fixture relative to the test module passed in both directories.\n', { mode: 0o600, flag: 'wx' });
   for (const [path, value] of [[files.note, content], [files.suite, suite], [files.runner, runner]] as const) {
     await writeFile(path, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
   }
@@ -283,8 +322,38 @@ async function command(options: Options, words: string[]): Promise<ApplicationCo
     case 'status': allow(options, []); value = { command: 'status' }; break;
     case 'draft list': allow(options, []); value = { command: 'draft.list' }; break;
     case 'draft show': allow(options, ['candidate']); value = { command: 'draft.show', candidateId: required(options, 'candidate') }; break;
-    case 'draft add': allow(options, ['file']); value = { command: 'draft.submit', content: await jsonFile(options, 'file') }; break;
-    case 'draft edit': allow(options, ['candidate', 'version', 'file']); value = { command: 'draft.edit', ...candidateVersion(), content: await jsonFile(options, 'file') }; break;
+    case 'draft accept': {
+      allow(options, [...sourceFlags, 'file', 'proposal', 'note-id']);
+      const source = await sourceInput(options);
+      const citation = captureSessionSource(source);
+      const file = await jsonFile(options, 'file');
+      const envelope = z.object({ ok: z.literal(true), value: z.unknown() }).safeParse(file);
+      const result = z.object({ source: z.unknown(), drafter: DraftingAgent, proposals: z.array(z.object({
+        title: z.string(), kind: DraftContent.shape.kind, experience: z.string(), lesson: z.string(), applicability: DraftContent.shape.applicability,
+      })).max(8) }).parse(envelope.success ? envelope.data.value : file);
+      if (digest(result.source) !== digest(citation)) throw new CliError('conflict', 'The selected session differs from the drafting input.');
+      const index = required(options, 'proposal');
+      const proposal = /^[1-8]$/.test(index) ? result.proposals[Number(index) - 1] : undefined;
+      if (!proposal) throw new CliError('invalid-input', 'Select an available proposal by its one-based number.');
+      const reference = citation.kind === 'artifact' ? citation.filename : citation.sessionId;
+      value = { command: 'draft.submit', source, drafter: result.drafter, content: { ...proposal,
+        noteId: options['note-id'] ?? randomUUID(), expiresAt: null, provenance: 'Model proposal selected for review.',
+        evidence: [{ source: reference, digest: citation.digest, verification: 'unverified', observedAt: new Date().toISOString() }],
+      } };
+      break;
+    }
+    case 'draft generate': {
+      allow(options, [...sourceFlags, 'model', 'confirm-paid', 'preview']);
+      const source = await sourceInput(options);
+      const preview = z.object({ ok: z.literal(true), value: z.unknown() }).parse(await jsonFile(options, 'preview'));
+      if (digest(preview.value) !== digest(captureSessionSource(source))) {
+        throw new CliError('conflict', 'The selected session differs from the preview. Inspect a new preview before requesting suggestions.');
+      }
+      value = { command: 'draft.generate', source, model: required(options, 'model'), confirmPaid: options['confirm-paid'] };
+      break;
+    }
+    case 'draft add': allow(options, ['file', ...sourceFlags, ...authorFlags]); value = { command: 'draft.submit', source: await sourceInput(options), drafter: drafter(options), content: await jsonFile(options, 'file') }; break;
+    case 'draft edit': allow(options, ['candidate', 'version', 'file', ...sourceFlags, ...authorFlags]); value = { command: 'draft.edit', ...(sourceFlags.concat(authorFlags).some(flag => flag in options) && { source: await sourceInput(options), drafter: drafter(options) }), ...candidateVersion(), content: await jsonFile(options, 'file') }; break;
     case 'draft retire': allow(options, ['note']); value = { command: 'draft.retire', retiredNoteIds: options.note ?? [] }; break;
     case 'draft reject': allow(options, ['candidate', 'version', 'reason']); value = { command: 'draft.reject', ...candidateVersion(), reason: required(options, 'reason') }; break;
     case 'evaluation plan': {
@@ -321,6 +390,10 @@ async function executeCommand(key: string, words: string[], options: Options) {
     ? installationDirectory(undefined, key === 'restore' ? { forRestore: true } : undefined)
     : resolve(required(options, 'workspace'));
   let value: unknown;
+  if (key === 'draft preview') {
+    allow(options, sourceFlags, false);
+    return captureSessionSource(await sourceInput(options));
+  }
   if (['setup', 'doctor', 'hooks', 'evaluate prepare', 'evaluate inspect', 'evaluate run', 'verify-publication', 'backup', 'restore', 'note add'].includes(key)) {
     value = await repositoryCommand(key, workspace, options);
   } else if (key === 'example') value = await example(options);

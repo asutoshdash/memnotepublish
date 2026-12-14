@@ -1,5 +1,7 @@
 import { canonicalJson } from './canonical-json.js';
 export { canonicalJson } from './canonical-json.js';
+import { SessionEvidence } from './session-source.js';
+export * from './session-source.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
@@ -17,7 +19,7 @@ export const Applicability = z.strictObject({ scope: Text, prerequisites: Labels
 export const NoteContent = z.strictObject({
   noteId: Id, projectId: Id.optional(), kind: z.enum(['lesson', 'procedure', 'decision', 'pitfall']),
   title: Text, experience: Text, lesson: Text, evidence: z.array(Evidence).min(1).max(100),
-  applicability: Applicability, expiresAt: Timestamp.nullable(), provenance: Text,
+  applicability: Applicability, expiresAt: Timestamp.nullable(), provenance: Text, sessionEvidence: SessionEvidence.optional(),
 });
 export const Revision = z.strictObject({ schemaVersion: z.literal(1), revisionId: Digest, content: NoteContent, createdAt: Timestamp, author: Id });
 export const Candidate = z.strictObject({ schemaVersion: z.literal(1), candidateId: Id, projectId: Id.optional(),

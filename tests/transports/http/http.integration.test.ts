@@ -9,7 +9,7 @@ import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { initializeWorkspace } from '../../../src/domain/index.js';
 import { startHttpServer, validateOrigin } from '../../../src/http/index.js';
-import { payload, runner, hash } from '../../contracts/fixtures.js';
+import { payload, runner, hash, sessionDraft } from '../../contracts/fixtures.js';
 import { digest } from '../../../src/contracts/index.js';
 import { MAX_TRANSPORT_BYTES } from '../../../src/transports/common.js';
 
@@ -51,8 +51,8 @@ for (const backend of ['sqlite', 'git'] as const) describe(`${backend} HTTP boun
     expect(status.value).not.toHaveProperty('projectId');
     const other = await setup(backend);
     expect((await call(server.url, other.agent)).status).toBe(401);
-    expect((await call(server.url, agent, { command: 'draft.submit', content: { ...payload.content, projectId: 'other' } })).status).toBe(403);
-    const draft = await call(server.url, agent, { command: 'draft.submit', content: payload.content });
+    expect((await call(server.url, agent, { command: 'draft.submit', ...sessionDraft, content: { ...payload.content, projectId: 'other' } })).status).toBe(403);
+    const draft = await call(server.url, agent, { command: 'draft.submit', ...sessionDraft, content: payload.content });
     expect(draft.status).toBe(200);
     const version = { candidateId: draft.body.value.candidate.candidateId, expectedVersion: 1 };
     expect((await call(server.url, agent, { command: 'review.approve', ...version, reason: 'Must fail' })).status).toBe(403);
@@ -104,7 +104,7 @@ for (const backend of ['sqlite', 'git'] as const) describe(`${backend} HTTP boun
     const { workspace, server, agent } = await setup(backend);
     const db = new Database(join(workspace, 'application.sqlite'));
     db.exec("CREATE TRIGGER http_failure BEFORE INSERT ON drafts BEGIN SELECT RAISE(ABORT,'secret-internal-sql'); END;");
-    const failed = await call(server.url, agent, { command: 'draft.submit', content: payload.content });
+    const failed = await call(server.url, agent, { command: 'draft.submit', ...sessionDraft, content: payload.content });
     expect(failed.status).toBe(503);
     expect(JSON.stringify(failed.body)).not.toMatch(/secret-internal-sql|stack|SQLITE|CREATE TRIGGER/);
     db.close();

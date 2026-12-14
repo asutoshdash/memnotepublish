@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, stat, symlink, readdir } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { sessionDraft } from '../contracts/fixtures.js';
 import { setupRepository, readRepositoryConfiguration, configureRepositoryHooks, inspectRepository, addNote } from '../../src/publisher/onboarding.js';
 import { openWorkspace, type DraftRecord } from '../../src/domain/index.js';
 import { installationDirectory } from '../../src/publisher/location.js';
@@ -23,7 +24,7 @@ for (const backend of ['sqlite', 'git'] as const) it(`${backend}: persists proje
   const template = JSON.parse(await readFile(init.artifacts.evaluationTemplate, 'utf8'));
   expect(template).toMatchObject({ model: 'gpt-4.1-mini-2025-04-14', maxRequests: 73, maxOutputTokens: 512, tasks: [] });
   await expect(stat(join(repository, '.codex'))).rejects.toMatchObject({ code: 'ENOENT' });
-  const note = await addNote({ workspace: init.workspace, credentialFile: init.credentials.agent, title: 'Real workflow lesson', experience: 'A fixture broke when working directory changed', lesson: 'Resolve fixtures relative to the test module', scope: 'Project test fixtures', source: 'tests/fixture.test.ts', exceptions: ['caller runtime files'] }) as DraftRecord;
+  const note = await addNote({ sessionSource: sessionDraft.source, drafter: sessionDraft.drafter, workspace: init.workspace, credentialFile: init.credentials.agent, title: 'Real workflow lesson', experience: 'A fixture broke when working directory changed', lesson: 'Resolve fixtures relative to the test module', scope: 'Project test fixtures', source: 'tests/fixture.test.ts', exceptions: ['caller runtime files'] }) as DraftRecord;
   const app = await openWorkspace(init.workspace);
   try { expect(await app.execute((await readFile(init.credentials.agent, 'utf8')).trim(), { command: 'draft.show', candidateId: note.candidate.candidateId })).toEqual(note); } finally { await app.close(); }
   expect(note.candidate.revisions[0]!.content.evidence[0]).toMatchObject({ verification: 'unverified', digest: digest('A fixture broke when working directory changed') });

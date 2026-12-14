@@ -2,7 +2,7 @@
 
 Both adapters use the same authenticated domain as `memnote`. Initialize Memnote through the CLI for bearer-authenticated HTTP or MCP access. The HTTP or MCP process opens one history at startup. To serve an existing installation, set `MEMNOTE_HOME` in the server process’s environment. Both SQLite and Git are supported. Credentials remain local files; protect reviewer credentials from processes that can read your files.
 
-The current draft submission commands take prepared note content. Session artifact intake and separate-model drafting are target capabilities. A transcript path in an evidence field is a citation. [Capture requirements](product-spec.md#note-creation-acceptance)
+Send `draft.submit` with `content`, `source`, and `drafter`. For live capture, supply `{kind:"live",sessionId,firstTurn,lastTurn,text}` as the source. For an artifact, supply `{kind:"artifact",filename,text,startLine,endLine}` with the UTF-8 file contents and one-based inclusive lines. Either source may identify its `sourceAgent`. The drafter is `{kind:"agent"|"model",name}`. The service computes the digest and retains the cited passage. Same-note edits inherit that evidence. The HTTP command `draft.generate` accepts `source`, `model`, and `confirmPaid:true` from a reviewer and returns a preview. Saving each chosen suggestion requires a separate submission. [Capture requirements](product-spec.md#note-creation-acceptance)
 
 ## Run the complete demo
 

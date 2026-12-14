@@ -12,7 +12,7 @@ npm run demo:cli
 npm run demo:cli -- --backend git
 ```
 
-Each run creates a disposable installation, then calls the real CLI in separate processes. It displays the complete built-in example note, submits it and reads the saved draft back through `draft show`. You see the title, experience, lesson, evidence, provenance, applicability and exceptions. The example supplies prepared note JSON. A session transcript is an upstream source artifact; the current `draft add --file` command expects note JSON. [Session-backed note lifecycle](product-spec.md#what-a-note-is-and-how-it-changes)
+Each run creates a disposable installation, then calls the real CLI in separate processes. It displays the complete built-in example note, submits it and reads the saved draft back through `draft show`. You see the title, experience, lesson, evidence, provenance, applicability and exceptions. The example supplies prepared note JSON and a two-line synthetic session transcript. The service binds the selected lines and file digest to the note. [Session-backed note lifecycle](product-spec.md#what-a-note-is-and-how-it-changes)
 
 The script also shows permission errors, evaluation quality/uncertainty/cost/reasons, the edited lesson before and after, the saved edited note and invalidated review state, final rejection, session pin, empty retrieval and traces. It checks each result and prints ready-to-run commands to inspect the saved draft afterward, plus both note-file paths. The recorded history is retained; a failing assertion returns a nonzero exit code.
 
@@ -41,7 +41,7 @@ Initialization returns paths to separate administrator, reviewer and agent crede
 Set `AGENT_FILE` and `REVIEWER_FILE` to the respective credential file paths reported by initialization. Pass the appropriate credential on each command, or set `MEMNOTE_CREDENTIAL_FILE`. All commands open the same local history. Use `MEMNOTE_HOME` to select a separate installation.
 
 ```sh
-node dist/cli/main.js draft add --credential-file "$AGENT_FILE" --file .local/my-examples/note.json
+node dist/cli/main.js draft add --credential-file "$AGENT_FILE" --file .local/my-examples/note.json --artifact .local/my-examples/session.md --lines 1-2 --agent synthetic-example
 node dist/cli/main.js draft list --credential-file "$REVIEWER_FILE"
 ```
 

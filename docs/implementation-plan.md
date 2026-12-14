@@ -6,7 +6,7 @@ Current installations each open one independent history. The publisher workflow 
 
 ## Publisher implementation
 
-Upcoming capture work starts with two inputs: a bounded segment of a live session or a saved session artifact. Preserve a stable citation, allow the original agent or a separate model to draft, and validate the source before creating the first revision. Extend review and release readback to show that provenance. The existing prepared-draft and Codex turn-capture paths provide the starting point. [Capture acceptance](product-spec.md#note-creation-acceptance)
+Session-backed capture accepts a bounded segment of a live session or a saved session artifact. Submission validates the source before creating the first revision. Review and release readback retain the citation and the identity of the agent or model that drafted the note. [Capture acceptance](product-spec.md#note-creation-acceptance)
 
 W67–W69 cover read-only publication verification against the frozen Responses experiment and authoritative storage. W70–W72 cover publication to a configured remote, evaluation feasibility and independent review. The CLI and MCP can return a complete release by ID. Use the [product specification](product-spec.md#validation) for real acceptance and [progress](progress.md) for verification results.
 

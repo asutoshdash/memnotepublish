@@ -8,7 +8,7 @@ import { expect, it, vi } from 'vitest';
 import { startHttpServer } from '../../src/http/index.js';
 import { installationDirectory, installationStorageKey } from '../../src/publisher/location.js';
 import { setupRepository } from '../../src/publisher/onboarding.js';
-import { payload } from '../contracts/fixtures.js';
+import { payload, sessionDraft } from '../contracts/fixtures.js';
 
 it('one installation shares its history across the dashboard, MCP and Codex', async () => {
   const root = await mkdtemp(join(tmpdir(), 'managed-publisher-'));
@@ -28,7 +28,7 @@ it('one installation shares its history across the dashboard, MCP and Codex', as
       env: { MEMNOTE_HOME: workspace }, stderr: 'pipe',
     });
     await client.connect(transport);
-    const result = await client.callTool({ name: 'memory_draft_submit', arguments: { content } });
+    const result = await client.callTool({ name: 'memory_draft_submit', arguments: { ...sessionDraft, content } });
     expect(result.structuredContent).toMatchObject({ ok: true, value: { candidate: { revisions: [{ content }] } } });
 
     const repo = join(root, 'repo');

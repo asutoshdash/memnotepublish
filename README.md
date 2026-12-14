@@ -45,7 +45,7 @@ The bundle includes the manifest and each note’s exact text, sources and condi
 
 ## What works today
 
-Today, the service accepts prepared drafts and the Codex adapter supports turn-linked capture. Markdown session import, a built-in handoff to a separate drafting model, and mandatory session-source validation are specified work. [Note creation acceptance](docs/product-spec.md#note-creation-acceptance)
+Create a draft from selected live turns or lines in a saved Markdown session. Review prepared wording or ask a separate model for suggestions. Saving a suggestion creates its first revision with the source citation, drafting identity and authenticated submitter. [Note creation acceptance](docs/product-spec.md#note-creation-acceptance)
 
 The service and dashboard publish an eligible candidate on explicit request and verify its release by ID. Existing releases retain their original identifiers.
 
